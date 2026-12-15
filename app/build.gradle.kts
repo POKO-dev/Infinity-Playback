@@ -285,6 +285,11 @@ dependencies {
     implementation(libs.androidx.compose.animation.graphics)
     implementation(libs.androidx.compose.animation.core)
     implementation(libs.reorderables)
+
+    // Translucent backdrop blur (Infinity UI surfaces)
+    implementation(libs.haze)
+    implementation(libs.haze.blur)
+    implementation(libs.haze.blur.materials)
     
     // Navigation
     implementation(libs.androidx.navigation.compose)
