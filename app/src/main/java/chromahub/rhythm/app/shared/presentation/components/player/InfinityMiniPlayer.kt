@@ -455,7 +455,7 @@ fun InfinityMiniPlayer(
                                 song = song,
                                 direction = trackDirection,
                                 isExpressive = true,
-                                cornerRadius = miniPlayerCornerRadius.coerceIn(10f, 20f),
+                                cornerRadius = miniPlayerCornerRadius.coerceIn(10, 20),
                                 size = 48.dp,
                             )
                         }

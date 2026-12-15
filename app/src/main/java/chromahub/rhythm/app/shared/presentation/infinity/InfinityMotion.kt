@@ -53,6 +53,9 @@ object InfinityMotion {
         dampingRatio = 0.82f,
         stiffness = 520f,
     )
+
+    fun <T> pressSpring(): TweenSpec<T> = fastTween()
+    fun <T> springSpec(): SpringSpec<T> = tactileSpring()
 }
 
 /**

@@ -91,6 +91,7 @@ import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.components.lyrics.RhythmPlayerLyricsPanel
 import chromahub.rhythm.app.shared.presentation.components.player.AmbientBackdrop
 import chromahub.rhythm.app.shared.presentation.components.player.CanvasArtworkPlayer
+import chromahub.rhythm.app.shared.presentation.components.player.PlayerArtworkColorPolicy
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonSize
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonTone
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityIconPill
@@ -103,9 +104,9 @@ import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.presentation.infinity.LocalInfinityHazeState
 import chromahub.rhythm.app.shared.presentation.infinity.infinityPress
 import chromahub.rhythm.app.shared.presentation.screens.settings.AudioRoutingDialog
-import chromahub.rhythm.app.util.ColorExtractor
 import chromahub.rhythm.app.util.HapticType
 import chromahub.rhythm.app.util.HapticUtils
+import chromahub.rhythm.app.util.ImageUtils
 import chromahub.rhythm.app.util.M3ImageUtils
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -214,7 +215,11 @@ fun InfinityPlayerScreen(
         val artworkUri = song?.artworkUri ?: return@produceState
         if (!playerAmbientBackdropEnabled) return@produceState
         value = withContext(Dispatchers.IO) {
-            ColorExtractor.extractDominantColor(context, artworkUri)
+            runCatching {
+                val bitmap = ImageUtils.loadArtworkBitmap(context, artworkUri, 48)
+                    ?: return@runCatching null
+                PlayerArtworkColorPolicy.computeAverageColor(bitmap).first
+            }.getOrNull()
         }
     }
 
@@ -226,9 +231,9 @@ fun InfinityPlayerScreen(
 
     val lyricsVisible = showLyricsView && showLyrics
     val lyricsAlign = when (playerLyricsAlignment) {
-        1 -> TextAlign.Center
-        2 -> TextAlign.End
-        else -> TextAlign.Start
+        "START" -> TextAlign.Start
+        "END" -> TextAlign.End
+        else -> TextAlign.Center
     }
 
     val artworkScale by animateFloatAsState(
@@ -345,7 +350,7 @@ fun InfinityPlayerScreen(
                 ) {
                     InfinityIconPill(
                         icon = RhythmIcons.Navigation.KeyboardArrowDown,
-                        contentDescription = stringResource(R.string.cd_minimize),
+                        contentDescription = stringResource(R.string.cd_back),
                         onClick = {
                             HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
                             onBack()
