@@ -15,6 +15,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.BorderStroke
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
@@ -584,10 +587,20 @@ fun RowScope.RhythmDetailActionButton(
     }
 
     if (onLongClick != null) {
+        val palette = InfinityTokens.palette()
+        val pressScale by animateFloatAsState(
+            targetValue = if (visualActive) InfinityMotion.PRESS_SCALE else 1f,
+            animationSpec = InfinityMotion.pressSpring(),
+            label = "detailActionLongScale",
+        )
         Surface(
             modifier = modifier
                 .weight(animWeight)
                 .height(height)
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
                 .clip(shape)
                 .combinedClickable(
                     interactionSource = interactionSource,
@@ -606,7 +619,8 @@ fun RowScope.RhythmDetailActionButton(
                 .semantics { role = Role.Button },
             shape = shape,
             color = resolvedContainer,
-            contentColor = resolvedContent
+            contentColor = resolvedContent,
+            border = if (type != RhythmButtonType.Filled) BorderStroke(1.dp, palette.borderSubtle) else null,
         ) {
             ProvideTextStyle(value = MaterialTheme.typography.labelLarge) {
                 Row(
@@ -620,6 +634,12 @@ fun RowScope.RhythmDetailActionButton(
             }
         }
     } else {
+        val palette = InfinityTokens.palette()
+        val pressScale by animateFloatAsState(
+            targetValue = if (visualActive) InfinityMotion.PRESS_SCALE else 1f,
+            animationSpec = InfinityMotion.pressSpring(),
+            label = "detailActionScale",
+        )
         Button(
             onClick = {
                 scope.launch {
@@ -631,9 +651,14 @@ fun RowScope.RhythmDetailActionButton(
             },
             modifier = modifier
                 .weight(animWeight)
-                .height(height),
+                .height(height)
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                },
             shape = shape,
             colors = colors,
+            border = if (type != RhythmButtonType.Filled) BorderStroke(1.dp, palette.borderSubtle) else null,
             contentPadding = contentPadding,
             enabled = enabled,
             interactionSource = interactionSource,
@@ -679,15 +704,16 @@ fun RhythmDetailActionButtonFullWidth(
     )
 
     val shape = RoundedCornerShape(animCorner)
+    val palette = InfinityTokens.palette()
     val resolvedContainer = containerColor ?: if (type == RhythmButtonType.Filled) {
-        MaterialTheme.colorScheme.primary
+        palette.primary
     } else {
-        MaterialTheme.colorScheme.secondaryContainer
+        palette.fillControl
     }
     val resolvedContent = contentColor ?: if (type == RhythmButtonType.Filled) {
-        MaterialTheme.colorScheme.onPrimary
+        palette.onPrimary
     } else {
-        MaterialTheme.colorScheme.onSecondaryContainer
+        palette.foreground
     }
     val colors = if (type == RhythmButtonType.Filled) {
         ButtonDefaults.buttonColors(

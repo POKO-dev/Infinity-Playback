@@ -10,6 +10,11 @@ import chromahub.rhythm.app.shared.presentation.components.bottomsheets.RhythmAd
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.SheetAdaptiveType
 import chromahub.rhythm.app.shared.presentation.components.common.dragToSelect
 
+import androidx.compose.foundation.BorderStroke
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityIconPill
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySegmentItem
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySegmentedRail
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.core.domain.library.LibraryTabPolicy
@@ -1560,113 +1565,56 @@ fun LibraryScreen(
         ) {
             var showLibraryTabOrderSheet by remember { mutableStateOf(false) }
 
-            Surface(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 0.dp
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                LazyRow(
-                    state = tabRowState,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(8.dp)
-                        .horizontalEdgeBlend(lazyListState = tabRowState, fadeWidth = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    contentPadding = PaddingValues(horizontal = 4.dp)
-                ) {
-                    items(
-                        count = tabs.size,
-                        key = { index -> tabOrder.getOrNull(index) ?: "tab_$index" }
-                    ) { index ->
-                        val isSelected = selectedTabIndex == index
-                        
-                        TabAnimation(
-                            index = index,
-                            selectedIndex = selectedTabIndex,
-                            title = tabs[index],
-                            selectedColor = MaterialTheme.colorScheme.primary,
-                            onSelectedColor = MaterialTheme.colorScheme.onPrimary,
-                            unselectedColor = MaterialTheme.colorScheme.surfaceContainer,
-                            onUnselectedColor = MaterialTheme.colorScheme.onSurface,
-                            onClick = {
-                                selectedTabIndex = index
-                                scope.launch {
-                                    pagerState.animateScrollToPage(index)
-                                    tabRowState.animateScrollToItem(index)
-                                }
-                            },
-                            onLongClick = {
-                                showLibraryTabOrderSheet = true
-                            },
-                            modifier = Modifier.padding(all = 2.dp),
-                            content = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    val currentTabId = visibleTabIds.getOrNull(index)
-                                    Icon(
-                                        imageVector = when (currentTabId) {
-                                            "SONGS" -> RhythmIcons.HeadphonesFilled
-                                            "LIKED" -> RhythmIcons.FavoriteFilled
-                                            "PLAYLISTS" -> RhythmIcons.PlaylistFilled
-                                            "ALBUMS" -> RhythmIcons.Music.Album
-                                            "ARTISTS" -> RhythmIcons.Artist
-                                            "ALBUM_ARTISTS" -> MaterialSymbolIcon("person_pin")
-                                            "DATES" -> RhythmIcons.CalendarMonth
-                                            "EXPLORER" -> RhythmIcons.Folder
-                                            else -> RhythmIcons.HeadphonesFilled
-                                        },
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Text(
-                                        text = tabs[index],
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                    )
-                                }
-                            }
-                        )
-                    }
-                    
-                    item {
-                        TabAnimation(
-                            index = tabs.size,
-                            selectedIndex = -1,
-                            title = stringResource(R.string.bottomsheet_timer_edit),
-                            selectedColor = MaterialTheme.colorScheme.secondaryContainer,
-                            onSelectedColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            unselectedColor = MaterialTheme.colorScheme.surfaceContainer,
-                            onUnselectedColor = MaterialTheme.colorScheme.onSurface,
-                            onClick = {
-                                HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-                                showLibraryTabOrderSheet = true
-                            },
-                            modifier = Modifier.padding(all = 2.dp),
-                            content = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = RhythmIcons.Edit,
-                                        contentDescription = stringResource(R.string.cd_reorder_tabs),
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.bottomsheet_timer_edit),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                }
-                            }
+                val segmentItems = remember(tabs, visibleTabIds) {
+                    tabs.mapIndexed { index, label ->
+                        val tabId = visibleTabIds.getOrNull(index)
+                        val icon = when (tabId) {
+                            "SONGS" -> RhythmIcons.HeadphonesFilled
+                            "LIKED" -> RhythmIcons.FavoriteFilled
+                            "PLAYLISTS" -> RhythmIcons.PlaylistFilled
+                            "ALBUMS" -> RhythmIcons.Music.Album
+                            "ARTISTS" -> RhythmIcons.Artist
+                            "ALBUM_ARTISTS" -> MaterialSymbolIcon("person_pin")
+                            "DATES" -> RhythmIcons.CalendarMonth
+                            "EXPLORER" -> RhythmIcons.Folder
+                            else -> RhythmIcons.HeadphonesFilled
+                        }
+                        InfinitySegmentItem(
+                            id = index,
+                            label = label,
+                            icon = icon
                         )
                     }
                 }
+                InfinitySegmentedRail(
+                    items = segmentItems,
+                    selected = selectedTabIndex,
+                    onSelect = { index ->
+                        HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                        selectedTabIndex = index
+                        scope.launch {
+                            pagerState.animateScrollToPage(index)
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                InfinityIconPill(
+                    icon = RhythmIcons.Edit,
+                    contentDescription = stringResource(R.string.cd_reorder_tabs),
+                    onClick = {
+                        HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
+                        showLibraryTabOrderSheet = true
+                    },
+                    size = 44.dp,
+                    iconSize = 18.dp
+                )
             }
 
             if (showLibraryTabOrderSheet) {
@@ -1773,6 +1721,7 @@ fun LibraryScreen(
                                             key = { it }
                                         ) { category ->
                                             val isSelected = selectedCategory == category
+                                            val palette = InfinityTokens.palette()
                                             
                                             FilterChip(
                                                 selected = isSelected,
@@ -1798,7 +1747,7 @@ fun LibraryScreen(
                                                             else -> category
                                                         },
                                                         style = MaterialTheme.typography.labelMedium,
-                                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                                                     )
                                                 },
                                                 leadingIcon = if (isSelected) {
@@ -1810,7 +1759,20 @@ fun LibraryScreen(
                                                         )
                                                     }
                                                 } else null,
-                                                shape = RoundedCornerShape(12.dp)
+                                                colors = FilterChipDefaults.filterChipColors(
+                                                    containerColor = palette.fillControl,
+                                                    labelColor = palette.foreground.copy(alpha = 0.85f),
+                                                    selectedContainerColor = palette.primary,
+                                                    selectedLabelColor = palette.onPrimary,
+                                                    selectedLeadingIconColor = palette.onPrimary,
+                                                ),
+                                                border = FilterChipDefaults.filterChipBorder(
+                                                    enabled = true,
+                                                    selected = isSelected,
+                                                    borderColor = palette.borderSubtle,
+                                                    selectedBorderColor = palette.primary,
+                                                ),
+                                                shape = CircleShape
                                             )
                                         }
                                     }

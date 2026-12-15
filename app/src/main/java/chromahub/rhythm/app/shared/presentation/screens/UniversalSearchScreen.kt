@@ -9,6 +9,11 @@ import chromahub.rhythm.app.shared.presentation.components.bottomsheets.Adaptive
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.RhythmAdaptiveModalSheet
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.SheetAdaptiveType
 
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonTone
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityIconPill
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
@@ -791,12 +796,10 @@ fun UniversalSearchScreen(
                                             val totalSongs = matchedLocalSongs.size + matchedStreamingSongs.size
                                             if (totalSongs > allSongs.size) {
                                                 Spacer(modifier = Modifier.height(12.dp))
-                                                Card(
-                                                    colors = CardDefaults.cardColors(
-                                                        containerColor = MaterialTheme.colorScheme.secondaryContainer
-                                                    ),
+                                                InfinitySurface(
+                                                    variant = InfinitySurfaceVariant.CARD,
                                                     shape = RoundedCornerShape(16.dp),
-                                                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                                                    strongBorder = false,
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .padding(horizontal = 4.dp)
@@ -1237,46 +1240,42 @@ fun UniversalSearchScreen(
                 .animateContentSize(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium))
                 .align(Alignment.BottomCenter)
         ) {
+            val palette = InfinityTokens.palette()
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh
-                ) {
-                    IconButton(onClick = handleBack) {
-                        Icon(
-                            RhythmIcons.Back,
-                            contentDescription = stringResource(R.string.cd_back),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(25.dp)
-                        )
-                    }
-                }
+                InfinityIconPill(
+                    icon = RhythmIcons.Back,
+                    contentDescription = stringResource(R.string.cd_back),
+                    onClick = handleBack,
+                    size = 48.dp,
+                    iconSize = 22.dp,
+                )
 
-                Card(
-                    modifier = Modifier.weight(1f).height(52.dp),
+                InfinitySurface(
+                    variant = InfinitySurfaceVariant.PILL,
                     shape = CircleShape,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest)
+                    strongBorder = true,
+                    modifier = Modifier.weight(1f).height(52.dp),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(RhythmIcons.Search, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(RhythmIcons.Search, contentDescription = null, modifier = Modifier.size(20.dp), tint = palette.mutedForeground)
                         Spacer(modifier = Modifier.width(8.dp))
                         BasicTextField(
                             state = searchTextFieldState,
                             modifier = Modifier.weight(1f).focusRequester(focusRequester),
-                            textStyle = TextStyle(color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Medium),
+                            textStyle = TextStyle(color = palette.foreground, fontSize = 16.sp, fontWeight = FontWeight.Medium),
                             lineLimits = TextFieldLineLimits.SingleLine,
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            cursorBrush = SolidColor(palette.primary),
                             decorator = { innerTextField ->
                                 Box(contentAlignment = Alignment.CenterStart) {
                                     if (searchTextFieldState.text.isEmpty()) {
-                                        Text(stringResource(R.string.universalsearchscreen_search_everywhere), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(stringResource(R.string.universalsearchscreen_search_everywhere), style = MaterialTheme.typography.bodyLarge, color = palette.mutedForeground)
                                     }
                                     innerTextField()
                                 }
@@ -1287,28 +1286,23 @@ fun UniversalSearchScreen(
                                 HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
                                 query = ""
                             }, modifier = Modifier.size(32.dp)) {
-                                Icon(MaterialSymbolIcon("clear", filled = true), contentDescription = stringResource(R.string.ui_clear), modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(MaterialSymbolIcon("clear", filled = true), contentDescription = stringResource(R.string.ui_clear), modifier = Modifier.size(18.dp), tint = palette.mutedForeground)
                             }
                         }
                     }
                 }
 
-                Surface(
-                    shape = CircleShape,
-                    color = if (showFilters) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
-                ) {
-                    IconButton(onClick = {
+                InfinityIconPill(
+                    icon = RhythmIcons.FilterList,
+                    contentDescription = stringResource(R.string.cd_filters),
+                    onClick = {
                         HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
                         showFilters = !showFilters
-                    }) {
-                        Icon(
-                            RhythmIcons.FilterList,
-                            contentDescription = stringResource(R.string.cd_filters),
-                            tint = if (showFilters) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(25.dp)
-                        )
-                    }
-                }
+                    },
+                    size = 48.dp,
+                    iconSize = 22.dp,
+                    tone = if (showFilters) InfinityButtonTone.ACCENT else InfinityButtonTone.SURFACE,
+                )
             }
 
             AnimatedVisibility(
@@ -1325,11 +1319,6 @@ fun UniversalSearchScreen(
                         .horizontalEdgeBlend(scrollState = filterChipsScrollState, fadeWidth = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val songsCornerRadius by animateDpAsState(
-                        targetValue = if (filterSongs) 24.dp else 12.dp,
-                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                        label = "songsCornerRadius"
-                    )
                     FilterChip(
                         selected = filterSongs,
                         onClick = {
@@ -1346,21 +1335,21 @@ fun UniversalSearchScreen(
                                 )
                             }
                         } else null,
-                        shape = RoundedCornerShape(songsCornerRadius),
+                        shape = CircleShape,
                         colors = FilterChipDefaults.filterChipColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            containerColor = palette.fillControl,
+                            selectedContainerColor = palette.primary,
+                            labelColor = palette.foreground.copy(alpha = 0.85f),
+                            iconColor = palette.foreground.copy(alpha = 0.85f),
+                            selectedLabelColor = palette.onPrimary,
+                            selectedLeadingIconColor = palette.onPrimary
                         ),
-                        border = null
-                    )
-                    val albumsCornerRadius by animateDpAsState(
-                        targetValue = if (filterAlbums) 24.dp else 12.dp,
-                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                        label = "albumsCornerRadius"
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = filterSongs,
+                            borderColor = palette.borderSubtle,
+                            selectedBorderColor = palette.primary,
+                        )
                     )
                     FilterChip(
                         selected = filterAlbums,
@@ -1378,21 +1367,21 @@ fun UniversalSearchScreen(
                                 )
                             }
                         } else null,
-                        shape = RoundedCornerShape(albumsCornerRadius),
+                        shape = CircleShape,
                         colors = FilterChipDefaults.filterChipColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            containerColor = palette.fillControl,
+                            selectedContainerColor = palette.primary,
+                            labelColor = palette.foreground.copy(alpha = 0.85f),
+                            iconColor = palette.foreground.copy(alpha = 0.85f),
+                            selectedLabelColor = palette.onPrimary,
+                            selectedLeadingIconColor = palette.onPrimary
                         ),
-                        border = null
-                    )
-                    val artistsCornerRadius by animateDpAsState(
-                        targetValue = if (filterArtists) 24.dp else 12.dp,
-                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                        label = "artistsCornerRadius"
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = filterAlbums,
+                            borderColor = palette.borderSubtle,
+                            selectedBorderColor = palette.primary,
+                        )
                     )
                     FilterChip(
                         selected = filterArtists,
@@ -1410,21 +1399,21 @@ fun UniversalSearchScreen(
                                 )
                             }
                         } else null,
-                        shape = RoundedCornerShape(artistsCornerRadius),
+                        shape = CircleShape,
                         colors = FilterChipDefaults.filterChipColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            containerColor = palette.fillControl,
+                            selectedContainerColor = palette.primary,
+                            labelColor = palette.foreground.copy(alpha = 0.85f),
+                            iconColor = palette.foreground.copy(alpha = 0.85f),
+                            selectedLabelColor = palette.onPrimary,
+                            selectedLeadingIconColor = palette.onPrimary
                         ),
-                        border = null
-                    )
-                    val playlistsCornerRadius by animateDpAsState(
-                        targetValue = if (filterPlaylists) 24.dp else 12.dp,
-                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                        label = "playlistsCornerRadius"
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = filterArtists,
+                            borderColor = palette.borderSubtle,
+                            selectedBorderColor = palette.primary,
+                        )
                     )
                     FilterChip(
                         selected = filterPlaylists,
@@ -1442,16 +1431,21 @@ fun UniversalSearchScreen(
                                 )
                             }
                         } else null,
-                        shape = RoundedCornerShape(playlistsCornerRadius),
+                        shape = CircleShape,
                         colors = FilterChipDefaults.filterChipColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            containerColor = palette.fillControl,
+                            selectedContainerColor = palette.primary,
+                            labelColor = palette.foreground.copy(alpha = 0.85f),
+                            iconColor = palette.foreground.copy(alpha = 0.85f),
+                            selectedLabelColor = palette.onPrimary,
+                            selectedLeadingIconColor = palette.onPrimary
                         ),
-                        border = null
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = filterPlaylists,
+                            borderColor = palette.borderSubtle,
+                            selectedBorderColor = palette.primary,
+                        )
                     )
                 }
             }

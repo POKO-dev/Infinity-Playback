@@ -25,6 +25,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import chromahub.rhythm.app.R
 import chromahub.rhythm.app.shared.data.model.AppSettings
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
+import chromahub.rhythm.app.shared.presentation.infinity.infinityPress
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
@@ -80,16 +85,21 @@ fun RhythmGuardCard(
         label = "progressAnimation"
     )
 
-    // Standard Material 3 Expressive Container to match Rhythm Stats cards
-    Surface(
-        onClick = {
-            HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
-            onCardClick()
-        },
-        shape = RoundedCornerShape(32.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 1.dp,
-        modifier = modifier.fillMaxWidth()
+    val cardInteraction = remember { MutableInteractionSource() }
+    InfinitySurface(
+        variant = InfinitySurfaceVariant.CARD,
+        shape = RoundedCornerShape(24.dp),
+        strongBorder = false,
+        modifier = modifier
+            .fillMaxWidth()
+            .infinityPress(cardInteraction)
+            .clickable(
+                interactionSource = cardInteraction,
+                indication = null,
+            ) {
+                HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
+                onCardClick()
+            },
     ) {
         Row(
             modifier = Modifier

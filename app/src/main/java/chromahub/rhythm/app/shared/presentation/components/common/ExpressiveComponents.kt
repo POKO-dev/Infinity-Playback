@@ -14,6 +14,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.SelectableChipColors
 
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
@@ -174,20 +176,17 @@ fun ExpressiveFilledButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    shape: Shape = ExpressiveShapes.Full,
+    shape: Shape = CircleShape,
     colors: ButtonColors = ButtonDefaults.buttonColors(),
-    contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable RowScope.() -> Unit
 ) {
     val isPressed by interactionSource.collectIsPressedAsState()
     
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
+        targetValue = if (isPressed) InfinityMotion.PRESS_SCALE else 1f,
+        animationSpec = InfinityMotion.pressSpring(),
         label = "button_scale"
     )
     
@@ -214,20 +213,18 @@ fun ExpressiveFilledTonalButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    shape: Shape = ExpressiveShapes.Full,
+    shape: Shape = CircleShape,
     colors: ButtonColors = ButtonDefaults.filledTonalButtonColors(),
-    contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable RowScope.() -> Unit
 ) {
+    val palette = InfinityTokens.palette()
     val isPressed by interactionSource.collectIsPressedAsState()
     
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
+        targetValue = if (isPressed) InfinityMotion.PRESS_SCALE else 1f,
+        animationSpec = InfinityMotion.pressSpring(),
         label = "button_scale"
     )
     
@@ -240,6 +237,7 @@ fun ExpressiveFilledTonalButton(
         enabled = enabled,
         shape = shape,
         colors = colors,
+        border = BorderStroke(1.dp, palette.borderSubtle),
         contentPadding = contentPadding,
         interactionSource = interactionSource,
         content = content
@@ -254,20 +252,18 @@ fun ExpressiveOutlinedButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    shape: Shape = ExpressiveShapes.Full,
+    shape: Shape = CircleShape,
     colors: ButtonColors = ButtonDefaults.outlinedButtonColors(),
-    contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable RowScope.() -> Unit
 ) {
+    val palette = InfinityTokens.palette()
     val isPressed by interactionSource.collectIsPressedAsState()
     
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
+        targetValue = if (isPressed) InfinityMotion.PRESS_SCALE else 1f,
+        animationSpec = InfinityMotion.pressSpring(),
         label = "button_scale"
     )
     
@@ -280,6 +276,7 @@ fun ExpressiveOutlinedButton(
         enabled = enabled,
         shape = shape,
         colors = colors,
+        border = BorderStroke(1.dp, palette.borderStrong),
         contentPadding = contentPadding,
         interactionSource = interactionSource,
         content = content
@@ -671,16 +668,31 @@ fun ExpressiveExtendedFAB(
 fun ExpressiveCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    shape: Shape = ExpressiveShapes.Large,
+    shape: Shape = RoundedCornerShape(20.dp),
     colors: CardColors = CardDefaults.cardColors(),
     content: @Composable () -> Unit
 ) {
+    val palette = InfinityTokens.palette()
+    val border = BorderStroke(1.dp, palette.borderSubtle)
     if (onClick != null) {
+        val src = remember { MutableInteractionSource() }
+        val pressed by src.collectIsPressedAsState()
+        val scale by animateFloatAsState(
+            targetValue = if (pressed) InfinityMotion.PRESS_SCALE else 1f,
+            animationSpec = InfinityMotion.pressSpring(),
+            label = "exp_card_press",
+        )
         Card(
             onClick = onClick,
-            modifier = modifier,
+            modifier = modifier.graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
             shape = shape,
-            colors = colors
+            colors = colors,
+            border = border,
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            interactionSource = src,
         ) {
             content()
         }
@@ -688,7 +700,9 @@ fun ExpressiveCard(
         Card(
             modifier = modifier,
             shape = shape,
-            colors = colors
+            colors = colors,
+            border = border,
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         ) {
             content()
         }
@@ -696,30 +710,34 @@ fun ExpressiveCard(
 }
 
 /**
- * Expressive elevated card with shadow and depth
+ * Expressive elevated card with hairline Infinity UI border
  */
 @Composable
 fun ExpressiveElevatedCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    shape: Shape = ExpressiveShapes.Large,
+    shape: Shape = RoundedCornerShape(20.dp),
     colors: CardColors = CardDefaults.elevatedCardColors(),
     content: @Composable () -> Unit
 ) {
+    val palette = InfinityTokens.palette()
+    val cardMod = modifier.border(BorderStroke(1.dp, palette.borderSubtle), shape)
     if (onClick != null) {
         ElevatedCard(
             onClick = onClick,
-            modifier = modifier,
+            modifier = cardMod,
             shape = shape,
-            colors = colors
+            colors = colors,
+            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp),
         ) {
             content()
         }
     } else {
         ElevatedCard(
-            modifier = modifier,
+            modifier = cardMod,
             shape = shape,
-            colors = colors
+            colors = colors,
+            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp),
         ) {
             content()
         }
@@ -733,16 +751,19 @@ fun ExpressiveElevatedCard(
 fun ExpressiveOutlinedCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    shape: Shape = ExpressiveShapes.Large,
+    shape: Shape = RoundedCornerShape(20.dp),
     colors: CardColors = CardDefaults.outlinedCardColors(),
     content: @Composable () -> Unit
 ) {
+    val palette = InfinityTokens.palette()
+    val border = BorderStroke(1.dp, palette.borderSubtle)
     if (onClick != null) {
         OutlinedCard(
             onClick = onClick,
             modifier = modifier,
             shape = shape,
-            colors = colors
+            colors = colors,
+            border = border,
         ) {
             content()
         }
@@ -750,7 +771,8 @@ fun ExpressiveOutlinedCard(
         OutlinedCard(
             modifier = modifier,
             shape = shape,
-            colors = colors
+            colors = colors,
+            border = border,
         ) {
             content()
         }
@@ -762,7 +784,7 @@ fun ExpressiveOutlinedCard(
 // ============================================================================
 
 /**
- * Expressive filter chip with pill shape and bouncy animation
+ * Expressive filter chip with Infinity UI frosted pill styling
  */
 @Composable
 fun ExpressiveFilterChip(
@@ -773,25 +795,24 @@ fun ExpressiveFilterChip(
     enabled: Boolean = true,
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
-    shape: Shape = ExpressiveShapes.Full,
-    colors: SelectableChipColors = FilterChipDefaults.filterChipColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        selectedContainerColor = MaterialTheme.colorScheme.primary,
-        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
-    ),
+    shape: Shape = CircleShape,
+    colors: SelectableChipColors? = null,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }
 ) {
+    val palette = InfinityTokens.palette()
     val isPressed by interactionSource.collectIsPressedAsState()
+    val resolvedColors = colors ?: FilterChipDefaults.filterChipColors(
+        containerColor = palette.fillControl,
+        labelColor = palette.foreground.copy(alpha = 0.85f),
+        iconColor = palette.foreground.copy(alpha = 0.85f),
+        selectedContainerColor = palette.primary,
+        selectedLabelColor = palette.onPrimary,
+        selectedLeadingIconColor = palette.onPrimary,
+    )
     
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.95f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+        targetValue = if (isPressed) InfinityMotion.PRESS_SCALE else 1f,
+        animationSpec = InfinityMotion.pressSpring(),
         label = "filter_chip_scale"
     )
     
@@ -807,7 +828,8 @@ fun ExpressiveFilterChip(
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
         shape = shape,
-        colors = colors,
+        colors = resolvedColors,
+        border = BorderStroke(1.dp, if (selected) palette.primary else palette.borderSubtle),
         interactionSource = interactionSource
     )
 }
@@ -944,13 +966,14 @@ fun ExpressiveSuggestionChip(
 @Composable
 fun ExpressiveSurface(
     modifier: Modifier = Modifier,
-    shape: Shape = ExpressiveShapes.Large,
+    shape: Shape = RoundedCornerShape(20.dp),
     color: Color = MaterialTheme.colorScheme.surface,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     tonalElevation: Dp = 0.dp,
     shadowElevation: Dp = 0.dp,
     content: @Composable () -> Unit
 ) {
+    val palette = InfinityTokens.palette()
     Surface(
         modifier = modifier,
         shape = shape,
@@ -958,6 +981,7 @@ fun ExpressiveSurface(
         contentColor = contentColor,
         tonalElevation = tonalElevation,
         shadowElevation = shadowElevation,
+        border = BorderStroke(1.dp, palette.borderSubtle),
         content = content
     )
 }
@@ -970,7 +994,7 @@ fun ExpressiveClickableSurface(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    shape: Shape = ExpressiveShapes.Large,
+    shape: Shape = RoundedCornerShape(20.dp),
     color: Color = MaterialTheme.colorScheme.surface,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     tonalElevation: Dp = 0.dp,
@@ -978,14 +1002,12 @@ fun ExpressiveClickableSurface(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable () -> Unit
 ) {
+    val palette = InfinityTokens.palette()
     val isPressed by interactionSource.collectIsPressedAsState()
     
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.98f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
+        targetValue = if (isPressed) InfinityMotion.PRESS_SCALE else 1f,
+        animationSpec = InfinityMotion.pressSpring(),
         label = "surface_scale"
     )
     
@@ -1001,6 +1023,7 @@ fun ExpressiveClickableSurface(
         contentColor = contentColor,
         tonalElevation = tonalElevation,
         shadowElevation = shadowElevation,
+        border = BorderStroke(1.dp, palette.borderSubtle),
         interactionSource = interactionSource,
         content = content
     )

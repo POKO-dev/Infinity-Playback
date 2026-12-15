@@ -7,6 +7,9 @@
 
 package chromahub.rhythm.app.features.local.presentation.screens
 
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
@@ -3020,10 +3023,14 @@ private fun ModernListeningStatsSection(
             }
         }
 
-        Surface(
-            modifier = Modifier.fillMaxWidth().clickable { onClick() },
-            shape = RoundedCornerShape(32.dp),
-            color = MaterialTheme.colorScheme.primaryContainer
+        val palette = InfinityTokens.palette()
+        InfinitySurface(
+            variant = InfinitySurfaceVariant.CARD,
+            shape = RoundedCornerShape(24.dp),
+            strongBorder = false,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onClick() },
         ) {
             Column(
                 modifier = Modifier.padding(24.dp),
@@ -3032,19 +3039,19 @@ private fun ModernListeningStatsSection(
                 Icon(
                     imageVector = RhythmIcons.Player.Timer,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    tint = palette.primary,
                     modifier = Modifier.size(28.dp).padding(bottom = 8.dp)
                 )
                 Text(
                     text = if (listeningTimeHours < 1) "< 1h" else "${listeningTimeHours}h",
                     style = MaterialTheme.typography.displayMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    color = palette.foreground
                 )
                 Text(
                     text = stringResource(R.string.stats_total_listening_time),
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                    color = palette.mutedForeground
                 )
             }
         }
@@ -3053,10 +3060,13 @@ private fun ModernListeningStatsSection(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Surface(
-                modifier = Modifier.weight(1f).clickable { onClick() },
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.secondaryContainer
+            InfinitySurface(
+                variant = InfinitySurfaceVariant.CARD,
+                shape = RoundedCornerShape(20.dp),
+                strongBorder = false,
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { onClick() },
             ) {
                 Column(
                     modifier = Modifier.padding(20.dp),
@@ -3065,27 +3075,30 @@ private fun ModernListeningStatsSection(
                     Icon(
                         imageVector = RhythmIcons.Music.MusicNote,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        tint = palette.primary,
                         modifier = Modifier.size(24.dp).padding(bottom = 4.dp)
                     )
                     Text(
                         text = "$songsPlayed",
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                        color = palette.foreground
                     )
                     Text(
                         text = stringResource(R.string.homescreen_plays),
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+                        color = palette.mutedForeground
                     )
                 }
             }
 
-            Surface(
-                modifier = Modifier.weight(1f).clickable { onClick() },
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.tertiaryContainer
+            InfinitySurface(
+                variant = InfinitySurfaceVariant.CARD,
+                shape = RoundedCornerShape(20.dp),
+                strongBorder = false,
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { onClick() },
             ) {
                 Column(
                     modifier = Modifier.padding(20.dp),
@@ -3094,19 +3107,19 @@ private fun ModernListeningStatsSection(
                     Icon(
                         imageVector = RhythmIcons.Artist,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                        tint = palette.primary,
                         modifier = Modifier.size(24.dp).padding(bottom = 4.dp)
                     )
                     Text(
                         text = "$uniqueArtistsCount",
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                        color = palette.foreground
                     )
                     Text(
                         text = stringResource(R.string.settings_tab_artists),
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f)
+                        color = palette.mutedForeground
                     )
                 }
             }
@@ -3169,15 +3182,13 @@ private fun ModernRecommendedSection(
                 else -> MaterialTheme.typography.displaySmall
             }
 
-            Card(
+            InfinitySurface(
+                variant = InfinitySurfaceVariant.CARD,
+                shape = RoundedCornerShape(24.dp),
+                strongBorder = false,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(380.dp),
-                shape = RoundedCornerShape(28.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = cardBgColor
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Box(
                     modifier = Modifier
@@ -3471,14 +3482,17 @@ private fun HomeReRhythmHeaderBanner(
     year: Int,
     onClick: () -> Unit
 ) {
-    val container = MaterialTheme.colorScheme.primaryContainer
-    val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+    val palette = InfinityTokens.palette()
+    val container = palette.fillBar
+    val onContainer = palette.foreground
+    InfinitySurface(
+        variant = InfinitySurfaceVariant.BAR,
         shape = RoundedCornerShape(20.dp),
-        color = container,
-        contentColor = onContainer
+        strongBorder = true,
+        contentColor = onContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
     ) {
         Row(
             modifier = Modifier
