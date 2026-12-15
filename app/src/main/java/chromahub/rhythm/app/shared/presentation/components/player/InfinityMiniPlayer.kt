@@ -1,0 +1,618 @@
+/*
+ * SPDX-FileCopyrightText: 2026 POKO-dev
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+package chromahub.rhythm.app.shared.presentation.components.player
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import chromahub.rhythm.app.R
+import chromahub.rhythm.app.shared.data.model.AppSettings
+import chromahub.rhythm.app.shared.data.model.Song
+import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonTone
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityIconPill
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+import chromahub.rhythm.app.util.HapticType
+import chromahub.rhythm.app.util.HapticUtils
+import chromahub.rhythm.app.util.windowScreenHeightDp
+import chromahub.rhythm.app.util.windowScreenWidthDp
+import kotlin.math.abs
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/**
+ * Infinity UI translucent floating mini player bar:
+ * - Frosted BAR surface backed by live Haze source blur + hairline border + specular top highlight.
+ * - Tactile press compression, directional track transition, hairline bottom progress scrubber.
+ * - Preserves horizontal swipe-to-skip and vertical expand/dismiss gestures.
+ */
+@Composable
+fun InfinityMiniPlayer(
+    song: Song?,
+    isPlaying: Boolean,
+    progress: () -> Float,
+    onPlayPause: () -> Unit,
+    onPlayerClick: () -> Unit,
+    onSkipNext: () -> Unit,
+    modifier: Modifier = Modifier,
+    onSkipPrevious: () -> Unit = {},
+    onDismiss: () -> Unit = {},
+    isMediaLoading: Boolean = false,
+    verticalDragEnabled: Boolean = true,
+) {
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val appSettings = remember { AppSettings.getInstance(context) }
+    val coroutineScope = rememberCoroutineScope()
+    val palette = InfinityTokens.palette()
+
+    val miniPlayerSwipeGestures by appSettings.miniPlayerSwipeGestures.collectAsState()
+    val miniPlayerSwipeTracks by appSettings.miniPlayerSwipeTracks.collectAsState()
+    val miniPlayerSwipeDismiss by appSettings.miniPlayerSwipeDismiss.collectAsState()
+    val miniPlayerCornerRadius by appSettings.miniPlayerCornerRadius.collectAsState()
+    val miniPlayerShowArtwork by appSettings.miniPlayerShowArtwork.collectAsState()
+
+    val isTablet = windowScreenWidthDp() >= 600
+    val alwaysShowTabletLayout by appSettings.miniPlayerAlwaysShowTablet.collectAsState()
+    val isLandscapeTablet = isTablet && windowScreenWidthDp() > windowScreenHeightDp()
+    val useTabletLayout = isTablet || (alwaysShowTabletLayout && !isTablet)
+
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) InfinityMotion.PRESS_SCALE else 1f,
+        animationSpec = InfinityMotion.pressSpring(),
+        label = "infMiniPlayerPressScale",
+    )
+
+    val screenWidthPx = with(density) { windowScreenWidthDp().dp.toPx() }
+    val carouselOffsetX = remember { Animatable(0f) }
+    val carouselOffsetY = remember { Animatable(0f) }
+    var isCarouselFlinging by remember { mutableStateOf(false) }
+    var isDismissingPlayer by remember { mutableStateOf(false) }
+    var isUserInteracting by remember { mutableStateOf(false) }
+
+    val swipeHorizontalThreshold = with(density) { 75.dp.toPx() }
+    val swipeUpThreshold = with(density) { 70.dp.toPx() }
+    val swipeDownThreshold = with(density) { 75.dp.toPx() }
+
+    val autoBounceScale = remember { Animatable(1f) }
+    var previousSongId by remember { mutableStateOf(song?.id) }
+    var trackDirection by remember { mutableStateOf(TrackChangeDirection.NONE) }
+
+    LaunchedEffect(Unit) {
+        if (song != null) {
+            autoBounceScale.snapTo(0.95f)
+            autoBounceScale.animateTo(1f, animationSpec = InfinityMotion.springSpec())
+        }
+    }
+
+    LaunchedEffect(song?.id) {
+        if (song != null && previousSongId != null && song.id != previousSongId) {
+            if (!isUserInteracting && !isCarouselFlinging) {
+                if (trackDirection == TrackChangeDirection.NONE) {
+                    trackDirection = TrackChangeDirection.FORWARD
+                }
+                coroutineScope.launch {
+                    autoBounceScale.animateTo(1.03f, animationSpec = spring(dampingRatio = 0.55f, stiffness = 460f))
+                    autoBounceScale.animateTo(1f, animationSpec = InfinityMotion.springSpec())
+                }
+                delay(320)
+                trackDirection = TrackChangeDirection.NONE
+            }
+        }
+        previousSongId = song?.id
+    }
+
+    val canSwipeTracks = miniPlayerSwipeGestures && miniPlayerSwipeTracks
+    val canSwipeVertical = miniPlayerSwipeGestures && miniPlayerSwipeDismiss && verticalDragEnabled
+
+    fun handleSkipNext() {
+        trackDirection = TrackChangeDirection.FORWARD
+        onSkipNext()
+    }
+
+    fun handleSkipPrevious() {
+        trackDirection = TrackChangeDirection.BACKWARD
+        onSkipPrevious()
+    }
+
+    fun handleDismiss() {
+        coroutineScope.launch {
+            if (isPlaying) onPlayPause()
+            delay(180)
+            onDismiss()
+            isDismissingPlayer = false
+            carouselOffsetY.snapTo(0f)
+            carouselOffsetX.snapTo(0f)
+            isUserInteracting = false
+        }
+    }
+
+    var lastHapticOffset by remember { mutableFloatStateOf(0f) }
+    var lastHapticOffsetX by remember { mutableFloatStateOf(0f) }
+
+    val carouselDragScale = (1f - (abs(carouselOffsetX.value) / (screenWidthPx * 4f))).coerceIn(0.93f, 1f)
+    val cardAlpha = when {
+        isDismissingPlayer -> 0f
+        carouselOffsetY.value > 0 -> (1f - (carouselOffsetY.value / 250f)).coerceIn(0f, 1f)
+        else -> (1f - (abs(carouselOffsetX.value) / (screenWidthPx * 1.5f))).coerceIn(0.55f, 1f)
+    }
+
+    val cardModifier = (if (useTabletLayout) {
+        if (isLandscapeTablet) {
+            Modifier
+                .width(388.dp)
+                .height(84.dp)
+                .padding(end = 24.dp, bottom = 8.dp)
+        } else {
+            Modifier
+                .widthIn(max = 500.dp)
+                .fillMaxWidth(0.92f)
+                .height(84.dp)
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 8.dp)
+        }
+    } else {
+        Modifier
+            .fillMaxWidth()
+            .height(84.dp)
+            .padding(horizontal = 14.dp, vertical = 6.dp)
+    })
+        .scale(pressScale * autoBounceScale.value * carouselDragScale)
+        .graphicsLayer {
+            translationX = carouselOffsetX.value
+            translationY = when {
+                isDismissingPlayer -> 500f
+                carouselOffsetY.value > 0 -> carouselOffsetY.value.coerceAtMost(250f)
+                else -> 0f
+            }
+            alpha = cardAlpha
+        }
+        .pointerInput(canSwipeTracks, canSwipeVertical) {
+            if (canSwipeTracks && canSwipeVertical) {
+                detectDragGestures(
+                    onDragStart = {
+                        isUserInteracting = true
+                        lastHapticOffset = 0f
+                        lastHapticOffsetX = 0f
+                        HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                    },
+                    onDragEnd = {
+                        val absX = abs(carouselOffsetX.value)
+                        val absY = abs(carouselOffsetY.value)
+                        if (absX > absY) {
+                            when {
+                                carouselOffsetX.value < -swipeHorizontalThreshold -> {
+                                    HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
+                                    coroutineScope.launch {
+                                        isCarouselFlinging = true
+                                        carouselOffsetX.animateTo(-screenWidthPx, InfinityMotion.fastTween())
+                                        handleSkipNext()
+                                        carouselOffsetX.snapTo(screenWidthPx)
+                                        carouselOffsetX.animateTo(0f, InfinityMotion.springSpec())
+                                        isCarouselFlinging = false
+                                        isUserInteracting = false
+                                    }
+                                }
+                                carouselOffsetX.value > swipeHorizontalThreshold -> {
+                                    HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
+                                    coroutineScope.launch {
+                                        isCarouselFlinging = true
+                                        carouselOffsetX.animateTo(screenWidthPx, InfinityMotion.fastTween())
+                                        handleSkipPrevious()
+                                        carouselOffsetX.snapTo(-screenWidthPx)
+                                        carouselOffsetX.animateTo(0f, InfinityMotion.springSpec())
+                                        isCarouselFlinging = false
+                                        isUserInteracting = false
+                                    }
+                                }
+                                else -> coroutineScope.launch {
+                                    carouselOffsetX.animateTo(0f, InfinityMotion.springSpec())
+                                    isUserInteracting = false
+                                }
+                            }
+                            coroutineScope.launch { carouselOffsetY.animateTo(0f, InfinityMotion.springSpec()) }
+                        } else {
+                            when {
+                                carouselOffsetY.value < -swipeUpThreshold -> {
+                                    HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
+                                    onPlayerClick()
+                                    coroutineScope.launch {
+                                        carouselOffsetY.animateTo(0f, InfinityMotion.springSpec())
+                                        carouselOffsetX.animateTo(0f, InfinityMotion.springSpec())
+                                        isUserInteracting = false
+                                    }
+                                }
+                                carouselOffsetY.value > swipeDownThreshold -> {
+                                    HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
+                                    isDismissingPlayer = true
+                                    coroutineScope.launch {
+                                        carouselOffsetY.animateTo(500f, tween(150))
+                                        handleDismiss()
+                                    }
+                                }
+                                else -> coroutineScope.launch {
+                                    carouselOffsetY.animateTo(0f, InfinityMotion.springSpec())
+                                    carouselOffsetX.animateTo(0f, InfinityMotion.springSpec())
+                                    isUserInteracting = false
+                                }
+                            }
+                        }
+                    },
+                    onDragCancel = {
+                        coroutineScope.launch {
+                            carouselOffsetX.animateTo(0f, InfinityMotion.springSpec())
+                            carouselOffsetY.animateTo(0f, InfinityMotion.springSpec())
+                            isUserInteracting = false
+                        }
+                    },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        coroutineScope.launch {
+                            carouselOffsetX.snapTo(carouselOffsetX.value + dragAmount.x)
+                            carouselOffsetY.snapTo(carouselOffsetY.value + dragAmount.y)
+                            val absX = abs(carouselOffsetX.value)
+                            val absY = abs(carouselOffsetY.value)
+                            if (absX > absY && absX - abs(lastHapticOffsetX) > swipeHorizontalThreshold / 2) {
+                                HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                lastHapticOffsetX = carouselOffsetX.value
+                            } else if (absY >= absX && absY - abs(lastHapticOffset) > swipeUpThreshold / 2) {
+                                HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                lastHapticOffset = carouselOffsetY.value
+                            }
+                        }
+                    },
+                )
+            } else if (canSwipeTracks) {
+                detectHorizontalDragGestures(
+                    onDragStart = {
+                        isUserInteracting = true
+                        lastHapticOffsetX = 0f
+                    },
+                    onDragEnd = {
+                        when {
+                            carouselOffsetX.value < -swipeHorizontalThreshold -> {
+                                HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
+                                coroutineScope.launch {
+                                    isCarouselFlinging = true
+                                    carouselOffsetX.animateTo(-screenWidthPx, InfinityMotion.fastTween())
+                                    handleSkipNext()
+                                    carouselOffsetX.snapTo(screenWidthPx)
+                                    carouselOffsetX.animateTo(0f, InfinityMotion.springSpec())
+                                    isCarouselFlinging = false
+                                    isUserInteracting = false
+                                }
+                            }
+                            carouselOffsetX.value > swipeHorizontalThreshold -> {
+                                HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
+                                coroutineScope.launch {
+                                    isCarouselFlinging = true
+                                    carouselOffsetX.animateTo(screenWidthPx, InfinityMotion.fastTween())
+                                    handleSkipPrevious()
+                                    carouselOffsetX.snapTo(-screenWidthPx)
+                                    carouselOffsetX.animateTo(0f, InfinityMotion.springSpec())
+                                    isCarouselFlinging = false
+                                    isUserInteracting = false
+                                }
+                            }
+                            else -> coroutineScope.launch {
+                                carouselOffsetX.animateTo(0f, InfinityMotion.springSpec())
+                                isUserInteracting = false
+                            }
+                        }
+                    },
+                    onDragCancel = {
+                        coroutineScope.launch {
+                            carouselOffsetX.animateTo(0f, InfinityMotion.springSpec())
+                            isUserInteracting = false
+                        }
+                    },
+                    onHorizontalDrag = { change, dragAmount ->
+                        change.consume()
+                        coroutineScope.launch {
+                            carouselOffsetX.snapTo(carouselOffsetX.value + dragAmount)
+                        }
+                    },
+                )
+            } else if (canSwipeVertical) {
+                detectVerticalDragGestures(
+                    onDragStart = { isUserInteracting = true },
+                    onDragEnd = {
+                        when {
+                            carouselOffsetY.value < -swipeUpThreshold -> {
+                                HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
+                                onPlayerClick()
+                                coroutineScope.launch {
+                                    carouselOffsetY.animateTo(0f, InfinityMotion.springSpec())
+                                    isUserInteracting = false
+                                }
+                            }
+                            carouselOffsetY.value > swipeDownThreshold -> {
+                                HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
+                                isDismissingPlayer = true
+                                coroutineScope.launch {
+                                    carouselOffsetY.animateTo(500f, tween(150))
+                                    handleDismiss()
+                                }
+                            }
+                            else -> coroutineScope.launch {
+                                carouselOffsetY.animateTo(0f, InfinityMotion.springSpec())
+                                isUserInteracting = false
+                            }
+                        }
+                    },
+                    onDragCancel = {
+                        coroutineScope.launch {
+                            carouselOffsetY.animateTo(0f, InfinityMotion.springSpec())
+                            isUserInteracting = false
+                        }
+                    },
+                    onVerticalDrag = { change, dragAmount ->
+                        change.consume()
+                        coroutineScope.launch { carouselOffsetY.snapTo(carouselOffsetY.value + dragAmount) }
+                    },
+                )
+            }
+        }
+        .clickable(
+            interactionSource = interactionSource,
+            indication = null,
+        ) {
+            if (!isDismissingPlayer && !isCarouselFlinging) {
+                HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
+                onPlayerClick()
+            }
+        }
+
+    Box(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = if (useTabletLayout) {
+            if (isLandscapeTablet) Alignment.BottomEnd else Alignment.BottomCenter
+        } else {
+            Alignment.BottomCenter
+        },
+    ) {
+        val cardShape = RoundedCornerShape(24.dp)
+        InfinitySurface(
+            modifier = cardModifier,
+            variant = InfinitySurfaceVariant.BAR,
+            shape = cardShape,
+            strongBorder = true,
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = 10.dp, end = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (miniPlayerShowArtwork) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .aspectRatio(1f)
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            MiniPlayerArtwork(
+                                song = song,
+                                direction = trackDirection,
+                                isExpressive = true,
+                                cornerRadius = miniPlayerCornerRadius.coerceIn(10f, 20f),
+                                size = 48.dp,
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                    } else {
+                        Spacer(modifier = Modifier.width(10.dp))
+                    }
+
+                    MiniPlayerContent(
+                        song = song,
+                        direction = trackDirection,
+                        isExpressive = true,
+                        titleFontSize = if (useTabletLayout) 14 else 15,
+                        artistFontSize = if (useTabletLayout) 12 else 13,
+                        modifier = Modifier.weight(1f),
+                    )
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (useTabletLayout) {
+                            InfinityIconPill(
+                                icon = RhythmIcons.SkipPrevious,
+                                contentDescription = stringResource(R.string.animatedplaybackcontrols_previous),
+                                onClick = {
+                                    isUserInteracting = true
+                                    HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                    handleSkipPrevious()
+                                    isUserInteracting = false
+                                },
+                                size = 36.dp,
+                                iconSize = 18.dp,
+                            )
+                        }
+
+                        MorphingPlayPauseButton(
+                            isPlaying = isPlaying,
+                            onClick = {
+                                HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
+                                onPlayPause()
+                            },
+                            size = if (useTabletLayout) 42.dp else 44.dp,
+                            isMediaLoading = isMediaLoading,
+                            isExpressive = true,
+                        )
+
+                        InfinityIconPill(
+                            icon = RhythmIcons.SkipNext,
+                            contentDescription = stringResource(R.string.onboarding_next),
+                            onClick = {
+                                isUserInteracting = true
+                                HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                handleSkipNext()
+                                isUserInteracting = false
+                            },
+                            size = if (useTabletLayout) 36.dp else 38.dp,
+                            iconSize = 18.dp,
+                        )
+                    }
+                }
+
+                // Hairline Infinity UI playback scrubber along bottom inner edge
+                val pct = progress().coerceIn(0f, 1f)
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp)
+                        .height(2.5.dp)
+                        .clip(CircleShape)
+                        .background(palette.dividerHairline),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(pct)
+                            .clip(CircleShape)
+                            .background(palette.primary),
+                    )
+                }
+            }
+        }
+
+        if (!useTabletLayout) {
+            val curX = carouselOffsetX.value
+            val curY = carouselOffsetY.value
+            val absX = abs(curX)
+            val absY = abs(curY)
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .padding(top = 8.dp),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                AnimatedVisibility(
+                    visible = curY < -20f && absY > absX,
+                    enter = fadeIn() + slideInVertically(),
+                    exit = fadeOut() + slideOutVertically(),
+                ) {
+                    InfinitySurface(variant = InfinitySurfaceVariant.PILL) {
+                        Text(
+                            text = context.getString(R.string.miniplayer_swipe_up_hint),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.primary,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+                AnimatedVisibility(
+                    visible = curY > 20f && absY > absX,
+                    enter = fadeIn() + slideInVertically(),
+                    exit = fadeOut() + slideOutVertically(),
+                ) {
+                    InfinitySurface(
+                        variant = InfinitySurfaceVariant.PILL,
+                        customTint = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f),
+                    ) {
+                        Text(
+                            text = context.getString(R.string.miniplayer_swipe_down_hint),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+                AnimatedVisibility(
+                    visible = curX < -20f && absX > absY,
+                    enter = fadeIn() + slideInVertically(),
+                    exit = fadeOut() + slideOutVertically(),
+                ) {
+                    InfinitySurface(variant = InfinitySurfaceVariant.PILL) {
+                        Text(
+                            text = context.getString(R.string.miniplayer_swipe_left_hint),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.foreground,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+                AnimatedVisibility(
+                    visible = curX > 20f && absX > absY,
+                    enter = fadeIn() + slideInVertically(),
+                    exit = fadeOut() + slideOutVertically(),
+                ) {
+                    InfinitySurface(variant = InfinitySurfaceVariant.PILL) {
+                        Text(
+                            text = context.getString(R.string.miniplayer_swipe_right_hint),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.foreground,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

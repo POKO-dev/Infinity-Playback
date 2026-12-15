@@ -310,6 +310,8 @@ fun <K> InfinityFloatingDock(
     moreIcon: Any? = null,
     moreLabel: String = "More",
     onMoreClick: (() -> Unit)? = null,
+    moreOnLeft: Boolean = false,
+    applyNavigationBarsPadding: Boolean = true,
 ) {
     if (items.isEmpty()) return
     val palette = InfinityTokens.palette()
@@ -329,7 +331,7 @@ fun <K> InfinityFloatingDock(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
+            .then(if (applyNavigationBarsPadding) Modifier.navigationBarsPadding() else Modifier)
             .padding(
                 start = InfinityTokens.BottomDockPaddingHorizontal,
                 end = InfinityTokens.BottomDockPaddingHorizontal,
@@ -338,6 +340,18 @@ fun <K> InfinityFloatingDock(
         horizontalArrangement = Arrangement.spacedBy(InfinityTokens.BottomDockGap, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (moreOnLeft && moreIcon != null && onMoreClick != null) {
+            InfinityIconPillAny(
+                icon = moreIcon,
+                contentDescription = moreLabel,
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onMoreClick()
+                },
+                size = dockHeight,
+                iconSize = if (compact) 18.dp else 20.dp,
+            )
+        }
         InfinitySurface(
             variant = InfinitySurfaceVariant.BAR,
             shape = CircleShape,
@@ -462,7 +476,7 @@ fun <K> InfinityFloatingDock(
             }
         }
 
-        if (moreIcon != null && onMoreClick != null) {
+        if (!moreOnLeft && moreIcon != null && onMoreClick != null) {
             InfinityIconPillAny(
                 icon = moreIcon,
                 contentDescription = moreLabel,

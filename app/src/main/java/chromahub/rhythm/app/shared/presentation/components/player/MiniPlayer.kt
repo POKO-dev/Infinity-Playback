@@ -32,8 +32,8 @@ fun MiniPlayer(
     val appSettings = remember { AppSettings.getInstance(context) }
     val miniPlayerThemeId by appSettings.miniPlayerThemeId.collectAsState()
 
-    if (miniPlayerThemeId == "EXPRESSIVE") {
-        ExpressiveMiniPlayer(
+    when (miniPlayerThemeId) {
+        "INFINITY" -> InfinityMiniPlayer(
             song = song,
             isPlaying = isPlaying,
             progress = progress,
@@ -46,8 +46,20 @@ fun MiniPlayer(
             verticalDragEnabled = verticalDragEnabled,
             modifier = modifier
         )
-    } else {
-        MaterialMiniPlayer(
+        "EXPRESSIVE" -> ExpressiveMiniPlayer(
+            song = song,
+            isPlaying = isPlaying,
+            progress = progress,
+            onPlayPause = onPlayPause,
+            onPlayerClick = onPlayerClick,
+            onSkipNext = onSkipNext,
+            onSkipPrevious = onSkipPrevious,
+            onDismiss = onDismiss,
+            isMediaLoading = isMediaLoading,
+            verticalDragEnabled = verticalDragEnabled,
+            modifier = modifier
+        )
+        else -> MaterialMiniPlayer(
             song = song,
             isPlaying = isPlaying,
             progress = progress,

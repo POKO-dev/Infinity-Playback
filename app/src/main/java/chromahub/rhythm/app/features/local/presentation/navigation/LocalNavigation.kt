@@ -7,6 +7,17 @@ package chromahub.rhythm.app.features.local.presentation.navigation
 
 import chromahub.rhythm.app.core.domain.library.LibraryTabPolicy
 import chromahub.rhythm.app.core.domain.library.UnifiedLibraryMerger
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityDockItem
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityFloatingDock
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+import chromahub.rhythm.app.shared.presentation.infinity.LocalInfinityBlurEnabled
+import chromahub.rhythm.app.shared.presentation.infinity.LocalInfinityHazeState
+import chromahub.rhythm.app.shared.presentation.infinity.infinityPress
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
@@ -718,7 +729,7 @@ fun LocalNavigation(
     val systemNavBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val miniPlayerBottomPadding by animateDpAsState(
         targetValue = if (!isTablet) {
-            val miniPlayerHeight = if (miniPlayerThemeId == "EXPRESSIVE") 84.dp else 96.dp
+            val miniPlayerHeight = if (miniPlayerThemeId == "EXPRESSIVE" || miniPlayerThemeId == "INFINITY") 84.dp else 96.dp
             val bottomNavigationHeight = if (floatingNavigationBar) MusicDimensions.bottomNavigationHeight else 80.dp
             val basePadding = when {
                 effectiveShowBottomNav && effectiveShowMiniPlayer -> {
@@ -737,7 +748,7 @@ fun LocalNavigation(
             basePadding + systemNavBarPadding
         } else {
             if (effectiveShowMiniPlayer) {
-                val miniPlayerHeight = if (miniPlayerThemeId == "EXPRESSIVE") 84.dp else 96.dp
+                val miniPlayerHeight = if (miniPlayerThemeId == "EXPRESSIVE" || miniPlayerThemeId == "INFINITY") 84.dp else 96.dp
                 miniPlayerHeight + 16.dp + systemNavBarPadding
             } else {
                 0.dp
@@ -765,8 +776,12 @@ fun LocalNavigation(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val miniPlayerPaddingValues = PaddingValues(bottom = miniPlayerBottomPadding.coerceAtLeast(0.dp))
+    val hazeState = rememberHazeState()
 
-    CompositionLocalProvider(LocalMiniPlayerPadding provides miniPlayerPaddingValues) {
+    CompositionLocalProvider(
+        LocalMiniPlayerPadding provides miniPlayerPaddingValues,
+        LocalInfinityHazeState provides hazeState,
+    ) {
         SongShareHost(
             lyricsResolver = { song -> viewModel.fetchLyricsForPreviewSong(song) }
         ) {
@@ -1363,7 +1378,8 @@ private fun LocalNavigationContent(
                 label = "local_miniplayer_bottom_offset"
             )
 
-            val miniPlayerHeight = if (miniPlayerThemeId == "EXPRESSIVE") 84.dp else 110.dp
+            val miniPlayerHeight = if (miniPlayerThemeId == "EXPRESSIVE" || miniPlayerThemeId == "INFINITY") 84.dp else 110.dp
+            val infinityBlurEnabled = LocalInfinityBlurEnabled.current
             val gradientHeight by animateDpAsState(
                 targetValue = when {
                     effectiveShowBottomNav && effectiveShowMiniPlayer -> MusicDimensions.bottomNavigationHeight + 16.dp + miniPlayerHeight + 32.dp
@@ -1392,12 +1408,21 @@ private fun LocalNavigationContent(
                             .graphicsLayer { alpha = bottomChromeAlpha }
                             .background(
                                 brush = Brush.verticalGradient(
-                                    colorStops = arrayOf(
-                                        0f to Color.Transparent,
-                                        0.25f to MaterialTheme.colorScheme.background.copy(alpha = 0.28f),
-                                        0.62f to MaterialTheme.colorScheme.background.copy(alpha = 0.76f),
-                                        1f to MaterialTheme.colorScheme.background.copy(alpha = 1f)
-                                    )
+                                    colorStops = if (infinityBlurEnabled) {
+                                        arrayOf(
+                                            0f to Color.Transparent,
+                                            0.35f to MaterialTheme.colorScheme.background.copy(alpha = 0.14f),
+                                            0.72f to MaterialTheme.colorScheme.background.copy(alpha = 0.36f),
+                                            1f to MaterialTheme.colorScheme.background.copy(alpha = 0.58f)
+                                        )
+                                    } else {
+                                        arrayOf(
+                                            0f to Color.Transparent,
+                                            0.25f to MaterialTheme.colorScheme.background.copy(alpha = 0.28f),
+                                            0.62f to MaterialTheme.colorScheme.background.copy(alpha = 0.76f),
+                                            1f to MaterialTheme.colorScheme.background.copy(alpha = 1f)
+                                        )
+                                    }
                                 )
                             )
                     )
@@ -1613,223 +1638,56 @@ private fun LocalNavigationContent(
                     )
                 ) {
                     if (floatingNavigationBar) {
-                        Box(
+                        val libraryRoute = Screen.Library.createRoute(firstVisibleLibraryTab)
+                        val isLibrarySelected = currentRoute.startsWith("library")
+                        val selectedDockId = if (isLibrarySelected) libraryRoute else Screen.Home.route
+                        val dockItems = listOf(
+                            InfinityDockItem(
+                                id = Screen.Home.route,
+                                label = context.getString(R.string.common_home),
+                                icon = RhythmIcons.Home,
+                                selectedIcon = RhythmIcons.HomeFilled,
+                            ),
+                            InfinityDockItem(
+                                id = libraryRoute,
+                                label = context.getString(R.string.common_library),
+                                icon = RhythmIcons.Navigation.LibraryOutlined,
+                                selectedIcon = RhythmIcons.Navigation.Library,
+                            ),
+                        )
+                        InfinityFloatingDock(
+                            items = dockItems,
+                            selected = selectedDockId,
+                            onSelect = { route ->
+                                HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
+                                navController.navigate(route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .windowInsetsPadding(WindowInsets.navigationBars)
-                                .padding(top = 8.dp, bottom = 8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp)
-                                    .align(Alignment.BottomCenter),
-                                verticalAlignment = Alignment.Bottom
-                            ) {
-                                val navBarDims = DisplayScalingPolicy.resolveNavBarDimensions(
-                                    windowWidthDp = windowScreenWidthDp(),
-                                    windowHeightDp = windowScreenHeightDp(),
-                                    fontScale = LocalDensity.current.fontScale
-                                )
-                                if (floatingNavSearchLeft) {
-                                    FloatingNavSearchButton(context, haptic, navController, navBarDims.heightDp.dp)
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                }
-
-                                // Expressive Navigation bar Surface with pill shape
-                                Surface(
-                                    color = MaterialTheme.colorScheme.surfaceContainer,
-                                    shape = ExpressiveShapes.Full, // Full pill shape for expressive design
-                                    tonalElevation = 3.dp,
-                                    shadowElevation = 0.dp,
-                                    modifier = Modifier
-                                        .height(navBarDims.heightDp.dp)
-                                        .weight(1f) // Make it take up available space
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxSize(),
-                                        horizontalArrangement = Arrangement.SpaceEvenly,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        // Use first visible library tab based on user's tab order
-                                        val libraryRoute =
-                                            Screen.Library.createRoute(firstVisibleLibraryTab)
-                                        val items = listOf(
-                                             Triple(
-                                                 Screen.Home.route, context.getString(R.string.common_home),
-                                                 Pair(RhythmIcons.HomeFilled, RhythmIcons.Home)
-                                             ),
-                                             Triple(
-                                                 libraryRoute, context.getString(R.string.common_library),
-                                                 Pair(RhythmIcons.Navigation.Library, RhythmIcons.Navigation.LibraryOutlined)
-                                             )
-                                         )
-
-                                         items.forEachIndexed { index, (route, title, icons) ->
-                                             val isSelected = when (route) {
-                                                 Screen.Home.route -> currentRoute == Screen.Home.route
-                                                 libraryRoute -> currentRoute.startsWith("library")
-                                                 else -> false
-                                             }
-
-                                            val (selectedIcon, unselectedIcon) = icons
-
-                                            // Enhanced animation values with spring physics
-                                            val animatedScale by animateFloatAsState(
-                                                targetValue = if (isSelected) 1.05f else 1.0f,
-                                                animationSpec = spring(
-                                                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                                                    stiffness = Spring.StiffnessLow
-                                                ),
-                                                label = "scale_$title"
-                                            )
-
-                                            val animatedAlpha by animateFloatAsState(
-                                                targetValue = if (isSelected) 1f else 0.7f,
-                                                animationSpec = spring(
-                                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                                    stiffness = Spring.StiffnessLow
-                                                ),
-                                                label = "alpha_$title"
-                                            )
-
-                                            // Background pill animation with spring
-                                            val pillWidth by animateDpAsState(
-                                                targetValue = if (isSelected) {
-                                                    if (bottomNavIconOnly) 56.dp else navBarDims.selectedPillMinWidthDp.dp
-                                                } else {
-                                                    0.dp
-                                                },
-                                                animationSpec = spring(
-                                                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                                                    stiffness = Spring.StiffnessLow
-                                                ),
-                                                label = "pillWidth_$title"
-                                            )
-
-                                            val iconColor by animateColorAsState(
-                                                targetValue = if (isSelected)
-                                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                                else
-                                                    MaterialTheme.colorScheme.onSurfaceVariant,
-                                                animationSpec = tween(300),
-                                                label = "iconColor_$title"
-                                            )
-
-                                            val haptic = LocalHapticFeedback.current
-
-                                            Box(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .fillMaxHeight()
-                                                    .clickable {
-                                                        HapticUtils.performHapticFeedback(
-                                                            context,
-                                                            haptic,
-                                                            HapticType.HEAVY
-                                                        )
-                                                        navController.navigate(route) {
-                                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                                saveState = true
-                                                            }
-                                                            launchSingleTop = true
-                                                            restoreState = true
-                                                        }
-                                                    },
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                // Horizontal layout for icon and text with animated pill background
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.Center,
-                                                    modifier = Modifier
-                                                        .graphicsLayer {
-                                                            scaleX = animatedScale
-                                                            scaleY = animatedScale
-                                                            alpha = animatedAlpha
-                                                        }
-                                                        .then(
-                                                            if (isSelected) Modifier
-                                                                .clip(ExpressiveShapes.Full) // Expressive pill shape
-                                                                .background(MaterialTheme.colorScheme.primaryContainer)
-                                                                .heightIn(min = navBarDims.pillInnerHeightDp.dp)
-                                                                .widthIn(min = pillWidth) // Animated width
-                                                                .padding(
-                                                                    horizontal = navBarDims.pillHorizontalPaddingDp.dp,
-                                                                    vertical = 6.dp
-                                                                )
-                                                            else Modifier.padding(
-                                                                horizontal = navBarDims.unselectedHorizontalPaddingDp.dp
-                                                            )
-                                                        )
-                                                ) {
-                                                    // Animated icon with crossfade
-                                                    androidx.compose.animation.Crossfade(
-                                                        targetState = isSelected,
-                                                        animationSpec = spring(
-                                                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                                                            stiffness = Spring.StiffnessVeryLow
-                                                        ),
-                                                        label = "iconCrossfade_$title"
-                                                    ) { selected ->
-                                                        Icon(
-                                                            imageVector = if (selected) selectedIcon else unselectedIcon,
-                                                            contentDescription = title,
-                                                            tint = iconColor,
-                                                            modifier = Modifier.size(24.dp)
-                                                        )
-                                                    }
-
-                                                    AnimatedVisibility(
-                                                        visible = isSelected && !bottomNavIconOnly,
-                                                        enter = fadeIn(
-                                                            animationSpec = spring(
-                                                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                                                stiffness = Spring.StiffnessMedium
-                                                            )
-                                                        ) + expandHorizontally(
-                                                            animationSpec = spring(
-                                                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                                                stiffness = Spring.StiffnessLow
-                                                            )
-                                                        ),
-                                                        exit = fadeOut(
-                                                            animationSpec = spring(
-                                                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                                                stiffness = Spring.StiffnessLow
-                                                            )
-                                                        ) + shrinkHorizontally(
-                                                            animationSpec = spring(
-                                                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                                                stiffness = Spring.StiffnessLow
-                                                            )
-                                                        )
-                                                    ) {
-                                                        Row {
-                                                            Spacer(modifier = Modifier.width(8.dp))
-                                                            Text(
-                                                                text = title,
-                                                                style = MaterialTheme.typography.labelMedium,
-                                                                color = iconColor,
-                                                                maxLines = 1,
-                                                                overflow = TextOverflow.Ellipsis
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
+                                .padding(top = 6.dp),
+                            compact = bottomNavIconOnly,
+                            moreIcon = RhythmIcons.Search,
+                            moreLabel = stringResource(R.string.cd_search),
+                            moreOnLeft = floatingNavSearchLeft,
+                            onMoreClick = {
+                                HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
+                                navController.navigate(Screen.Search.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
                                     }
+                                    launchSingleTop = true
+                                    restoreState = true
                                 }
-
-                                if (!floatingNavSearchLeft) {
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    FloatingNavSearchButton(context, haptic, navController, navBarDims.heightDp.dp)
-                                }
-                            }
-                        }
+                            },
+                        )
                     } else {
-                        // Docked navigation bar
+                        // Infinity UI Docked translucent bar
                         val libraryRoute = Screen.Library.createRoute(firstVisibleLibraryTab)
                         val dockedItems = listOf(
                             Triple(
@@ -1853,61 +1711,22 @@ private fun LocalNavigationContent(
                                 Pair(RhythmIcons.SettingsFilled, RhythmIcons.Settings)
                             )
                         )
-
-                        val navContainerColor = MaterialTheme.colorScheme.surfaceContainer
-                        val cornerRadius = 24.dp
-
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            // Left inverted corner fillet
-                            Canvas(
+                        val palette = InfinityTokens.palette()
+                        InfinitySurface(
+                            variant = InfinitySurfaceVariant.BAR,
+                            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                            strongBorder = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
                                 modifier = Modifier
-                                    .size(cornerRadius)
-                                    .align(Alignment.TopStart)
-                                    .offset(y = -cornerRadius)
+                                    .fillMaxWidth()
+                                    .windowInsetsPadding(WindowInsets.navigationBars)
+                                    .height(72.dp)
+                                    .padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceEvenly,
                             ) {
-                                val path = Path().apply {
-                                    moveTo(0f, 0f)
-                                    lineTo(0f, size.height)
-                                    lineTo(size.width, size.height)
-                                    arcTo(
-                                        rect = Rect(0f, -size.height, size.width * 2, size.height),
-                                        startAngleDegrees = 90f,
-                                        sweepAngleDegrees = 90f,
-                                        forceMoveTo = false
-                                    )
-                                    close()
-                                }
-                                drawPath(path, color = navContainerColor)
-                            }
-
-                            // Right inverted corner fillet
-                            Canvas(
-                                modifier = Modifier
-                                    .size(cornerRadius)
-                                    .align(Alignment.TopEnd)
-                                    .offset(y = -cornerRadius)
-                            ) {
-                                val path = Path().apply {
-                                    moveTo(size.width, 0f)
-                                    lineTo(size.width, size.height)
-                                    lineTo(0f, size.height)
-                                    arcTo(
-                                        rect = Rect(-size.width, -size.height, size.width, size.height),
-                                        startAngleDegrees = 90f,
-                                        sweepAngleDegrees = -90f,
-                                        forceMoveTo = false
-                                    )
-                                    close()
-                                }
-                                drawPath(path, color = navContainerColor)
-                            }
-
-                            NavigationBar(
-                                modifier = Modifier.fillMaxWidth(),
-                                containerColor = navContainerColor,
-                                windowInsets = WindowInsets.navigationBars
-                            ) {
-                                Spacer(Modifier.width(8.dp))
                                 dockedItems.forEach { (route, title, icons) ->
                                     val isSelected = when (route) {
                                         Screen.Home.route -> currentRoute == Screen.Home.route
@@ -1917,42 +1736,63 @@ private fun LocalNavigationContent(
                                         else -> false
                                     }
                                     val (selectedIcon, unselectedIcon) = icons
-
-                                    NavigationBarItem(
-                                        selected = isSelected,
-                                        onClick = {
-                                            HapticUtils.performHapticFeedback(
-                                                context,
-                                                haptic,
-                                                HapticType.HEAVY
-                                            )
-                                            navController.navigate(route) {
-                                                popUpTo(navController.graph.findStartDestination().id) {
-                                                    saveState = true
-                                                }
-                                                launchSingleTop = true
-                                                restoreState = true
-                                            }
-                                        },
-                                        icon = {
-                                            Icon(
-                                                imageVector = if (isSelected) selectedIcon else unselectedIcon,
-                                                contentDescription = title,
-                                                modifier = Modifier.size(24.dp)
-                                            )
-                                        },
-                                        label = if (bottomNavIconOnly) null else {
-                                            {
-                                                Text(
-                                                    text = title,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                        }
+                                    val itemTint by animateColorAsState(
+                                        targetValue = if (isSelected) palette.primary else palette.foreground.copy(alpha = 0.72f),
+                                        animationSpec = InfinityMotion.fastTween(),
+                                        label = "inf_docked_$title",
                                     )
+                                    val tileSrc = remember { MutableInteractionSource() }
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .padding(vertical = 8.dp, horizontal = 4.dp)
+                                            .clip(CircleShape)
+                                            .infinityPress(tileSrc)
+                                            .then(
+                                                if (isSelected) {
+                                                    Modifier.background(palette.dockPuckFill, CircleShape)
+                                                } else Modifier
+                                            )
+                                            .clickable(
+                                                interactionSource = tileSrc,
+                                                indication = null,
+                                            ) {
+                                                HapticUtils.performHapticFeedback(
+                                                    context,
+                                                    haptic,
+                                                    HapticType.HEAVY
+                                                )
+                                                navController.navigate(route) {
+                                                    popUpTo(navController.graph.findStartDestination().id) {
+                                                        saveState = true
+                                                    }
+                                                    launchSingleTop = true
+                                                    restoreState = true
+                                                }
+                                            },
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isSelected) selectedIcon else unselectedIcon,
+                                            contentDescription = title,
+                                            tint = itemTint,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                        if (!bottomNavIconOnly) {
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = title,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                                color = itemTint,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
                                 }
-                                Spacer(Modifier.width(8.dp))
                             }
                         }
                     }
@@ -1961,7 +1801,12 @@ private fun LocalNavigationContent(
         }
     }
     ) { paddingValues ->
-        Box(modifier = Modifier.fillMaxSize()) {
+        val localHaze = LocalInfinityHazeState.current
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (localHaze != null) Modifier.hazeSource(state = localHaze) else Modifier)
+        ) {
             // Main content
             NavHost(
                 navController = navController,
@@ -5175,11 +5020,10 @@ private fun LocalNavigationRail(
                 .padding(start = 12.dp, top = 16.dp, bottom = 16.dp),
             contentAlignment = Alignment.Center
         ) {
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                tonalElevation = 3.dp,
-                shadowElevation = 4.dp,
+            InfinitySurface(
+                variant = InfinitySurfaceVariant.BAR,
                 shape = RoundedCornerShape(28.dp),
+                strongBorder = true,
                 modifier = Modifier
                     .wrapContentHeight()
                     .width(80.dp)
@@ -5212,14 +5056,12 @@ private fun LocalNavigationRail(
             }
         }
     } else {
-        val railContainerColor = MaterialTheme.colorScheme.surfaceContainer
         val railWidth = 84.dp
 
-        Surface(
-            color = railContainerColor,
-            tonalElevation = 1.dp,
-            shadowElevation = 0.dp,
+        InfinitySurface(
+            variant = InfinitySurfaceVariant.BAR,
             shape = RectangleShape,
+            strongBorder = true,
             modifier = Modifier
                 .fillMaxHeight()
                 .width(railWidth)
@@ -5309,30 +5151,28 @@ private fun LocalNavigationRailItemWithAnimation(
         label = "scale_${item.title}"
     )
 
+    val palette = InfinityTokens.palette()
     val iconColor by animateColorAsState(
         targetValue = if (isSelected)
-            MaterialTheme.colorScheme.onPrimaryContainer
+            palette.primary
         else
-            MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = spring(stiffness = Spring.StiffnessLow),
+            palette.foreground.copy(alpha = 0.72f),
+        animationSpec = InfinityMotion.fastTween(),
         label = "iconColor_${item.title}"
     )
 
     val textColor by animateColorAsState(
         targetValue = if (isSelected)
-            MaterialTheme.colorScheme.onSurface
+            palette.primary
         else
-            MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = spring(stiffness = Spring.StiffnessLow),
+            palette.foreground.copy(alpha = 0.72f),
+        animationSpec = InfinityMotion.fastTween(),
         label = "textColor_${item.title}"
     )
 
     val pillWidth by animateDpAsState(
         targetValue = if (isSelected) 56.dp else 0.dp,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
+        animationSpec = InfinityMotion.lensSpring(),
         label = "pillWidth_${item.title}"
     )
 
@@ -5367,7 +5207,7 @@ private fun LocalNavigationRailItemWithAnimation(
                         .width(pillWidth)
                         .height(32.dp)
                         .background(
-                            color = MaterialTheme.colorScheme.primaryContainer,
+                            color = palette.dockPuckFill,
                             shape = CircleShape
                         )
                 )
@@ -5416,56 +5256,5 @@ fun androidx.compose.animation.AnimatedVisibilityScope.SlideUpCornerWrapper(
         color = androidx.compose.ui.graphics.Color.Transparent
     ) {
         content()
-    }
-}
-
-
-@Composable
-private fun FloatingNavSearchButton(
-    context: android.content.Context,
-    haptic: androidx.compose.ui.hapticfeedback.HapticFeedback,
-    navController: androidx.navigation.NavHostController,
-    height: androidx.compose.ui.unit.Dp
-) {
-    val searchInteractionSource = remember { MutableInteractionSource() }
-    val isSearchPressed by searchInteractionSource.collectIsPressedAsState()
-    val searchScale by animateFloatAsState(
-        targetValue = if (isSearchPressed) 0.88f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "search_scale"
-    )
-
-    FilledIconButton(
-        onClick = {
-            HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
-            navController.navigate(Screen.Search.route) {
-                popUpTo(navController.graph.findStartDestination().id) {
-                    saveState = true
-                }
-                launchSingleTop = true
-                restoreState = true
-            }
-        },
-        colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary
-        ),
-        shape = rememberExpressiveShape("COOKIE_9"),
-        interactionSource = searchInteractionSource,
-        modifier = Modifier
-            .size(height)
-            .graphicsLayer {
-                scaleX = searchScale
-                scaleY = searchScale
-            }
-    ) {
-        Icon(
-            imageVector = RhythmIcons.Search,
-            contentDescription = stringResource(R.string.cd_search),
-            modifier = Modifier.size(25.dp)
-        )
     }
 }
