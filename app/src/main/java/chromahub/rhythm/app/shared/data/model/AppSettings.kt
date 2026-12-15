@@ -196,8 +196,10 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_CUSTOM_FONT_FAMILY = "custom_font_family" // Display name of custom font
         
         // Player Theme Settings
-        private const val KEY_PLAYER_THEME_ID = "player_theme_id" // ID of the selected player theme (default, compact, large, minimal)
-        private const val KEY_MINI_PLAYER_THEME_ID = "miniplayer_theme_id"
+        private const val KEY_PLAYER_THEME_ID = "player_theme_id" // INFINITY, EXPRESSIVE, or MATERIAL
+        private const val KEY_MINI_PLAYER_THEME_ID = "miniplayer_theme_id" // INFINITY, EXPRESSIVE, or MATERIAL
+        private const val KEY_INFINITY_CLARITY = "infinity_clarity"
+        private const val KEY_INFINITY_BLUR_ENABLED = "infinity_blur_enabled"
         private const val KEY_USE_EXPERIMENTAL_PLAYER_UI = "use_experimental_player_ui"
         private const val KEY_ENABLE_ALBUM_EDITING = "enable_album_editing"
 
@@ -967,11 +969,17 @@ class AppSettings private constructor(context: Context) {
     val customFontFamily: StateFlow<String> = _customFontFamily.asStateFlow()
     
     // Player Theme Settings
-    private val _playerThemeId = MutableStateFlow(prefs.getString(KEY_PLAYER_THEME_ID, "MATERIAL") ?: "MATERIAL")
+    private val _playerThemeId = MutableStateFlow(prefs.getString(KEY_PLAYER_THEME_ID, "INFINITY") ?: "INFINITY")
     val playerThemeId: StateFlow<String> = _playerThemeId.asStateFlow()
     
-    private val _miniPlayerThemeId = MutableStateFlow(prefs.getString(KEY_MINI_PLAYER_THEME_ID, "EXPRESSIVE") ?: "EXPRESSIVE")
+    private val _miniPlayerThemeId = MutableStateFlow(prefs.getString(KEY_MINI_PLAYER_THEME_ID, "INFINITY") ?: "INFINITY")
     val miniPlayerThemeId: StateFlow<String> = _miniPlayerThemeId.asStateFlow()
+
+    private val _infinityClarity = MutableStateFlow(prefs.getFloat(KEY_INFINITY_CLARITY, 1.0f).coerceIn(0f, 1f))
+    val infinityClarity: StateFlow<Float> = _infinityClarity.asStateFlow()
+
+    private val _infinityBlurEnabled = MutableStateFlow(prefs.getBoolean(KEY_INFINITY_BLUR_ENABLED, true))
+    val infinityBlurEnabled: StateFlow<Boolean> = _infinityBlurEnabled.asStateFlow()
 
     private val _externalPlayerIsolatePreview = MutableStateFlow(prefs.getBoolean(KEY_EXTERNAL_PLAYER_ISOLATE_PREVIEW, true))
     val externalPlayerIsolatePreview: StateFlow<Boolean> = _externalPlayerIsolatePreview.asStateFlow()
@@ -2826,6 +2834,17 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
     fun setMiniPlayerThemeId(themeId: String) {
         prefs.edit { putString(KEY_MINI_PLAYER_THEME_ID, themeId) }
         _miniPlayerThemeId.value = themeId
+    }
+
+    fun setInfinityClarity(value: Float) {
+        val clamped = value.coerceIn(0f, 1f)
+        prefs.edit { putFloat(KEY_INFINITY_CLARITY, clamped) }
+        _infinityClarity.value = clamped
+    }
+
+    fun setInfinityBlurEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_INFINITY_BLUR_ENABLED, enabled) }
+        _infinityBlurEnabled.value = enabled
     }
 
     fun setExternalPlayerIsolatePreview(enabled: Boolean) {
@@ -6073,7 +6092,10 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
         _widgetStatsGem.value = prefs.getInt(KEY_WIDGET_STATS_GEM, 0)
         
         // Player Screen Customization Settings
-        _playerThemeId.value = prefs.getString(KEY_PLAYER_THEME_ID, "MATERIAL") ?: "MATERIAL"
+        _playerThemeId.value = prefs.getString(KEY_PLAYER_THEME_ID, "INFINITY") ?: "INFINITY"
+        _miniPlayerThemeId.value = prefs.getString(KEY_MINI_PLAYER_THEME_ID, "INFINITY") ?: "INFINITY"
+        _infinityClarity.value = prefs.getFloat(KEY_INFINITY_CLARITY, 1.0f).coerceIn(0f, 1f)
+        _infinityBlurEnabled.value = prefs.getBoolean(KEY_INFINITY_BLUR_ENABLED, true)
         _playerShowGradientOverlay.value = prefs.getBoolean(KEY_PLAYER_SHOW_GRADIENT_OVERLAY, true)
         _playerArtOverlayType.value = prefs.getInt(KEY_PLAYER_ART_OVERLAY_TYPE, 0)
         _playerArtOverlayIntensity.value = prefs.getFloat(KEY_PLAYER_ART_OVERLAY_INTENSITY, 1.0f)

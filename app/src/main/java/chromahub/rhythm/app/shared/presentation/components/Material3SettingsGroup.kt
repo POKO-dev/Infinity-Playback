@@ -36,6 +36,10 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.presentation.screens.settings.SettingHighlightController
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
@@ -361,30 +365,41 @@ fun Material3SettingsGroup(
                         SettingHighlightController.clear()
                     }
                 }
+                val palette = InfinityTokens.palette()
+                val customOrDefaultTint = if (item.containerColor != null) {
+                    item.containerColor
+                } else if (containerColor != MaterialTheme.colorScheme.surfaceContainer) {
+                    containerColor
+                } else {
+                    palette.fillCard
+                }
                 val resolvedContainerColor by animateColorAsState(
                     targetValue = if (isSearchHighlighted) {
                         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.52f)
                     } else {
-                        item.containerColor ?: containerColor
+                        customOrDefaultTint
                     },
+                    animationSpec = InfinityMotion.fastTween(),
                     label = "settings_search_highlight_bg"
                 )
 
-                Card(
+                InfinitySurface(
+                    variant = InfinitySurfaceVariant.CARD,
+                    shape = shape,
+                    customTint = resolvedContainerColor,
+                    strongBorder = isSearchHighlighted,
+                    borderWidth = if (isSearchHighlighted) 1.5.dp else 1.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .bringIntoViewRequester(bringIntoViewRequester)
-                        .animateContentSize(),
-                    shape = shape,
-                    colors = CardDefaults.cardColors(
-                        containerColor = resolvedContainerColor
-                    ),
-                    border = if (isSearchHighlighted) {
-                        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-                    } else {
-                        null
-                    },
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                        .animateContentSize()
+                        .then(
+                            if (isSearchHighlighted) {
+                                Modifier.background(Color.Transparent)
+                            } else {
+                                Modifier
+                            }
+                        ),
                 ) {
                     Material3SettingsItemRow(
                         item = item,
@@ -420,13 +435,10 @@ private fun Material3SettingsItemRow(
         else -> MaterialTheme.colorScheme.onSecondaryContainer
     }
 
-    // Expressive press scale animation
+    // Infinity UI calibrated press compression
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.97f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+        targetValue = if (isPressed) InfinityMotion.PRESS_SCALE else 1f,
+        animationSpec = InfinityMotion.fastTween(),
         label = "setting_item_scale"
     )
 

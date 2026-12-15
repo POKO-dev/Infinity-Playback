@@ -153,6 +153,11 @@ import chromahub.rhythm.app.features.local.presentation.components.settings.Home
 import chromahub.rhythm.app.features.local.presentation.components.settings.LibraryTabOrderBottomSheet
 import chromahub.rhythm.app.shared.presentation.components.Material3SettingsGroup
 import chromahub.rhythm.app.shared.presentation.components.Material3SettingsItem
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+import chromahub.rhythm.app.shared.presentation.infinity.infinityPress
 
 @Composable
 fun TunerSettingRow(item: SettingItem) {
@@ -161,14 +166,10 @@ fun TunerSettingRow(item: SettingItem) {
     val appSettings = AppSettings.getInstance(context)
     val hapticFeedbackEnabled by appSettings.hapticFeedbackEnabled.collectAsState()
     
-    // Animation states
     var isPressed by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
+        targetValue = if (isPressed) InfinityMotion.PRESS_SCALE else 1f,
+        animationSpec = InfinityMotion.fastTween(),
         label = "tuner_setting_scale"
     )
     
@@ -326,6 +327,7 @@ fun TunerAnimatedSwitch(
 ) {
     val context = LocalContext.current
     val hapticFeedback = LocalHapticFeedback.current
+    val palette = InfinityTokens.palette()
     Switch(
         checked = checked,
         onCheckedChange = {
@@ -334,6 +336,14 @@ fun TunerAnimatedSwitch(
         },
         enabled = enabled,
         modifier = modifier,
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = palette.onPrimary,
+            checkedTrackColor = palette.primary,
+            checkedBorderColor = palette.primary,
+            uncheckedThumbColor = palette.foreground.copy(alpha = 0.8f),
+            uncheckedTrackColor = palette.foreground.copy(alpha = 0.14f),
+            uncheckedBorderColor = palette.borderStrong,
+        ),
         thumbContent = {
             AnimatedContent(
                 targetState = checked,
@@ -365,9 +375,13 @@ fun TunerSettingCard(
 ) {
     val context = LocalContext.current
     val hapticFeedback = LocalHapticFeedback.current
-    Card(
+    val palette = InfinityTokens.palette()
+    InfinitySurface(
+        variant = InfinitySurfaceVariant.CARD,
+        shape = RoundedCornerShape(20.dp),
         modifier = Modifier
             .fillMaxWidth()
+            .infinityPress(enabled = onClick != null && checked == null)
             .then(
                 if (onClick != null && checked == null) {
                     Modifier.clickable(onClick = {
@@ -378,9 +392,6 @@ fun TunerSettingCard(
                     Modifier
                 }
             ),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(
             modifier = Modifier
@@ -393,9 +404,9 @@ fun TunerSettingCard(
                 contentDescription = title,
                 modifier = Modifier
                     .size(40.dp)
-                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(50))
+                    .background(palette.fillControl, RoundedCornerShape(50))
                     .padding(8.dp),
-                tint = MaterialTheme.colorScheme.onSurface
+                tint = palette.foreground
             )
             Spacer(modifier = Modifier.width(16.dp))
             Column(

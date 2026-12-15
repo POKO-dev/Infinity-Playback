@@ -221,17 +221,24 @@ fun MiniPlayerCustomizationSettingsScreen(onBackClick: () -> Unit) {
                                     Spacer(modifier = Modifier.height(12.dp))
                                     ExpressiveButtonGroup(
                                         items = listOf(
+                                            "Infinity",
                                             stringResource(R.string.theme_rhythm),
                                             stringResource(R.string.theme_expressive)
                                         ),
-                                        selectedIndex = if (miniPlayerThemeId == "EXPRESSIVE") 1 else 0,
+                                        selectedIndex = when (miniPlayerThemeId) {
+                                            "INFINITY" -> 0
+                                            "MATERIAL" -> 1
+                                            else -> 2
+                                        },
                                         onItemClick = { index ->
                                             HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-                                            if (index == 1) {
-                                                appSettings.setMiniPlayerThemeId("EXPRESSIVE")
-                                            } else {
-                                                appSettings.setMiniPlayerThemeId("MATERIAL")
-                                            }
+                                            appSettings.setMiniPlayerThemeId(
+                                                when (index) {
+                                                    0 -> "INFINITY"
+                                                    1 -> "MATERIAL"
+                                                    else -> "EXPRESSIVE"
+                                                }
+                                            )
                                         },
                                         modifier = Modifier.fillMaxWidth()
                                     )

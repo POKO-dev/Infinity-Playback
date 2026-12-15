@@ -168,6 +168,10 @@ import chromahub.rhythm.app.shared.presentation.screens.settings.SettingItem
 import chromahub.rhythm.app.shared.presentation.screens.settings.SettingGroup
 import chromahub.rhythm.app.ui.theme.ColorSchemeOption
 import chromahub.rhythm.app.ui.theme.getPresetColorSchemeOptions
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 
 // Data classes and enums for theme customization
 
@@ -248,6 +252,8 @@ fun ThemeCustomizationSettingsScreen(
     val floatingNavigationBar by appSettings.floatingNavigationBar.collectAsState()
     val bottomNavIconOnly by appSettings.bottomNavIconOnly.collectAsState()
     val floatingNavSearchLeft by appSettings.floatingNavSearchLeft.collectAsState()
+    val infinityClarity by appSettings.infinityClarity.collectAsState()
+    val infinityBlurEnabled by appSettings.infinityBlurEnabled.collectAsState()
 
     val uiPrefs = remember(appSettings) { appSettings.uiPrefs }
     val rhythmThemesMode by uiPrefs.rhythmThemesMode.collectAsState()
@@ -610,6 +616,18 @@ fun ThemeCustomizationSettingsScreen(
             ),
 
             SettingGroup(
+                title = "Infinity UI",
+                items = listOf(
+                    SettingItem(
+                        MaterialSymbolIcon("blur_on"),
+                        "Live backdrop blur",
+                        "Real-time translucent frost behind floating bars, dock, and sheets",
+                        toggleState = infinityBlurEnabled,
+                        onToggleChange = { appSettings.setInfinityBlurEnabled(it) }
+                    )
+                )
+            ),
+            SettingGroup(
                 title = context.getString(R.string.settings_floating_navigation),
                 items = listOf(
                     SettingItem(
@@ -717,6 +735,38 @@ fun ThemeCustomizationSettingsScreen(
                         }
                     }
 
+                    "Infinity UI" -> {
+                        buildList {
+                            addAll(
+                                group.items.map { item ->
+                                    toMaterial3SettingsItem(context = context, item = item, hapticFeedback = haptic)
+                                }
+                            )
+                            add(
+                                Material3SettingsItem(
+                                    icon = MaterialSymbolIcon("opacity"),
+                                    title = { Text("Surface clarity") },
+                                    description = {
+                                        Column {
+                                            Text(
+                                                text = "Adjust translucent frost density (${(infinityClarity * 100).toInt()}%)",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            InfinitySlider(
+                                                value = infinityClarity,
+                                                onValueChange = { appSettings.setInfinityClarity(it) },
+                                                valueRange = 0f..1f,
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                        }
+                                    }
+                                )
+                            )
+                        }
+                    }
+
                     context.getString(R.string.settings_color_customization) -> {
                         buildList {
                             add(
@@ -788,12 +838,10 @@ fun ThemeCustomizationSettingsScreen(
             // Tips Card
             item {
                 Spacer(modifier = Modifier.height(24.dp))
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
+                InfinitySurface(
+                    variant = InfinitySurfaceVariant.CARD,
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer
-                    )
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
                         modifier = Modifier.padding(20.dp)
@@ -803,7 +851,7 @@ fun ThemeCustomizationSettingsScreen(
                         ) {
                             Icon(
                                 imageVector = MaterialSymbolIcon("lightbulb", filled = true),
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                tint = MaterialTheme.colorScheme.primary,
                                 contentDescription = null,
                                 modifier = Modifier.size(24.dp)
                             )
@@ -812,7 +860,7 @@ fun ThemeCustomizationSettingsScreen(
                                 text = context.getString(R.string.theme_good_to_know),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                color = InfinityTokens.palette().foreground
                             )
                         }
                         Spacer(modifier = Modifier.height(12.dp))

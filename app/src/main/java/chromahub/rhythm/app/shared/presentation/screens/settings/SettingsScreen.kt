@@ -1457,20 +1457,24 @@ fun SettingsTipsRow(
                 )
             }
 
-            val playerSummary = if (playerThemeId != "MATERIAL") {
-                val styleLabel = if (playerAmbientBackdropEnabled) {
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU && agslFluidBackdropEnabled) {
-                        "Reactive ambient"
-                    } else {
-                        "Blur ambient"
-                    }
-                } else {
-                    "Accent color"
+            val playerSummary = when (playerThemeId) {
+                "INFINITY" -> "Infinity UI player with translucent frosted surfaces"
+                "MATERIAL" -> {
+                    val posLabel = if (materialMoveControlsUp) "top" else "bottom"
+                    "Rhythm player active with bar controls at $posLabel"
                 }
-                "Expressive player active with $styleLabel backdrop"
-            } else {
-                val posLabel = if (materialMoveControlsUp) "top" else "bottom"
-                "Rhythm player active with bar controls at $posLabel"
+                else -> {
+                    val styleLabel = if (playerAmbientBackdropEnabled) {
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU && agslFluidBackdropEnabled) {
+                            "Reactive ambient"
+                        } else {
+                            "Blur ambient"
+                        }
+                    } else {
+                        "Accent color"
+                    }
+                    "Expressive player active with $styleLabel backdrop"
+                }
             }
             add(
                 SettingsTipData(

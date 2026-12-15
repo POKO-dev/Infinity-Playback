@@ -73,14 +73,39 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import chromahub.rhythm.app.shared.presentation.components.icons.Icon as RhythmGlyphIcon
+import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import kotlin.math.roundToInt
+
+@Composable
+private fun InfinityGlyph(
+    icon: Any,
+    contentDescription: String?,
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    when (icon) {
+        is MaterialSymbolIcon -> RhythmGlyphIcon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = modifier,
+        )
+        is ImageVector -> Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = modifier,
+        )
+    }
+}
 
 @Immutable
 data class InfinityDockItem<K>(
     val id: K,
     val label: String,
-    val icon: ImageVector,
-    val selectedIcon: ImageVector = icon,
+    val icon: Any,
+    val selectedIcon: Any = icon,
     val badge: Int = 0,
 )
 
@@ -88,7 +113,7 @@ data class InfinityDockItem<K>(
 data class InfinitySegmentItem<K>(
     val id: K,
     val label: String,
-    val icon: ImageVector? = null,
+    val icon: Any? = null,
     val count: Int? = null,
     val badge: String? = null,
     val disabled: Boolean = false,
@@ -165,11 +190,57 @@ fun InfinityPillButton(
 }
 
 /**
- * Compact circular frosted pill icon button.
+ * Compact circular frosted pill icon button supporting [ImageVector] or [MaterialSymbolIcon].
  */
 @Composable
 fun InfinityIconPill(
+    icon: MaterialSymbolIcon,
+    contentDescription: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 42.dp,
+    iconSize: Dp = 20.dp,
+    tone: InfinityButtonTone = InfinityButtonTone.SURFACE,
+    enabled: Boolean = true,
+    tint: Color? = null,
+) = InfinityIconPillAny(
+    icon = icon,
+    contentDescription = contentDescription,
+    onClick = onClick,
+    modifier = modifier,
+    size = size,
+    iconSize = iconSize,
+    tone = tone,
+    enabled = enabled,
+    tint = tint,
+)
+
+@Composable
+fun InfinityIconPill(
     icon: ImageVector,
+    contentDescription: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 42.dp,
+    iconSize: Dp = 20.dp,
+    tone: InfinityButtonTone = InfinityButtonTone.SURFACE,
+    enabled: Boolean = true,
+    tint: Color? = null,
+) = InfinityIconPillAny(
+    icon = icon,
+    contentDescription = contentDescription,
+    onClick = onClick,
+    modifier = modifier,
+    size = size,
+    iconSize = iconSize,
+    tone = tone,
+    enabled = enabled,
+    tint = tint,
+)
+
+@Composable
+private fun InfinityIconPillAny(
+    icon: Any,
     contentDescription: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -215,8 +286,8 @@ fun InfinityIconPill(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
+        InfinityGlyph(
+            icon = icon,
             contentDescription = contentDescription,
             tint = iconColor,
             modifier = Modifier.size(iconSize),
@@ -236,7 +307,7 @@ fun <K> InfinityFloatingDock(
     onSelect: (K) -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
-    moreIcon: ImageVector? = null,
+    moreIcon: Any? = null,
     moreLabel: String = "More",
     onMoreClick: (() -> Unit)? = null,
 ) {
@@ -367,8 +438,8 @@ fun <K> InfinityFloatingDock(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Icon(
-                                imageVector = if (isActive) item.selectedIcon else item.icon,
+                            InfinityGlyph(
+                                icon = if (isActive) item.selectedIcon else item.icon,
                                 contentDescription = item.label,
                                 tint = tint,
                                 modifier = Modifier.size(if (compact) 18.dp else 20.dp),
@@ -392,7 +463,7 @@ fun <K> InfinityFloatingDock(
         }
 
         if (moreIcon != null && onMoreClick != null) {
-            InfinityIconPill(
+            InfinityIconPillAny(
                 icon = moreIcon,
                 contentDescription = moreLabel,
                 onClick = {
@@ -502,8 +573,8 @@ fun <K> InfinitySegmentedRail(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (item.icon != null) {
-                            Icon(
-                                imageVector = item.icon,
+                            InfinityGlyph(
+                                icon = item.icon,
                                 contentDescription = null,
                                 tint = textColor,
                                 modifier = Modifier.size(if (compact) 14.dp else 16.dp),

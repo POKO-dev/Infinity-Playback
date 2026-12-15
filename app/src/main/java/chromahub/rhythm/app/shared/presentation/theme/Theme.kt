@@ -36,6 +36,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import chromahub.rhythm.app.R
+import chromahub.rhythm.app.shared.data.model.AppSettings
+import chromahub.rhythm.app.shared.presentation.infinity.LocalInfinityBlurEnabled
+import chromahub.rhythm.app.shared.presentation.infinity.LocalInfinityClarity
 import chromahub.rhythm.app.shared.presentation.theme.dynamic.LocalRhythmDynamicTheme
 import chromahub.rhythm.app.shared.presentation.theme.dynamic.RhythmThemeBlendMode
 import chromahub.rhythm.app.shared.presentation.theme.dynamic.RhythmThemeColorMutator
@@ -434,8 +437,17 @@ fun RhythmTheme(
         }
     }
 
+    val appSettings = remember(context) { AppSettings.getInstance(context) }
+    val infinityClarity by appSettings.infinityClarity.collectAsState()
+    val infinityBlurEnabled by appSettings.infinityBlurEnabled.collectAsState()
+    val batterySaverEnabled by appSettings.batterySaverEnabled.collectAsState()
+
     @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-    CompositionLocalProvider(LocalRhythmDynamicTheme provides activeDynamicTheme) {
+    CompositionLocalProvider(
+        LocalRhythmDynamicTheme provides activeDynamicTheme,
+        LocalInfinityClarity provides infinityClarity,
+        LocalInfinityBlurEnabled provides (infinityBlurEnabled && !batterySaverEnabled),
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             motionScheme = MotionScheme.expressive(),

@@ -51,6 +51,9 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.zIndex
 import chromahub.rhythm.app.shared.presentation.components.common.ExpressiveScrollBar
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 
 /**
  * Standardized bottom sheet header component
@@ -86,19 +89,15 @@ fun StandardBottomSheetHeader(
                     textAlign = TextAlign.Start
                 )
                 if (subtitle.isNotEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .padding(top = 6.dp)
-                            .background(
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                shape = CircleShape
-                            )
+                    InfinitySurface(
+                        variant = InfinitySurfaceVariant.PILL,
+                        modifier = Modifier.padding(top = 6.dp),
                     ) {
                         Text(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                             style = MaterialTheme.typography.labelLarge,
                             text = subtitle,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = InfinityTokens.palette().foreground,
                             textAlign = TextAlign.Start
                         )
                     }
@@ -243,10 +242,10 @@ fun AdaptiveSheetScrollContainer(
 }
 
 fun groupedBottomSheetItemShape(index: Int, totalCount: Int): RoundedCornerShape {
-    if (totalCount <= 1) return RoundedCornerShape(24.dp)
+    if (totalCount <= 1) return RoundedCornerShape(20.dp)
     return when (index) {
-        0 -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
-        totalCount - 1 -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
+        0 -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
+        totalCount - 1 -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
         else -> RoundedCornerShape(6.dp)
     }
 }

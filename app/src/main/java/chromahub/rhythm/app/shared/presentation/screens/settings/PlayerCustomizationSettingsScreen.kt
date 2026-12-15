@@ -246,17 +246,24 @@ fun PlayerCustomizationSettingsScreen(onBackClick: () -> Unit) {
                                     Spacer(modifier = Modifier.height(12.dp))
                                     ExpressiveButtonGroup(
                                         items = listOf(
+                                            "Infinity",
                                             "Rhythm",
                                             "Expressive"
                                         ),
-                                        selectedIndex = if (playerThemeId == "MATERIAL") 0 else 1,
+                                        selectedIndex = when (playerThemeId) {
+                                            "INFINITY" -> 0
+                                            "MATERIAL" -> 1
+                                            else -> 2
+                                        },
                                         onItemClick = { index ->
                                             HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-                                            if (index == 1) {
-                                                appSettings.setPlayerThemeId("EXPRESSIVE")
-                                            } else {
-                                                appSettings.setPlayerThemeId("MATERIAL")
-                                            }
+                                            appSettings.setPlayerThemeId(
+                                                when (index) {
+                                                    0 -> "INFINITY"
+                                                    1 -> "MATERIAL"
+                                                    else -> "EXPRESSIVE"
+                                                }
+                                            )
                                         },
                                         modifier = Modifier.fillMaxWidth()
                                     )

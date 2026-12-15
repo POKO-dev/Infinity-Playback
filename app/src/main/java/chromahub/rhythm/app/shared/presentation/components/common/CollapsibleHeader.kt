@@ -69,6 +69,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import chromahub.rhythm.app.R
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityIconPill
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import androidx.compose.ui.res.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -113,19 +116,20 @@ fun CollapsibleHeaderScreen(
     
     val contentAlpha by animateFloatAsState(
         targetValue = if (showContent) 1f else 0f,
-        animationSpec = tween(durationMillis = 400),
+        animationSpec = InfinityMotion.baseTween(),
         label = "contentAlpha"
     )
     
     val contentOffset by animateFloatAsState(
-        targetValue = if (showContent) 0f else 30f,
-        animationSpec = tween(durationMillis = 450),
+        targetValue = if (showContent) 0f else 12f,
+        animationSpec = InfinityMotion.baseTween(),
         label = "contentOffset"
     )
 
-    val headerBlendHeight = 24.dp
+    val palette = InfinityTokens.palette()
+    val headerBlendHeight = 16.dp
     val headerBlendBaseColor = if (containerColor == Color.Transparent) {
-        MaterialTheme.colorScheme.surface
+        palette.fillBar
     } else {
         containerColor
     }
@@ -137,6 +141,11 @@ fun CollapsibleHeaderScreen(
         topBar = {
             val collapsedFraction = scrollBehavior.state.collapsedFraction
             val fontSize = (24 + (32 - 24) * (1 - collapsedFraction)).sp // Interpolate between 24sp and 32sp
+            val barColor = if (containerColor == Color.Transparent && collapsedFraction > 0.05f) {
+                palette.fillBar
+            } else {
+                containerColor
+            }
 
             Column {
                 LargeTopAppBar(
@@ -216,25 +225,14 @@ fun CollapsibleHeaderScreen(
                     },
                     navigationIcon = {
                         if (showBackButton) {
-                            IconButton(
+                            InfinityIconPill(
+                                icon = RhythmIcons.Back,
+                                contentDescription = stringResource(R.string.cd_back),
                                 onClick = onBackClick,
-                                modifier = Modifier.padding(start = 12.dp) // Add padding to the back button
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp) // Adjust size as needed
-                                        .clip(RoundedCornerShape(50))
-                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh), // Circular background 
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = RhythmIcons.Back,
-                                        contentDescription = stringResource(R.string.cd_back),
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.size(25.dp)
-                                    )
-                                }
-                            }
+                                size = 40.dp,
+                                iconSize = 22.dp,
+                                modifier = Modifier.padding(start = 12.dp),
+                            )
                         }
                     },
                     actions = {
@@ -249,8 +247,8 @@ fun CollapsibleHeaderScreen(
                     },
                     scrollBehavior = scrollBehavior,
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = containerColor,
-                        scrolledContainerColor = containerColor
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = barColor
                     )
                 )
                 if (headerContent != null) {
@@ -521,25 +519,14 @@ fun ArtistCollapsibleHeaderScreen(
                         },
                         navigationIcon = {
                             if (showBackButton) {
-                                IconButton(
+                                InfinityIconPill(
+                                    icon = RhythmIcons.Back,
+                                    contentDescription = stringResource(R.string.cd_back),
                                     onClick = onBackClick,
-                                    modifier = Modifier.padding(start = 12.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(RoundedCornerShape(50))
-                                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = RhythmIcons.Back,
-                                            contentDescription = stringResource(R.string.cd_back),
-                                            tint = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.size(25.dp)
-                                        )
-                                    }
-                                }
+                                    size = 40.dp,
+                                    iconSize = 22.dp,
+                                    modifier = Modifier.padding(start = 12.dp),
+                                )
                             }
                         },
                         actions = {
@@ -637,25 +624,14 @@ fun FixedHeaderScreen(
                 },
                 navigationIcon = {
                     if (showBackButton) {
-                        IconButton(
+                        InfinityIconPill(
+                            icon = RhythmIcons.Back,
+                            contentDescription = stringResource(R.string.cd_back),
                             onClick = onBackClick,
-                            modifier = Modifier.padding(start = 12.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .background(backButtonContainerColor),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = RhythmIcons.Back,
-                                    contentDescription = stringResource(R.string.cd_back),
-                                    tint = backButtonContentColor,
-                                    modifier = Modifier.size(25.dp)
-                                )
-                            }
-                        }
+                            size = 40.dp,
+                            iconSize = 22.dp,
+                            modifier = Modifier.padding(start = 12.dp),
+                        )
                     }
                 },
                 actions = {

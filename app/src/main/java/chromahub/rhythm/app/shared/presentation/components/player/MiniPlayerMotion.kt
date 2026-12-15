@@ -99,7 +99,7 @@ data class MiniPlayerMotionConfig(
 object MiniPlayerMotion {
     @Composable
     fun resolveConfig(themeId: String): MiniPlayerMotionConfig {
-        val isExpressive = themeId == "EXPRESSIVE"
+        val isExpressive = themeId == "EXPRESSIVE" || themeId == "INFINITY"
         return remember(isExpressive) {
             if (isExpressive) {
                 MiniPlayerMotionConfig(

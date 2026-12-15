@@ -6,7 +6,6 @@
 package chromahub.rhythm.app.shared.presentation.components.dialogs
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -14,9 +13,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import chromahub.rhythm.app.R
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonSize
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonTone
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityDialogContainer
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityPillButton
 
 @Composable
 fun VersionCodeDowngradeWarningDialog(
@@ -24,77 +28,64 @@ fun VersionCodeDowngradeWarningDialog(
     onConfirm: () -> Unit
 ) {
     val context = LocalContext.current
-    
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = {
-            Icon(
-                imageVector = RhythmIcons.Warning,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(28.dp)
-            )
-        },
-        title = {
-            Text(
-                text = context.getString(R.string.downgrade_update_warning_title),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
+
+    Dialog(onDismissRequest = onDismiss) {
+        InfinityDialogContainer {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(
+                    imageVector = RhythmIcons.Warning,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(26.dp)
+                )
+                Text(
+                    text = context.getString(R.string.downgrade_update_warning_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+            }
             Text(
                 text = context.getString(R.string.downgrade_update_warning_message),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        },
-        confirmButton = {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Button(
+                InfinityPillButton(
                     onClick = {
                         onConfirm()
                         onDismiss()
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
+                    tone = InfinityButtonTone.DANGER,
+                    size = InfinityButtonSize.LG,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(
                         imageVector = RhythmIcons.Navigation.Forward,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
                     Text(context.getString(R.string.onboarding_continue))
                 }
-
-                OutlinedButton(
+                InfinityPillButton(
                     onClick = onDismiss,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
+                    tone = InfinityButtonTone.SURFACE,
+                    size = InfinityButtonSize.LG,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(
                         imageVector = RhythmIcons.Navigation.Close,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
                     Text(context.getString(R.string.ui_cancel))
                 }
             }
-        },
-        dismissButton = {},
-        shape = RoundedCornerShape(28.dp)
-    )
+        }
+    }
 }

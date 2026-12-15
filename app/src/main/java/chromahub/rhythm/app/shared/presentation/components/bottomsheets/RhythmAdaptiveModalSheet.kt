@@ -63,6 +63,11 @@ import chromahub.rhythm.app.R
 import chromahub.rhythm.app.shared.presentation.components.common.ExpressiveScrollBar
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+import chromahub.rhythm.app.shared.presentation.infinity.infinityPress
 import chromahub.rhythm.app.util.DevicePosture
 import chromahub.rhythm.app.util.rememberDevicePosture
 import chromahub.rhythm.app.util.windowScreenHeightDp
@@ -120,28 +125,19 @@ fun AdaptiveSheetCloseButton(
     val isPressed by interactionSource.collectIsPressedAsState()
     val isActive = isHovered || isPressed
 
-    // Morph animation: rounded square (10.dp) to circle (18.dp)
     val cornerRadius by animateDpAsState(
-        targetValue = if (isActive) 18.dp else 10.dp,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+        targetValue = 18.dp,
+        animationSpec = InfinityMotion.fastTween(),
         label = "closeButtonCornerRadius"
     )
 
-    // Color swap:
-    // Normal: shape = onSurfaceVariant, icon = surfaceContainerHighest
-    // Active / Hover: red themed errorContainer and onErrorContainer
+    val palette = InfinityTokens.palette()
     val containerColor by animateColorAsState(
         targetValue = if (isActive)
             MaterialTheme.colorScheme.errorContainer
         else
-            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.9f),
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+            palette.fillControl,
+        animationSpec = InfinityMotion.fastTween(),
         label = "closeButtonContainerColor"
     )
 
@@ -149,20 +145,14 @@ fun AdaptiveSheetCloseButton(
         targetValue = if (isActive)
             MaterialTheme.colorScheme.onErrorContainer
         else
-            MaterialTheme.colorScheme.surfaceContainerHighest,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+            palette.foreground,
+        animationSpec = InfinityMotion.fastTween(),
         label = "closeButtonIconColor"
     )
 
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.92f else if (isHovered) 1.08f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+        targetValue = if (isPressed) InfinityMotion.PRESS_SCALE else if (isHovered) 1.05f else 1f,
+        animationSpec = InfinityMotion.fastTween(),
         label = "closeButtonScale"
     )
 
@@ -224,40 +214,32 @@ fun AdaptiveSheetActionButton(
     val isPressed by interactionSource.collectIsPressedAsState()
     val isActive = (isHovered || isPressed) && enabled
 
+    val palette = InfinityTokens.palette()
     val cornerRadius by animateDpAsState(
-        targetValue = if (isActive) 18.dp else 10.dp,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+        targetValue = 18.dp,
+        animationSpec = InfinityMotion.fastTween(),
         label = "actionButtonCornerRadius"
     )
 
     val containerColor by animateColorAsState(
         targetValue = if (!enabled)
-            MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.4f)
+            palette.fillControl.copy(alpha = 0.4f)
         else if (isActive)
             activeContainerColor
         else
-            normalContainerColor,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+            palette.fillControl,
+        animationSpec = InfinityMotion.fastTween(),
         label = "actionButtonContainerColor"
     )
 
     val iconColor by animateColorAsState(
         targetValue = if (!enabled)
-            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+            palette.foreground.copy(alpha = 0.38f)
         else if (isActive)
             activeContentColor
         else
-            normalContentColor,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+            palette.foreground,
+        animationSpec = InfinityMotion.fastTween(),
         label = "actionButtonIconColor"
     )
 
@@ -313,40 +295,32 @@ fun AdaptiveSheetActionButton(
     val isPressed by interactionSource.collectIsPressedAsState()
     val isActive = (isHovered || isPressed) && enabled
 
+    val palette = InfinityTokens.palette()
     val cornerRadius by animateDpAsState(
-        targetValue = if (isActive) 18.dp else 10.dp,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+        targetValue = 18.dp,
+        animationSpec = InfinityMotion.fastTween(),
         label = "actionButtonCornerRadius"
     )
 
     val containerColor by animateColorAsState(
         targetValue = if (!enabled)
-            MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.4f)
+            palette.fillControl.copy(alpha = 0.4f)
         else if (isActive)
             activeContainerColor
         else
-            normalContainerColor,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+            palette.fillControl,
+        animationSpec = InfinityMotion.fastTween(),
         label = "actionButtonContainerColor"
     )
 
     val iconColor by animateColorAsState(
         targetValue = if (!enabled)
-            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+            palette.foreground.copy(alpha = 0.38f)
         else if (isActive)
             activeContentColor
         else
-            normalContentColor,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+            palette.foreground,
+        animationSpec = InfinityMotion.fastTween(),
         label = "actionButtonIconColor"
     )
 
@@ -437,8 +411,15 @@ fun RhythmAdaptiveModalSheet(
         adaptiveType = adaptiveType
     )
 
+    val palette = InfinityTokens.palette()
+    val resolvedSheetColor = if (containerColor == MaterialTheme.colorScheme.surfaceContainer) {
+        palette.fallbackSheet
+    } else {
+        containerColor
+    }
+
     if (isTablet && adaptiveType != SheetAdaptiveType.BOTTOM_SHEET_ONLY) {
-        // Tablet / Large screen presentation: Centered Modal Dialog with dedicated top action row & outer tap-to-dismiss
+        // Tablet / Large screen presentation: Infinity frosted sheet dialog
         Dialog(
             onDismissRequest = onDismissRequest,
             properties = DialogProperties(
@@ -466,7 +447,12 @@ fun RhythmAdaptiveModalSheet(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Surface(
+                InfinitySurface(
+                    variant = InfinitySurfaceVariant.SHEET,
+                    shape = dialogShape,
+                    customTint = resolvedSheetColor,
+                    contentColor = contentColor,
+                    strongBorder = true,
                     modifier = modifier
                         .widthIn(max = effectiveMaxWidth)
                         .fillMaxWidth()
@@ -478,11 +464,6 @@ fun RhythmAdaptiveModalSheet(
                         ) {
                             // Swallow clicks inside the card so dialog does not dismiss
                         },
-                    shape = dialogShape,
-                    color = containerColor,
-                    contentColor = contentColor,
-                    tonalElevation = tonalElevation,
-                    shadowElevation = 16.dp
                 ) {
                     Column(
                         modifier = Modifier
@@ -490,7 +471,7 @@ fun RhythmAdaptiveModalSheet(
                             .wrapContentHeight()
                             .padding(bottom = 16.dp)
                     ) {
-                        // Top control bar for Tablet Dialog with morphing close button (sticky at the top)
+                        // Top control bar for Tablet Dialog with Infinity close pill
                         if (showCloseButton) {
                             Row(
                                 modifier = Modifier
@@ -518,7 +499,7 @@ fun RhythmAdaptiveModalSheet(
             }
         }
     } else {
-        // Phone / Compact screen presentation: Standard Modal Bottom Sheet
+        // Phone / Compact screen presentation: Infinity Sheet Surface
         ModalBottomSheet(
             onDismissRequest = onDismissRequest,
             modifier = modifier
@@ -526,11 +507,25 @@ fun RhythmAdaptiveModalSheet(
                 .fillMaxWidth(),
             sheetState = sheetState,
             shape = shape,
-            containerColor = containerColor,
+            containerColor = resolvedSheetColor,
             contentColor = contentColor,
-            tonalElevation = tonalElevation,
+            tonalElevation = 0.dp,
             scrimColor = scrimColor,
-            dragHandle = dragHandle,
+            dragHandle = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp, bottom = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = InfinityTokens.SheetHandleWidth, height = InfinityTokens.SheetHandleHeight)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(palette.foreground.copy(alpha = 0.24f))
+                    )
+                }
+            },
             properties = properties
         ) {
             Column(
