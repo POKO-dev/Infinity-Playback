@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -490,25 +491,24 @@ private fun ControlGridItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        shape = shape,
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    val palette = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette()
+    chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface(
+        variant = chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant.CONTROL,
+        shape = RoundedCornerShape(16.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp)
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconColor,
-                modifier = Modifier.size(24.dp)
+            chromahub.rhythm.app.shared.presentation.infinity.InfinityIconBadge(
+                icon = icon,
+                size = 36.dp,
+                iconSize = 18.dp,
+                tint = palette.foreground,
             )
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -516,10 +516,10 @@ private fun ControlGridItem(
             Text(
                 text = text,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.onSurface
+                color = palette.foreground
             )
 
             if (description != null) {
@@ -529,7 +529,7 @@ private fun ControlGridItem(
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = palette.mutedForeground
                 )
             }
         }

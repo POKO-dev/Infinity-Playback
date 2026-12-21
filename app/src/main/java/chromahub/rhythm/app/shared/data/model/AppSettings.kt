@@ -7180,7 +7180,7 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
     // ==================== Expressive MaterialShapes Settings ====================
     
     // Master toggle for expressive shapes feature
-    private val _expressiveShapesEnabled = MutableStateFlow(prefs.getBoolean(KEY_EXPRESSIVE_SHAPES_ENABLED, true))
+    private val _expressiveShapesEnabled = MutableStateFlow(prefs.getBoolean(KEY_EXPRESSIVE_SHAPES_ENABLED, false))
     val expressiveShapesEnabled: StateFlow<Boolean> = _expressiveShapesEnabled.asStateFlow()
     fun setExpressiveShapesEnabled(value: Boolean) {
         _expressiveShapesEnabled.value = value

@@ -317,7 +317,6 @@ fun TunerSettingRow(item: SettingItem) {
 }
 
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TunerAnimatedSwitch(
     checked: Boolean,
@@ -325,40 +324,11 @@ fun TunerAnimatedSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    val context = LocalContext.current
-    val hapticFeedback = LocalHapticFeedback.current
-    val palette = InfinityTokens.palette()
-    Switch(
+    chromahub.rhythm.app.shared.presentation.infinity.InfinitySwitch(
         checked = checked,
-        onCheckedChange = {
-            HapticUtils.performHapticFeedback(context, hapticFeedback, HapticType.LIGHT)
-            onCheckedChange(it)
-        },
-        enabled = enabled,
+        onCheckedChange = onCheckedChange,
         modifier = modifier,
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = palette.onPrimary,
-            checkedTrackColor = palette.primary,
-            checkedBorderColor = palette.primary,
-            uncheckedThumbColor = palette.foreground.copy(alpha = 0.8f),
-            uncheckedTrackColor = palette.foreground.copy(alpha = 0.14f),
-            uncheckedBorderColor = palette.borderStrong,
-        ),
-        thumbContent = {
-            AnimatedContent(
-                targetState = checked,
-                transitionSpec = {
-                    fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(110))
-                },
-                label = "switch_icon_animation"
-            ) { isChecked ->
-                Icon(
-                    imageVector = if (isChecked) RhythmIcons.Check else RhythmIcons.Close,
-                    contentDescription = null,
-                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                )
-            }
-        }
+        enabled = enabled,
     )
 }
 

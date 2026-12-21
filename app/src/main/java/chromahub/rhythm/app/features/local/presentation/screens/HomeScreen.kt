@@ -594,26 +594,13 @@ fun HomeScreen(
     }
 
     CollapsibleHeaderScreen(
-        title = if (isStreamingMode) context.getString(R.string.streaming_integration_title) else context.getString(R.string.home_title),
+        title = if (isStreamingMode) context.getString(R.string.streaming_integration_title) else "",
         headerDisplayMode = headerDisplayMode,
         alwaysCollapsed = false,
-        showAppIcon = showAppIcon,
+        showAppIcon = false,
         iconVisibilityMode = iconVisibilityMode,
-        headerContentSpacing = 10.dp,
-        headerContent = activeHomeReRhythm?.let { reRhythm ->
-            {
-                val headerHorizontalPadding = if (isTablet) 48.dp else 20.dp
-                Box(modifier = Modifier.padding(horizontal = headerHorizontalPadding)) {
-                    HomeReRhythmHeaderBanner(
-                        year = reRhythm.year,
-                        onClick = {
-                            HapticUtils.performHapticFeedback(context, haptics, HapticType.MEDIUM)
-                            onNavigateToReRhythm()
-                        }
-                    )
-                }
-            }
-        },
+        headerContentSpacing = 0.dp,
+        headerContent = null,
         headerActions = buildList {
             val showReorder = !isLandscapeTablet
             val showSettings = !isTablet && floatingNavigationBar
@@ -2128,9 +2115,9 @@ private fun ModernRecentSongCard(
         },
         modifier = cardModifier,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard
         ),
-        shape = ExpressiveShapes.Large
+        shape = RoundedCornerShape(18.dp)
     ) {
         Row(
             modifier = Modifier
@@ -2843,9 +2830,9 @@ private fun ModernAlbumCard(
         modifier = Modifier
             .width(cardWidth)
             .height(cardHeight),
-        shape = ExpressiveShapes.SquircleLarge,
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard
         )
     ) {
         Column(modifier = Modifier.padding(

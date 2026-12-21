@@ -29,6 +29,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
@@ -515,22 +516,21 @@ private fun VolumeAndDeviceCard(
 
     val primaryVariant = MaterialTheme.colorScheme.onPrimaryContainer
 
+    val palette = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette()
     Card(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+            containerColor = palette.fillCard
         ),
-        shape = cardShape,
+        border = BorderStroke(1.dp, palette.borderSubtle),
+        shape = RoundedCornerShape(20.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.48f)
-                )
                 .padding(18.dp)
         ) {
             // Device section
@@ -548,14 +548,14 @@ private fun VolumeAndDeviceCard(
                                 scaleX = pulseScale
                                 scaleY = pulseScale
                             },
-                        shape = expressiveIconShape,
-                        color = MaterialTheme.colorScheme.primary
+                        shape = RoundedCornerShape(12.dp),
+                        color = palette.foreground.copy(alpha = 0.10f)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = getDeviceIcon(location),
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimary,
+                                tint = palette.foreground,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -568,7 +568,7 @@ private fun VolumeAndDeviceCard(
                             text = location.name,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = primaryVariant,
+                            color = palette.foreground,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -576,7 +576,7 @@ private fun VolumeAndDeviceCard(
                         Text(
                             text = typeDescription,
                             style = MaterialTheme.typography.bodySmall,
-                            color = primaryVariant.copy(alpha = 0.82f),
+                            color = palette.mutedForeground,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -584,14 +584,14 @@ private fun VolumeAndDeviceCard(
                 } else {
                     Surface(
                         modifier = Modifier.size(44.dp),
-                        shape = expressiveIconShape,
-                        color = MaterialTheme.colorScheme.primary
+                        shape = RoundedCornerShape(12.dp),
+                        color = palette.foreground.copy(alpha = 0.10f)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = RhythmIcons.Speaker,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimary,
+                                tint = palette.foreground,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -603,7 +603,7 @@ private fun VolumeAndDeviceCard(
                         Text(
                             text = context.getString(R.string.bottomsheet_no_device),
                             style = MaterialTheme.typography.titleMedium,
-                            color = primaryVariant,
+                            color = palette.foreground,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -680,12 +680,11 @@ private fun VolumeAndDeviceCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            VolumeSlider(
+            chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider(
                 value = localVolume,
                 onValueChange = { newVolume ->
                     localVolume = newVolume
                     isDragging = true
-                    HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
                     if (useSystemVolume) setSystemVolume(newVolume) else onVolumeChange(newVolume)
                 },
                 onValueChangeFinished = if (useSystemVolume) {
@@ -696,9 +695,11 @@ private fun VolumeAndDeviceCard(
                         onSystemVolumeChange(cv.toFloat() / mv.toFloat())
                         isDragging = false
                     }
-                } else null,
+                } else {
+                    { isDragging = false }
+                },
                 modifier = Modifier.fillMaxWidth(),
-                accentColor = MaterialTheme.colorScheme.primary
+                valueRange = 0f..1f,
             )
         }
     }
@@ -957,22 +958,11 @@ private fun PlaybackQuickSettingsCard(
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Spacer(modifier = Modifier.height(8.dp))
-                            val crossfadeSliderState = rememberSyncedSliderState(
+                            chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider(
                                 value = crossfadeDuration,
-                                steps = 8,
-                                valueRange = 1f..10f
-                            )
-                            Slider(
-                                state = crossfadeSliderState,
-                                onValueChange = {
-                                    HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-                                    onCrossfadeDurationChange(it)
-                                },
-                                colors = SliderDefaults.colors(
-                                    thumbColor = MaterialTheme.colorScheme.primary,
-                                    activeTrackColor = MaterialTheme.colorScheme.primary,
-                                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
-                                )
+                                onValueChange = { onCrossfadeDurationChange(it) },
+                                valueRange = 1f..10f,
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
                     }
@@ -1209,25 +1199,12 @@ private fun PlaybackPitchCard(
                 
                 Spacer(modifier = Modifier.height(8.dp))
                 
-                val pitchSliderState = rememberSyncedSliderState(
+                chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider(
                     value = selectedPitch,
-                    steps = 54,
-                    valueRange = 0.25f..3.0f
-                )
-                Slider(
-                    state = pitchSliderState,
-                    onValueChange = { newValue ->
-                        selectedPitch = newValue
-                        HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-                    },
-                    onValueChangeFinished = {
-                        onPitchChange(selectedPitch)
-                    },
-                    colors = SliderDefaults.colors(
-                        thumbColor = MaterialTheme.colorScheme.primary,
-                        activeTrackColor = MaterialTheme.colorScheme.primary,
-                        inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
+                    onValueChange = { newValue -> selectedPitch = newValue },
+                    valueRange = 0.25f..3.0f,
+                    onValueChangeFinished = { onPitchChange(selectedPitch) },
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
             
@@ -1386,22 +1363,11 @@ private fun AudioEffectsCard(
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.primary
                             )
-                            val bassBoostSliderState = rememberSyncedSliderState(
+                            chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider(
                                 value = bassBoostStrength.toFloat(),
-                                valueRange = 0f..1000f
-                            )
-                            Slider(
-                                state = bassBoostSliderState,
                                 onValueChange = { onBassBoostStrengthChange(it.roundToInt()) },
+                                valueRange = 0f..1000f,
                                 modifier = Modifier.fillMaxWidth(),
-                                colors = SliderDefaults.colors(
-                                    thumbColor = MaterialTheme.colorScheme.primary,
-                                    activeTrackColor = MaterialTheme.colorScheme.primary,
-                                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
-                                ),
-                                onValueChangeFinished = {
-                                    HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-                                }
                             )
                         }
                     }
@@ -1447,22 +1413,11 @@ private fun AudioEffectsCard(
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.primary
                             )
-                            val virtualizerSliderState = rememberSyncedSliderState(
+                            chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider(
                                 value = virtualizerStrength.toFloat(),
-                                valueRange = 0f..1000f
-                            )
-                            Slider(
-                                state = virtualizerSliderState,
                                 onValueChange = { onVirtualizerStrengthChange(it.roundToInt()) },
+                                valueRange = 0f..1000f,
                                 modifier = Modifier.fillMaxWidth(),
-                                colors = SliderDefaults.colors(
-                                    thumbColor = MaterialTheme.colorScheme.primary,
-                                    activeTrackColor = MaterialTheme.colorScheme.primary,
-                                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
-                                ),
-                                onValueChangeFinished = {
-                                    HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-                                }
                             )
                         }
                     }

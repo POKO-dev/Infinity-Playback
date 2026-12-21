@@ -808,7 +808,8 @@ private fun NowPlayingCard(
         label = "pulseAlpha"
     )
     
-    val cardShape = ActiveItemShape
+    val palette = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette()
+    val cardShape = RoundedCornerShape(20.dp)
 
     Card(
         onClick = onClick,
@@ -816,12 +817,13 @@ private fun NowPlayingCard(
             .fillMaxWidth()
             .padding(horizontal = 24.dp, vertical = 12.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+            containerColor = palette.fillCard
         ),
+        border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.35f)),
         shape = cardShape,
         elevation = CardDefaults.cardElevation(
             defaultElevation = 0.dp,
-            pressedElevation = 4.dp
+            pressedElevation = 0.dp
         )
     ) {
         Row(
@@ -917,33 +919,30 @@ private fun QueueItem(
         dragActive = isDragging
     }
 
+    val palette = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette()
     val cardColor by animateColorAsState(
         targetValue = when {
-            dragActive -> MaterialTheme.colorScheme.primary
-            isPlayed -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.42f)
-            else -> MaterialTheme.colorScheme.surfaceContainerLow
+            dragActive -> palette.accent.copy(alpha = 0.22f)
+            isPlayed -> Color.Transparent
+            else -> palette.fillCard.copy(alpha = 0.45f)
         },
-        animationSpec = tween(durationMillis = 300),
+        animationSpec = tween(durationMillis = 220),
         label = "queueItemCardColor"
     )
 
     val titleColor by animateColorAsState(
         targetValue = when {
-            dragActive -> MaterialTheme.colorScheme.onPrimary
-            isPlayed -> MaterialTheme.colorScheme.onTertiaryContainer
-            else -> MaterialTheme.colorScheme.onSurface
+            dragActive -> palette.foreground
+            isPlayed -> palette.mutedForeground
+            else -> palette.foreground
         },
-        animationSpec = tween(durationMillis = 300),
+        animationSpec = tween(durationMillis = 220),
         label = "queueItemTitleColor"
     )
 
     val subtitleColor by animateColorAsState(
-        targetValue = when {
-            dragActive -> MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f)
-            isPlayed -> MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.75f)
-            else -> MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        animationSpec = tween(durationMillis = 300),
+        targetValue = palette.mutedForeground,
+        animationSpec = tween(durationMillis = 220),
         label = "queueItemSubtitleColor"
     )
 
@@ -1010,11 +1009,11 @@ private fun QueueItem(
             Surface(
                 shape = CircleShape,
                 color = when {
-                    isPlayed -> MaterialTheme.colorScheme.tertiaryContainer
-                    dragActive -> MaterialTheme.colorScheme.onPrimary
-                    else -> MaterialTheme.colorScheme.primaryContainer
+                    isPlayed -> palette.foreground.copy(alpha = 0.06f)
+                    dragActive -> palette.accent
+                    else -> palette.foreground.copy(alpha = 0.08f)
                 },
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(30.dp)
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
@@ -1024,19 +1023,15 @@ private fun QueueItem(
                         Icon(
                             imageVector = RhythmIcons.Check,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                            modifier = Modifier.size(18.dp)
+                            tint = palette.mutedForeground,
+                            modifier = Modifier.size(16.dp)
                         )
                     } else {
                         Text(
                             text = "$displayNumber",
                             style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = if (dragActive) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            }
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (dragActive) Color.White else palette.mutedForeground
                         )
                     }
                 }
@@ -1129,8 +1124,8 @@ private fun QueueItem(
                     onRemove()
                 },
                 colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.8f),
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer
+                    containerColor = palette.foreground.copy(alpha = 0.08f),
+                    contentColor = palette.mutedForeground
                 ),
                 modifier = Modifier
                     .size(32.dp)

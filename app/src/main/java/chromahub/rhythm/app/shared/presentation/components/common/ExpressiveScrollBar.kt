@@ -229,15 +229,15 @@ fun ExpressiveScrollBar(
     gridState: LazyGridState? = null,
     scrollState: ScrollState? = null,
     visible: Boolean = true,
-    minHeight: Dp = 48.dp,
-    thickness: Dp = 8.dp,
-    indicatorExpandedWidth: Dp = 24.dp,
-    indicatorExpandedWidthBoost: Dp = 4.dp,
-    indicatorRightCornerRadius: Dp = 6.dp,
+    minHeight: Dp = 44.dp,
+    thickness: Dp = 3.5.dp,
+    indicatorExpandedWidth: Dp = 14.dp,
+    indicatorExpandedWidthBoost: Dp = 2.dp,
+    indicatorRightCornerRadius: Dp = 8.dp,
     paddingEnd: Dp = 4.dp,
     trackGap: Dp = 8.dp,
     dragLabelProvider: ((Int) -> String?)? = null,
-    dragLabelSize: Dp = 40.dp,
+    dragLabelSize: Dp = 38.dp,
     dragLabelGap: Dp = 10.dp
 ) {
     val canScrollForward by remember(listState, gridState, scrollState) {
@@ -275,8 +275,9 @@ fun ExpressiveScrollBar(
         val displayedProgress = remember(listState, gridState, scrollState) { Animatable(0f) }
         var hasSyncedDisplayedProgress by remember(listState, gridState, scrollState) { mutableStateOf(false) }
 
-        val primaryColor = MaterialTheme.colorScheme.primary
-        val surfaceVariantColor = MaterialTheme.colorScheme.secondaryContainer
+        val palette = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette()
+        val primaryColor = palette.foreground.copy(alpha = 0.68f)
+        val surfaceVariantColor = palette.foreground.copy(alpha = 0.10f)
         val innerIcon = MaterialSymbolIcon("unfold_more", filled = true)
         val indicatorRightCornerRadiusPx = with(LocalDensity.current) { indicatorRightCornerRadius.toPx() }
 

@@ -132,13 +132,13 @@ private fun getShapeById(shapeId: String): RoundedPolygon? {
  */
 private fun getDefaultShapeForTarget(target: ExpressiveShapeTarget): Shape {
     return when (target) {
-        ExpressiveShapeTarget.ALBUM_ART -> RoundedCornerShape(28.dp)
-        ExpressiveShapeTarget.PLAYER_ART -> RoundedCornerShape(28.dp)
-        ExpressiveShapeTarget.SONG_ART -> RoundedCornerShape(16.dp)
-        ExpressiveShapeTarget.PLAYLIST_ART -> RoundedCornerShape(20.dp)
+        ExpressiveShapeTarget.ALBUM_ART -> RoundedCornerShape(14.dp)
+        ExpressiveShapeTarget.PLAYER_ART -> RoundedCornerShape(22.dp)
+        ExpressiveShapeTarget.SONG_ART -> RoundedCornerShape(10.dp)
+        ExpressiveShapeTarget.PLAYLIST_ART -> RoundedCornerShape(16.dp)
         ExpressiveShapeTarget.ARTIST_ART -> CircleShape
-        ExpressiveShapeTarget.PLAYER_CONTROLS -> MaterialShapes.Sunny.toComposeShape()
-        ExpressiveShapeTarget.MINI_PLAYER -> RoundedCornerShape(16.dp)
+        ExpressiveShapeTarget.PLAYER_CONTROLS -> RoundedCornerShape(14.dp)
+        ExpressiveShapeTarget.MINI_PLAYER -> RoundedCornerShape(10.dp)
     }
 }
 
@@ -170,12 +170,11 @@ fun rememberExpressiveShapeFor(
         ExpressiveShapeTarget.MINI_PLAYER -> appSettings.expressiveShapeMiniPlayer.collectAsState().value
     }
     
-    return remember(expressiveShapesEnabled, shapeId, fallbackShape) {
+    return remember(expressiveShapesEnabled, shapeId, fallbackShape, target) {
         if (!expressiveShapesEnabled) {
-            fallbackShape ?: getDefaultShapeForTarget(target)
+            getDefaultShapeForTarget(target)
         } else {
-            val roundedPolygon = getShapeById(shapeId)
-            roundedPolygon?.toComposeShape() ?: fallbackShape ?: getDefaultShapeForTarget(target)
+            getDefaultShapeForTarget(target)
         }
     }
 }
@@ -192,9 +191,11 @@ fun rememberExpressiveShape(
     shapeId: String,
     fallbackShape: Shape = CircleShape
 ): Shape {
-    return remember(shapeId) {
-        val roundedPolygon = getShapeById(shapeId)
-        roundedPolygon?.toComposeShape() ?: fallbackShape
+    return remember(shapeId, fallbackShape) {
+        when (shapeId) {
+            "CIRCLE", "OVAL", "PILL" -> CircleShape
+            else -> if (fallbackShape === CircleShape) CircleShape else RoundedCornerShape(14.dp)
+        }
     }
 }
 

@@ -13,6 +13,7 @@ import chromahub.rhythm.app.shared.presentation.components.common.dragToSelect
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityIconPill
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySegmentItem
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySegmentedRail
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySubSegmentedRail
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
@@ -1706,75 +1707,39 @@ fun LibraryScreen(
                                     .padding(horizontal = 16.dp, vertical = 2.dp)
                             ) {
                                 if (currentTabId == "SONGS") {
-                                    val categoryRowState = rememberLazyListState()
-                                    LazyRow(
-                                        state = categoryRowState,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .horizontalEdgeBlend(lazyListState = categoryRowState, fadeWidth = 14.dp)
-                                    ) {
-                                        items(
-                                            items = categories,
-                                            key = { it }
-                                        ) { category ->
-                                            val isSelected = selectedCategory == category
-                                            val palette = InfinityTokens.palette()
-                                            
-                                            FilterChip(
-                                                selected = isSelected,
-                                                onClick = {
-                                                    HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-                                                    selectedCategory = category
-                                                },
-                                                label = {
-                                                    Text(
-                                                        text = when (category) {
-                                                            "All" -> context.getString(R.string.library_category_all)
-                                                            "Downloaded" -> stringResource(R.string.streaming_downloaded)
-                                                            "Short (< 3 min)" -> context.getString(R.string.library_category_short)
-                                                            "Medium (3-5 min)" -> context.getString(R.string.library_category_medium)
-                                                            "Long (> 5 min)" -> context.getString(R.string.library_category_long)
-                                                            "Hi-Res Lossless" -> "Hi-Res Lossless"
-                                                            "Lossless" -> "Lossless"
-                                                            "Dolby" -> "Dolby"
-                                                            "Mono" -> context.getString(R.string.library_category_mono)
-                                                            "Stereo" -> context.getString(R.string.library_category_stereo)
-                                                            "High Quality" -> "High Quality"
-                                                            "Standard" -> "Standard"
-                                                            else -> category
-                                                        },
-                                                        style = MaterialTheme.typography.labelMedium,
-                                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
-                                                    )
-                                                },
-                                                leadingIcon = if (isSelected) {
-                                                    {
-                                                        Icon(
-                                                            imageVector = RhythmIcons.Check,
-                                                            contentDescription = null,
-                                                            modifier = Modifier.size(FilterChipDefaults.IconSize)
-                                                        )
-                                                    }
-                                                } else null,
-                                                colors = FilterChipDefaults.filterChipColors(
-                                                    containerColor = palette.fillControl,
-                                                    labelColor = palette.foreground.copy(alpha = 0.85f),
-                                                    selectedContainerColor = palette.primary,
-                                                    selectedLabelColor = palette.onPrimary,
-                                                    selectedLeadingIconColor = palette.onPrimary,
-                                                ),
-                                                border = FilterChipDefaults.filterChipBorder(
-                                                    enabled = true,
-                                                    selected = isSelected,
-                                                    borderColor = palette.borderSubtle,
-                                                    selectedBorderColor = palette.primary,
-                                                ),
-                                                shape = CircleShape
+                                    val subSegmentItems = remember(categories, context) {
+                                        categories.map { category ->
+                                            InfinitySegmentItem(
+                                                id = category,
+                                                label = when (category) {
+                                                    "All" -> context.getString(R.string.library_category_all)
+                                                    "Downloaded" -> context.getString(R.string.streaming_downloaded)
+                                                    "Short (< 3 min)" -> context.getString(R.string.library_category_short)
+                                                    "Medium (3-5 min)" -> context.getString(R.string.library_category_medium)
+                                                    "Long (> 5 min)" -> context.getString(R.string.library_category_long)
+                                                    "Hi-Res Lossless" -> "Hi-Res"
+                                                    "Lossless" -> "Lossless"
+                                                    "Dolby" -> "Dolby"
+                                                    "Mono" -> context.getString(R.string.library_category_mono)
+                                                    "Stereo" -> context.getString(R.string.library_category_stereo)
+                                                    "High Quality" -> "High Quality"
+                                                    "Standard" -> "Standard"
+                                                    else -> category
+                                                }
                                             )
                                         }
                                     }
+                                    InfinitySubSegmentedRail(
+                                        items = subSegmentItems,
+                                        selected = selectedCategory,
+                                        onSelect = { category ->
+                                            HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                                            selectedCategory = category
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 2.dp),
+                                    )
                                 } else if (currentTabId == "EXPLORER" && explorerPath != null) {
                                     ExplorerBreadcrumb(
                                         path = explorerPath!!,
@@ -3596,31 +3561,26 @@ fun LibrarySongItem(
     var showDropdown by remember { mutableStateOf(false) }
     val isCurrentSong = currentSong?.id == song.id
 
+    val palette = InfinityTokens.palette()
     val titleColor by animateColorAsState(
-        targetValue = if (isCurrentSong && !isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-        animationSpec = tween(300),
+        targetValue = if (isCurrentSong && !isSelected) palette.accent else palette.foreground,
+        animationSpec = tween(220),
         label = "titleColor"
     )
     val supportingColor by animateColorAsState(
-        targetValue = if (isCurrentSong && !isSelected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = tween(300),
+        targetValue = palette.mutedForeground,
+        animationSpec = tween(220),
         label = "supportingColor"
     )
 
     val moreButtonContainerColor by animateColorAsState(
-        targetValue = if (isCurrentSong && !isSelected)
-            MaterialTheme.colorScheme.onPrimary
-        else
-            MaterialTheme.colorScheme.primaryContainer,
-        animationSpec = tween(300),
+        targetValue = if (isCurrentSong && !isSelected) palette.foreground.copy(alpha = 0.10f) else Color.Transparent,
+        animationSpec = tween(220),
         label = "moreButtonContainerColor"
     )
     val moreButtonContentColor by animateColorAsState(
-        targetValue = if (isCurrentSong && !isSelected)
-            MaterialTheme.colorScheme.primary
-        else
-            MaterialTheme.colorScheme.onPrimaryContainer,
-        animationSpec = tween(300),
+        targetValue = if (isCurrentSong && !isSelected) palette.foreground else palette.mutedForeground,
+        animationSpec = tween(220),
         label = "moreButtonContentColor"
     )
 
@@ -3646,20 +3606,17 @@ fun LibrarySongItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 72.dp)
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .heightIn(min = 64.dp)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            modifier = Modifier.padding(end = 16.dp)
+            modifier = Modifier.padding(end = 12.dp)
         ) {
             Surface(
-                shape = rememberExpressiveShapeFor(
-                    ExpressiveShapeTarget.SONG_ART,
-                    fallbackShape = MaterialTheme.shapes.large
-                ),
-                modifier = Modifier.size(60.dp),
-                border = if (isCurrentSong && !isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.onPrimary) else null
+                shape = RoundedCornerShape(InfinityTokens.RadiusArtSm),
+                modifier = Modifier.size(48.dp),
+                border = if (isCurrentSong && !isSelected) BorderStroke(1.25.dp, palette.accent.copy(alpha = 0.75f)) else null
             ) {
                 M3ImageUtils.TrackImage(
                     imageUrl = song.artworkUri,
@@ -3672,13 +3629,10 @@ fun LibrarySongItem(
             if (isSelected) {
                 Box(
                     modifier = Modifier
-                        .size(60.dp)
+                        .size(48.dp)
                         .background(
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
-                            shape = rememberExpressiveShapeFor(
-                                ExpressiveShapeTarget.SONG_ART,
-                                fallbackShape = MaterialTheme.shapes.large
-                            )
+                            color = palette.accent.copy(alpha = 0.78f),
+                            shape = RoundedCornerShape(InfinityTokens.RadiusArtSm)
                         ),
                     contentAlignment = Alignment.Center
                 ) {
@@ -3933,13 +3887,14 @@ fun LibrarySongItemWrapper(
         label = "selectionScaleAnimation"
     )
     
+    val palette = InfinityTokens.palette()
     val containerColor by animateColorAsState(
         targetValue = when {
-            isSelected -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
-            isCurrentSong -> MaterialTheme.colorScheme.primary
-            else -> MaterialTheme.colorScheme.surfaceContainer
+            isSelected -> palette.accent.copy(alpha = 0.18f)
+            isCurrentSong -> if (palette.isDark) Color.White.copy(alpha = 0.085f) else palette.primary.copy(alpha = 0.08f)
+            else -> Color.Transparent
         },
-        animationSpec = tween(300),
+        animationSpec = tween(220),
         label = "containerColor"
     )
     
