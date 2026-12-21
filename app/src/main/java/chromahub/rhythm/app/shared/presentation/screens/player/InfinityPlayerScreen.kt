@@ -94,6 +94,7 @@ import chromahub.rhythm.app.shared.presentation.components.player.CanvasArtworkP
 import chromahub.rhythm.app.shared.presentation.components.player.PlayerArtworkColorPolicy
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonSize
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonTone
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityColors
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityIconPill
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityPillButton
@@ -719,7 +720,7 @@ fun InfinityPlayerScreen(
                     ) {
                         if (isMediaLoading && !isSeeking) {
                             CircularProgressIndicator(
-                                color = if (palette.isDark) InfinityTokens.ObsidianBg else palette.onPrimary,
+                                color = if (palette.isDark) InfinityColors.ObsidianBg else palette.onPrimary,
                                 strokeWidth = 2.5.dp,
                                 modifier = Modifier.size(26.dp),
                             )
@@ -729,7 +730,7 @@ fun InfinityPlayerScreen(
                                 contentDescription = stringResource(
                                     if (isPlaying) R.string.cd_pause else R.string.cd_play
                                 ),
-                                tint = if (palette.isDark) InfinityTokens.ObsidianBg else palette.onPrimary,
+                                tint = if (palette.isDark) InfinityColors.ObsidianBg else palette.onPrimary,
                                 modifier = Modifier.size(30.dp),
                             )
                         }

@@ -68,6 +68,7 @@ import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolI
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonSize
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonTone
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityColors
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityHapticKind
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityIconBadge
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion
@@ -327,7 +328,7 @@ fun PlaybackSpeedAndPitchBottomSheet(
             topStart = InfinityTokens.RadiusSheet,
             topEnd = InfinityTokens.RadiusSheet,
         ),
-        containerColor = if (palette.isDark) InfinityTokens.ObsidianSurface else InfinityTokens.FrostSurface,
+        containerColor = if (palette.isDark) InfinityColors.ObsidianSurface else InfinityColors.FrostSurface,
         modifier = Modifier.fillMaxWidth(),
     ) {
         val scrollState = rememberScrollState()
@@ -617,7 +618,7 @@ fun PlaybackSpeedAndPitchBottomSheet(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(if (palette.isDark) InfinityTokens.ObsidianSurface else InfinityTokens.FrostSurface)
+                    .background(if (palette.isDark) InfinityColors.ObsidianSurface else InfinityColors.FrostSurface)
                     .padding(horizontal = 16.dp, vertical = 14.dp)
                     .navigationBarsPadding(),
             ) {
@@ -760,9 +761,8 @@ private fun SpaceSliderBlock(
             )
             Text(
                 text = valueText,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                 fontWeight = FontWeight.Bold,
-                fontFeatureSettings = "tnum",
                 color = if (isModified) palette.accent else palette.mutedForeground,
             )
         }
@@ -810,9 +810,11 @@ private fun SpaceSliderBlock(
                 ) {
                     Text(
                         text = chipLabel,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 11.sp,
+                            fontFeatureSettings = "tnum",
+                        ),
                         fontWeight = if (isCenter) FontWeight.SemiBold else FontWeight.Medium,
-                        fontFeatureSettings = "tnum",
                         color = if (isCenter && isModified) palette.accent else palette.foreground.copy(alpha = 0.85f),
                         maxLines = 1,
                     )
@@ -847,9 +849,8 @@ private fun ParameterSliderRow(
             )
             Text(
                 text = valueText,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                 fontWeight = FontWeight.SemiBold,
-                fontFeatureSettings = "tnum",
                 color = palette.accent,
             )
         }
