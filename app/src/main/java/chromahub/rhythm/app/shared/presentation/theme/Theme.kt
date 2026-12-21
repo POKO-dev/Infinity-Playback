@@ -37,6 +37,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import chromahub.rhythm.app.R
 import chromahub.rhythm.app.shared.data.model.AppSettings
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityColors
 import chromahub.rhythm.app.shared.presentation.infinity.LocalInfinityBlurEnabled
 import chromahub.rhythm.app.shared.presentation.infinity.LocalInfinityClarity
 import chromahub.rhythm.app.shared.presentation.theme.dynamic.LocalRhythmDynamicTheme
@@ -52,11 +53,75 @@ import com.google.android.material.color.utilities.Hct
 import androidx.compose.runtime.getValue
 import java.time.LocalDate
 
+private val InfinityObsidianDarkScheme = darkColorScheme(
+    primary = InfinityColors.ObsidianFg,
+    onPrimary = Color(0xFF0A0B0F),
+    primaryContainer = Color(0xFF23283A),
+    onPrimaryContainer = InfinityColors.ObsidianFg,
+    secondary = InfinityColors.ObsidianAccent,
+    onSecondary = Color(0xFF0B0D14),
+    secondaryContainer = Color(0xFF1F2538),
+    onSecondaryContainer = Color(0xFFDDE2FF),
+    tertiary = Color(0xFF7FD1AE),
+    onTertiary = Color(0xFF091410),
+    tertiaryContainer = Color(0xFF1B2E28),
+    onTertiaryContainer = Color(0xFFD4F5E6),
+    background = InfinityColors.ObsidianBg,
+    onBackground = InfinityColors.ObsidianFg,
+    surface = InfinityColors.ObsidianSurface,
+    onSurface = InfinityColors.ObsidianFg,
+    surfaceVariant = InfinityColors.ObsidianContainerHigh,
+    onSurfaceVariant = InfinityColors.ObsidianMuted,
+    surfaceContainerLowest = Color(0xFF06070A),
+    surfaceContainerLow = Color(0xFF0D0F15),
+    surfaceContainer = InfinityColors.ObsidianContainer,
+    surfaceContainerHigh = InfinityColors.ObsidianContainerHigh,
+    surfaceContainerHighest = InfinityColors.ObsidianContainerHighest,
+    outline = Color(0xFF3A4154),
+    outlineVariant = Color(0xFF232836),
+    error = InfinityColors.ObsidianDanger,
+    onError = Color(0xFF1E060A),
+    errorContainer = Color(0xFF3A141A),
+    onErrorContainer = Color(0xFFFFD6DC),
+)
+
+private val InfinityFrostLightScheme = lightColorScheme(
+    primary = InfinityColors.FrostFg,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFE3E7F2),
+    onPrimaryContainer = InfinityColors.FrostFg,
+    secondary = InfinityColors.FrostAccent,
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE4E8FF),
+    onSecondaryContainer = Color(0xFF151F52),
+    tertiary = Color(0xFF1F7A5D),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFDDF5EB),
+    onTertiaryContainer = Color(0xFF0C2E22),
+    background = InfinityColors.FrostBg,
+    onBackground = InfinityColors.FrostFg,
+    surface = InfinityColors.FrostSurface,
+    onSurface = InfinityColors.FrostFg,
+    surfaceVariant = InfinityColors.FrostContainerHigh,
+    onSurfaceVariant = InfinityColors.FrostMuted,
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF6F8FC),
+    surfaceContainer = InfinityColors.FrostContainer,
+    surfaceContainerHigh = InfinityColors.FrostContainerHigh,
+    surfaceContainerHighest = Color(0xFFD8DFEC),
+    outline = Color(0xFF9EA8BC),
+    outlineVariant = Color(0xFFDCE2EE),
+    error = InfinityColors.FrostDanger,
+    onError = Color.White,
+    errorContainer = Color(0xFFFFE4E7),
+    onErrorContainer = Color(0xFF4F0E16),
+)
+
 private val DarkColorScheme: androidx.compose.material3.ColorScheme
-    get() = getCustomColorScheme("Default", true)
+    get() = InfinityObsidianDarkScheme
 
 private val LightColorScheme: androidx.compose.material3.ColorScheme
-    get() = getCustomColorScheme("Default", false)
+    get() = InfinityFrostLightScheme
 
 /**
  * Data class for theme customization color scheme option
@@ -151,6 +216,9 @@ fun getCustomColorScheme(
     presetSchemeCache[cacheKey]?.let { return it }
 
     val preset = PRESET_THEMES_MAP[schemeName] ?: return if (darkTheme) DarkColorScheme else LightColorScheme
+    if (schemeName == "Default") {
+        return if (darkTheme) InfinityObsidianDarkScheme else InfinityFrostLightScheme
+    }
     val hct = Hct.fromInt(preset.seedColor.toArgb())
     val (contrastLevel, chromaMultiplier) = resolveIntensity(themeIntensity)
     val scheme = ColorExtractor.createDynamicScheme(

@@ -211,9 +211,10 @@ fun InfinityMiniPlayer(
         }
     } else {
         Modifier
+            .widthIn(max = 356.dp)
             .fillMaxWidth()
-            .height(84.dp)
-            .padding(horizontal = 14.dp, vertical = 6.dp)
+            .height(InfinityTokens.MiniPlayerHeight)
+            .padding(horizontal = InfinityTokens.BottomDockPaddingHorizontal)
     })
         .scale(pressScale * autoBounceScale.value * carouselDragScale)
         .graphicsLayer {
@@ -429,7 +430,7 @@ fun InfinityMiniPlayer(
             Alignment.BottomCenter
         },
     ) {
-        val cardShape = RoundedCornerShape(24.dp)
+        val cardShape = RoundedCornerShape(20.dp)
         InfinitySurface(
             modifier = cardModifier,
             variant = InfinitySurfaceVariant.BAR,
@@ -440,59 +441,56 @@ fun InfinityMiniPlayer(
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(start = 10.dp, end = 10.dp),
+                        .padding(start = 8.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (miniPlayerShowArtwork) {
                         Box(
                             modifier = Modifier
-                                .fillMaxHeight()
-                                .aspectRatio(1f)
-                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                                .padding(end = 10.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             MiniPlayerArtwork(
                                 song = song,
                                 direction = trackDirection,
                                 isExpressive = true,
-                                cornerRadius = miniPlayerCornerRadius.coerceIn(10, 20),
-                                size = 48.dp,
+                                cornerRadius = miniPlayerCornerRadius.coerceIn(10, 14),
+                                size = InfinityTokens.MiniPlayerArtSize,
                             )
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
                     } else {
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                     }
 
-                    MiniPlayerContent(
-                        song = song,
-                        direction = trackDirection,
-                        isExpressive = true,
-                        titleFontSize = if (useTabletLayout) 14 else 15,
-                        artistFontSize = if (useTabletLayout) 12 else 13,
-                        modifier = Modifier.weight(1f),
-                    )
+                    Box(modifier = Modifier.weight(1f).clip(RoundedCornerShape(4.dp))) {
+                        MiniPlayerContent(
+                            song = song,
+                            direction = trackDirection,
+                            isExpressive = true,
+                            titleFontSize = if (useTabletLayout) 13 else 14,
+                            artistFontSize = if (useTabletLayout) 11 else 12,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
 
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        if (useTabletLayout) {
-                            InfinityIconPill(
-                                icon = RhythmIcons.SkipPrevious,
-                                contentDescription = stringResource(R.string.animatedplaybackcontrols_previous),
-                                onClick = {
-                                    isUserInteracting = true
-                                    HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                                    handleSkipPrevious()
-                                    isUserInteracting = false
-                                },
-                                size = 36.dp,
-                                iconSize = 18.dp,
-                            )
-                        }
+                        InfinityIconPill(
+                            icon = RhythmIcons.SkipPrevious,
+                            contentDescription = stringResource(R.string.animatedplaybackcontrols_previous),
+                            onClick = {
+                                isUserInteracting = true
+                                HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                handleSkipPrevious()
+                                isUserInteracting = false
+                            },
+                            size = 32.dp,
+                            iconSize = 16.dp,
+                        )
 
                         MorphingPlayPauseButton(
                             isPlaying = isPlaying,
@@ -500,7 +498,7 @@ fun InfinityMiniPlayer(
                                 HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
                                 onPlayPause()
                             },
-                            size = if (useTabletLayout) 42.dp else 44.dp,
+                            size = 38.dp,
                             isMediaLoading = isMediaLoading,
                             isExpressive = true,
                         )
@@ -514,20 +512,20 @@ fun InfinityMiniPlayer(
                                 handleSkipNext()
                                 isUserInteracting = false
                             },
-                            size = if (useTabletLayout) 36.dp else 38.dp,
-                            iconSize = 18.dp,
+                            size = 32.dp,
+                            iconSize = 16.dp,
                         )
                     }
                 }
 
-                // Hairline Infinity UI playback scrubber along bottom inner edge
+                // Luminous 2.dp hairline progress glow along bottom inner edge
                 val pct = progress().coerceIn(0f, 1f)
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp)
-                        .height(2.5.dp)
+                        .padding(horizontal = 16.dp, vertical = 2.dp)
+                        .height(2.dp)
                         .clip(CircleShape)
                         .background(palette.dividerHairline),
                 ) {

@@ -4,7 +4,7 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
     <path
         android:pathData="M0,0 h108 v108 h-108 z"
-        android:fillColor="@color/launcher_bg" /> </vector>
+        android:fillColor="#FFFFFF" />
+</vector>

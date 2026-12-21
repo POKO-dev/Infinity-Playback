@@ -20,13 +20,39 @@ import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 
 /**
+ * Calibrated Infinity Playback Obsidian / Frost design tokens.
+ * Strict nested corner radii match Infinity Rebound so every inner element
+ * nests proportionally inside its outer container.
+ */
+object InfinityColors {
+    val ObsidianBg = Color(0xFF090A0E)
+    val ObsidianSurface = Color(0xFF0E1016)
+    val ObsidianContainer = Color(0xFF151822)
+    val ObsidianContainerHigh = Color(0xFF1D212F)
+    val ObsidianContainerHighest = Color(0xFF252A3A)
+    val ObsidianFg = Color(0xFFF4F6FA)
+    val ObsidianMuted = Color(0xFF939BAE)
+    val ObsidianAccent = Color(0xFF7C8CFF)
+    val ObsidianDanger = Color(0xFFFF5C6C)
+
+    val FrostBg = Color(0xFFF3F5F9)
+    val FrostSurface = Color(0xFFFFFFFF)
+    val FrostContainer = Color(0xFFEBEFF6)
+    val FrostContainerHigh = Color(0xFFE1E6F0)
+    val FrostFg = Color(0xFF101218)
+    val FrostMuted = Color(0xFF5A6275)
+    val FrostAccent = Color(0xFF4B5DF0)
+    val FrostDanger = Color(0xFFD93848)
+}
+
+/**
  * Surface material roles matching Infinity UI (`surface-tokens.ts` & `infinity-ui.css`).
  */
 enum class InfinitySurfaceVariant(
     val radiusDp: Dp,
     val blurRadiusDp: Dp,
 ) {
-    BAR(radiusDp = 20.dp, blurRadiusDp = 28.dp),
+    BAR(radiusDp = 24.dp, blurRadiusDp = 28.dp),
     CARD(radiusDp = 20.dp, blurRadiusDp = 22.dp),
     SHEET(radiusDp = 28.dp, blurRadiusDp = 32.dp),
     CONTROL(radiusDp = 14.dp, blurRadiusDp = 18.dp),
@@ -36,7 +62,10 @@ enum class InfinitySurfaceVariant(
 
 fun InfinitySurfaceVariant.toShape(): RoundedCornerShape =
     when (this) {
-        InfinitySurfaceVariant.SHEET -> RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        InfinitySurfaceVariant.SHEET -> RoundedCornerShape(
+            topStart = InfinityTokens.RadiusSheet,
+            topEnd = InfinityTokens.RadiusSheet,
+        )
         else -> RoundedCornerShape(radiusDp)
     }
 
@@ -54,6 +83,8 @@ data class InfinityMaterialPalette(
     val surfaceBase: Color,
     val primary: Color,
     val onPrimary: Color,
+    val accent: Color,
+    val danger: Color,
     val fillCard: Color,
     val fillBar: Color,
     val fillSheet: Color,
@@ -71,13 +102,31 @@ data class InfinityMaterialPalette(
 )
 
 object InfinityTokens {
-    val BottomDockHeight: Dp = 56.dp
-    val BottomDockPaddingHorizontal: Dp = 12.dp
-    val BottomDockMoreSize: Dp = 56.dp
-    val BottomDockGap: Dp = 8.dp
+    // Strict nested corner radius scale (Infinity Rebound geometry)
+    val RadiusSheet: Dp = 28.dp
+    val RadiusCard: Dp = 20.dp
+    val RadiusInner: Dp = 14.dp
+    val RadiusControl: Dp = 14.dp
+    val RadiusArtSm: Dp = 10.dp
+    val RadiusArtMd: Dp = 14.dp
+    val RadiusArtLg: Dp = 22.dp
+    val RadiusPill: Dp = 999.dp
+
+    // Sleeker, narrower floating bottom dock geometry
+    val BottomDockHeight: Dp = 52.dp
+    val BottomDockPaddingHorizontal: Dp = 20.dp
+    val BottomDockMaxWidth: Dp = 264.dp
+    val BottomDockMoreSize: Dp = 52.dp
+    val BottomDockGap: Dp = 10.dp
     val BottomDockBottomInset: Dp = 10.dp
 
+    // Mini-player capsule geometry
+    val MiniPlayerHeight: Dp = 58.dp
+    val MiniPlayerArtSize: Dp = 42.dp
+
+    // Segmented controls & sub-segments
     val SegmentedRadius: Dp = 999.dp
+    val SubSegmentHeight: Dp = 32.dp
     val SheetHandleWidth: Dp = 36.dp
     val SheetHandleHeight: Dp = 4.dp
 
@@ -95,48 +144,58 @@ object InfinityTokens {
     ): InfinityMaterialPalette {
         val c = clarity.coerceIn(0f, 1f)
         val isDark = colorScheme.background.luminance() < 0.42f
-        val bg = colorScheme.background
+        val bg = if (isDark) colorScheme.background else colorScheme.background
         val fg = colorScheme.onBackground
-        val surface = colorScheme.surfaceContainer
+        val surface = if (isDark) InfinityColors.ObsidianContainer else Color.White
 
-        val cardAlpha = if (isDark) (0.58f + c * 0.16f) else (0.70f + c * 0.14f)
-        val barAlpha = if (isDark) (0.54f + c * 0.16f) else (0.68f + c * 0.14f)
-        val sheetAlpha = if (isDark) 0.84f else 0.92f
-        val controlAlpha = if (isDark) (0.50f + c * 0.14f) else (0.66f + c * 0.12f)
+        // Smoked obsidian translucent glass for dark mode; crisp frosted porcelain for light mode
+        val cardAlpha = if (isDark) (0.58f + c * 0.16f) else (0.72f + c * 0.14f)
+        val barAlpha = if (isDark) (0.52f + c * 0.18f) else (0.70f + c * 0.14f)
+        val sheetAlpha = if (isDark) 0.86f else 0.94f
+        val controlAlpha = if (isDark) (0.48f + c * 0.16f) else (0.68f + c * 0.14f)
 
         val surfaceTinted = if (isDark) {
-            lerp(surface, bg, 0.22f)
+            lerp(InfinityColors.ObsidianContainer, colorScheme.surfaceContainer, 0.28f)
         } else {
-            lerp(Color.White, surface, 0.35f)
+            lerp(Color.White, colorScheme.surfaceContainer, 0.22f)
         }
 
-        val fallbackCard = lerp(bg, surfaceTinted, 0.78f).copy(alpha = 0.94f)
-        val fallbackBar = lerp(bg, surfaceTinted, 0.84f).copy(alpha = 0.96f)
-        val fallbackSheet = lerp(bg, surfaceTinted, if (isDark) 0.18f else 0.08f).copy(alpha = 0.98f)
+        val fallbackCard = lerp(bg, surfaceTinted, if (isDark) 0.82f else 0.90f).copy(alpha = 0.94f)
+        val fallbackBar = lerp(bg, surfaceTinted, if (isDark) 0.88f else 0.92f).copy(alpha = 0.96f)
+        val fallbackSheet = lerp(bg, surfaceTinted, if (isDark) 0.24f else 0.08f).copy(alpha = 0.98f)
+        val primaryCol = colorScheme.primary
+        val accentCol = if (isDark) InfinityColors.ObsidianAccent else InfinityColors.FrostAccent
+        val dangerCol = if (isDark) InfinityColors.ObsidianDanger else InfinityColors.FrostDanger
 
         return InfinityMaterialPalette(
             isDark = isDark,
             clarity = c,
             background = bg,
             foreground = fg,
-            mutedForeground = colorScheme.onSurfaceVariant,
+            mutedForeground = if (isDark) {
+                lerp(InfinityColors.ObsidianMuted, colorScheme.onSurfaceVariant, 0.35f)
+            } else {
+                colorScheme.onSurfaceVariant
+            },
             surfaceBase = surfaceTinted,
-            primary = colorScheme.primary,
+            primary = primaryCol,
             onPrimary = colorScheme.onPrimary,
-            fillCard = surfaceTinted.copy(alpha = cardAlpha.coerceIn(0.45f, 0.95f)),
-            fillBar = surfaceTinted.copy(alpha = barAlpha.coerceIn(0.42f, 0.95f)),
-            fillSheet = lerp(bg, surfaceTinted, if (isDark) 0.18f else 0.08f).copy(alpha = sheetAlpha),
-            fillControl = surfaceTinted.copy(alpha = controlAlpha.coerceIn(0.40f, 0.92f)),
+            accent = accentCol,
+            danger = dangerCol,
+            fillCard = surfaceTinted.copy(alpha = cardAlpha.coerceIn(0.42f, 0.94f)),
+            fillBar = surface.copy(alpha = barAlpha.coerceIn(0.38f, 0.92f)),
+            fillSheet = lerp(bg, surfaceTinted, if (isDark) 0.22f else 0.08f).copy(alpha = sheetAlpha),
+            fillControl = surfaceTinted.copy(alpha = controlAlpha.coerceIn(0.36f, 0.90f)),
             fallbackCard = fallbackCard,
             fallbackBar = fallbackBar,
             fallbackSheet = fallbackSheet,
-            borderSubtle = if (isDark) fg.copy(alpha = 0.09f) else Color(0xFF111318).copy(alpha = 0.08f),
-            borderStrong = if (isDark) fg.copy(alpha = 0.14f) else Color(0xFF111318).copy(alpha = 0.14f),
-            topHighlight = if (isDark) fg.copy(alpha = 0.07f) else Color.White.copy(alpha = 0.70f),
-            topHighlightStrong = if (isDark) fg.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.82f),
-            dockPuckFill = colorScheme.primary.copy(alpha = if (isDark) 0.20f else 0.15f),
-            dockPuckBorder = colorScheme.primary.copy(alpha = if (isDark) 0.30f else 0.24f),
-            dividerHairline = fg.copy(alpha = if (isDark) 0.08f else 0.07f),
+            borderSubtle = if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFF101218).copy(alpha = 0.07f),
+            borderStrong = if (isDark) Color.White.copy(alpha = 0.14f) else Color(0xFF101218).copy(alpha = 0.12f),
+            topHighlight = if (isDark) Color.White.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.78f),
+            topHighlightStrong = if (isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.90f),
+            dockPuckFill = if (isDark) Color.White.copy(alpha = 0.13f) else primaryCol.copy(alpha = 0.11f),
+            dockPuckBorder = if (isDark) Color.White.copy(alpha = 0.18f) else primaryCol.copy(alpha = 0.18f),
+            dividerHairline = if (isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF101218).copy(alpha = 0.06f),
         )
     }
 }

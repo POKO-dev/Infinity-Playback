@@ -34,14 +34,14 @@ android {
     }
 
     defaultConfig {
-        applicationId = "chromahub.rhythm.app"
+        applicationId = "com.poko.infinityplayback"
         minSdk = 26
         targetSdk = 37
         
         val overrideVersionCode = project.findProperty("versionCodeOverride")?.toString()?.toIntOrNull()
         val overrideVersionName = project.findProperty("versionNameOverride")?.toString()
-        versionCode = overrideVersionCode ?: 575211434
-        versionName = overrideVersionName ?: "5.7.521.1434"
+        versionCode = overrideVersionCode ?: 10000
+        versionName = overrideVersionName ?: "1.0.0"
 
         val overrideReleaseDate = project.findProperty("releaseDateOverride")?.toString()
         buildConfigField("String", "RELEASE_DATE", "\"${overrideReleaseDate ?: "2026-12-09"}\"")
@@ -68,7 +68,7 @@ android {
     productFlavors {
         create("fdroid") {
             dimension = "distribution"
-            applicationId = "chromahub.rhythm.app"
+            applicationId = "com.poko.infinityplayback"
             
             // F-Droid build: Enable all features (FOSS ethos)
             buildConfigField("boolean", "ENABLE_YOUTUBE_MUSIC", "true")
@@ -85,7 +85,7 @@ android {
         
         create("github") {
             dimension = "distribution"
-            applicationId = "chromahub.rhythm.app"
+            applicationId = "com.poko.infinityplayback"
             
             // GitHub releases: Enable all features (same as F-Droid)
             buildConfigField("boolean", "ENABLE_YOUTUBE_MUSIC", "true")
@@ -224,7 +224,7 @@ androidComponents {
                 ?: ""
 
             output.outputFileName.set(
-                "Rhythm-${android.defaultConfig.versionName}-${variant.name}${abiSuffix}.apk"
+                "InfinityPlayback-${android.defaultConfig.versionName}-${variant.name}${abiSuffix}.apk"
             )
         }
     }

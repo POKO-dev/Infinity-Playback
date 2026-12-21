@@ -6,6 +6,7 @@
 package chromahub.rhythm.app.shared.presentation.infinity
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
@@ -13,17 +14,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,31 +43,36 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -75,7 +82,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon as RhythmGlyphIcon
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 private fun InfinityGlyph(
@@ -127,7 +137,7 @@ enum class InfinityButtonSize(val height: Dp, val horizontalPad: Dp) {
 }
 
 /**
- * Tactile pill or card button matching `SurfaceButton.tsx`.
+ * Tactile pill or rounded control button matching Infinity Rebound geometry.
  */
 @Composable
 fun InfinityPillButton(
@@ -141,16 +151,17 @@ fun InfinityPillButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     val palette = InfinityTokens.palette()
-    val shape = if (pill) RoundedCornerShape(999.dp) else RoundedCornerShape(16.dp)
+    val view = LocalView.current
+    val shape = if (pill) RoundedCornerShape(InfinityTokens.RadiusPill) else RoundedCornerShape(InfinityTokens.RadiusControl)
     val interactionSource = remember { MutableInteractionSource() }
     val bgColor = when (tone) {
         InfinityButtonTone.ACCENT -> palette.primary
-        InfinityButtonTone.DANGER -> MaterialTheme.colorScheme.error
+        InfinityButtonTone.DANGER -> palette.danger
         InfinityButtonTone.SURFACE -> null
     }
     val fgColor = when (tone) {
         InfinityButtonTone.ACCENT -> palette.onPrimary
-        InfinityButtonTone.DANGER -> MaterialTheme.colorScheme.onError
+        InfinityButtonTone.DANGER -> Color.White
         InfinityButtonTone.SURFACE -> palette.foreground
     }
 
@@ -174,7 +185,10 @@ fun InfinityPillButton(
             interactionSource = interactionSource,
             indication = null,
             enabled = enabled,
-            onClick = onClick,
+            onClick = {
+                performInfinityHaptic(view, InfinityHapticKind.TICK)
+                onClick()
+            },
         )
         .padding(contentPadding)
 
@@ -251,15 +265,16 @@ private fun InfinityIconPillAny(
     tint: Color? = null,
 ) {
     val palette = InfinityTokens.palette()
+    val view = LocalView.current
     val interactionSource = remember { MutableInteractionSource() }
     val accentBg = when (tone) {
         InfinityButtonTone.ACCENT -> palette.primary
-        InfinityButtonTone.DANGER -> MaterialTheme.colorScheme.error
+        InfinityButtonTone.DANGER -> palette.danger
         InfinityButtonTone.SURFACE -> null
     }
     val iconColor = tint ?: when (tone) {
         InfinityButtonTone.ACCENT -> palette.onPrimary
-        InfinityButtonTone.DANGER -> MaterialTheme.colorScheme.onError
+        InfinityButtonTone.DANGER -> Color.White
         InfinityButtonTone.SURFACE -> palette.foreground
     }
 
@@ -282,7 +297,10 @@ private fun InfinityIconPillAny(
                 interactionSource = interactionSource,
                 indication = null,
                 enabled = enabled,
-                onClick = onClick,
+                onClick = {
+                    performInfinityHaptic(view, InfinityHapticKind.TICK)
+                    onClick()
+                },
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -296,9 +314,8 @@ private fun InfinityIconPillAny(
 }
 
 /**
- * Floating capsule bottom navigation bar with sliding indicator lens,
- * touch-scrubbing across items, and optional detached circular action pill
- * matching `infinity-ui/src/components/FloatingDock.tsx`.
+ * Sleeker, narrower floating capsule bottom navigation bar matching Infinity Rebound
+ * and the tight floating dock aesthetic, with spring sliding lens & finger-scrubbing.
  */
 @Composable
 fun <K> InfinityFloatingDock(
@@ -315,7 +332,7 @@ fun <K> InfinityFloatingDock(
 ) {
     if (items.isEmpty()) return
     val palette = InfinityTokens.palette()
-    val haptics = LocalHapticFeedback.current
+    val view = LocalView.current
     val density = LocalDensity.current
     val activeIdx = items.indexOfFirst { it.id == selected }.coerceAtLeast(0)
     var barWidthPx by remember { mutableIntStateOf(0) }
@@ -344,10 +361,7 @@ fun <K> InfinityFloatingDock(
             InfinityIconPillAny(
                 icon = moreIcon,
                 contentDescription = moreLabel,
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onMoreClick()
-                },
+                onClick = onMoreClick,
                 size = dockHeight,
                 iconSize = if (compact) 18.dp else 20.dp,
             )
@@ -358,7 +372,7 @@ fun <K> InfinityFloatingDock(
             strongBorder = true,
             modifier = Modifier
                 .weight(1f, fill = false)
-                .widthIn(max = if (compact) 260.dp else 400.dp)
+                .widthIn(max = if (compact) 216.dp else InfinityTokens.BottomDockMaxWidth)
                 .fillMaxWidth()
                 .height(dockHeight)
                 .onGloballyPositioned { barWidthPx = it.size.width }
@@ -371,7 +385,7 @@ fun <K> InfinityFloatingDock(
                                     .coerceIn(0, items.lastIndex)
                                 if (idx != scrubIndex) {
                                     scrubIndex = idx
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
                                 }
                             }
                         },
@@ -383,14 +397,14 @@ fun <K> InfinityFloatingDock(
                                     .coerceIn(0, items.lastIndex)
                                 if (idx != scrubIndex) {
                                     scrubIndex = idx
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
                                 }
                             }
                         },
                         onDragEnd = {
                             if (scrubIndex in items.indices) {
                                 onSelect(items[scrubIndex].id)
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
                             }
                             scrubIndex = -1
                         },
@@ -411,7 +425,7 @@ fun <K> InfinityFloatingDock(
                     label = "inf_dock_lens_x",
                 )
 
-                // Sliding frosted lens puck behind active item
+                // Luminous frosted lens puck behind active item
                 Box(
                     modifier = Modifier
                         .offset { IntOffset(with(density) { lensOffsetX.roundToPx() }, 0) }
@@ -419,7 +433,7 @@ fun <K> InfinityFloatingDock(
                         .fillMaxHeight()
                         .clip(CircleShape)
                         .background(palette.dockPuckFill, CircleShape)
-                        .border(BorderStroke(1.dp, palette.dockPuckBorder), CircleShape),
+                        .border(BorderStroke(0.85.dp, palette.dockPuckBorder), CircleShape),
                 )
 
                 Row(
@@ -431,7 +445,7 @@ fun <K> InfinityFloatingDock(
                     items.forEachIndexed { index, item ->
                         val isActive = index == targetIdx
                         val tint by animateColorAsState(
-                            targetValue = if (isActive) palette.primary else palette.foreground.copy(alpha = 0.72f),
+                            targetValue = if (isActive) palette.foreground else palette.foreground.copy(alpha = 0.56f),
                             animationSpec = InfinityMotion.fastTween(),
                             label = "inf_dock_item_tint",
                         )
@@ -446,7 +460,7 @@ fun <K> InfinityFloatingDock(
                                     interactionSource = tileSource,
                                     indication = null,
                                 ) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
                                     onSelect(item.id)
                                 },
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -456,13 +470,13 @@ fun <K> InfinityFloatingDock(
                                 icon = if (isActive) item.selectedIcon else item.icon,
                                 contentDescription = item.label,
                                 tint = tint,
-                                modifier = Modifier.size(if (compact) 18.dp else 20.dp),
+                                modifier = Modifier.size(if (compact) 18.dp else 19.dp),
                             )
                             if (!compact) {
                                 Text(
                                     text = item.label,
                                     color = tint,
-                                    fontSize = 10.sp,
+                                    fontSize = 9.5.sp,
                                     fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
                                     maxLines = 1,
                                     softWrap = false,
@@ -480,10 +494,7 @@ fun <K> InfinityFloatingDock(
             InfinityIconPillAny(
                 icon = moreIcon,
                 contentDescription = moreLabel,
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onMoreClick()
-                },
+                onClick = onMoreClick,
                 size = dockHeight,
                 iconSize = if (compact) 18.dp else 20.dp,
             )
@@ -492,8 +503,11 @@ fun <K> InfinityFloatingDock(
 }
 
 /**
- * Sliding segmented pill rail with animated primary lens indicator
- * matching `infinity-ui/src/components/SegmentedRail.tsx`.
+ * Sliding segmented pill rail with exact Infinity Rebound physics:
+ * - Long-press (`~280ms`) lifts the rail (`1.032x`) and unlocks horizontal finger scrubbing
+ *   with crisp per-segment haptic detents.
+ * - Instant smooth auto-centering on tap or scrub so you never need to scroll manually.
+ * - Subtle elastic edge bounce when dragging past either end.
  */
 @Composable
 fun <K> InfinitySegmentedRail(
@@ -506,11 +520,57 @@ fun <K> InfinitySegmentedRail(
 ) {
     if (items.isEmpty()) return
     val palette = InfinityTokens.palette()
+    val view = LocalView.current
     val density = LocalDensity.current
-    val haptics = LocalHapticFeedback.current
-    val pillHeight = if (compact) 34.dp else 40.dp
+    val scope = rememberCoroutineScope()
+    val scrollState = rememberScrollState()
+
+    val pillHeight = if (compact) 32.dp else 38.dp
+    val trackPadPx = with(density) { 4.dp.toPx() }
     val bounds = remember { mutableStateMapOf<Any?, Pair<Float, Float>>() }
     val activeBounds = bounds[selected]
+
+    var viewportWidthPx by remember { mutableIntStateOf(0) }
+    var isScrubbing by remember { mutableStateOf(false) }
+    var lastScrubbedId by remember { mutableStateOf<Any?>(selected) }
+    val elasticPullX = remember { Animatable(0f) }
+
+    val railScale by animateFloatAsState(
+        targetValue = if (isScrubbing) InfinityMotion.SCRUB_LIFT_SCALE else 1f,
+        animationSpec = InfinityMotion.scrubLiftSpring(),
+        label = "inf_seg_scrub_scale",
+    )
+
+    // Instantly and smoothly center the active segment whenever selection or layout updates
+    LaunchedEffect(selected, activeBounds, viewportWidthPx, fullWidth) {
+        if (fullWidth || viewportWidthPx <= 0 || activeBounds == null) return@LaunchedEffect
+        val itemCenter = activeBounds.first + activeBounds.second * 0.5f + trackPadPx
+        val desiredScroll = (itemCenter - viewportWidthPx * 0.5f)
+            .roundToInt()
+            .coerceIn(0, scrollState.maxValue)
+        if (abs(desiredScroll - scrollState.value) > 2) {
+            scrollState.animateScrollTo(desiredScroll, animationSpec = InfinityMotion.tactileSpring())
+        }
+    }
+
+    fun pickSegmentAtViewportX(vpX: Float): InfinitySegmentItem<K>? {
+        val contentX = vpX + scrollState.value - trackPadPx
+        var bestItem: InfinitySegmentItem<K>? = null
+        var bestDist = Float.MAX_VALUE
+        for (it in items) {
+            if (it.disabled) continue
+            val b = bounds[it.id] ?: continue
+            val left = b.first
+            val right = b.first + b.second
+            if (contentX in left..right) return it
+            val d = if (contentX < left) left - contentX else contentX - right
+            if (d < bestDist) {
+                bestDist = d
+                bestItem = it
+            }
+        }
+        return bestItem
+    }
 
     InfinitySurface(
         variant = InfinitySurfaceVariant.BAR,
@@ -518,12 +578,83 @@ fun <K> InfinitySegmentedRail(
         strongBorder = true,
         modifier = modifier
             .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)
-            .height(pillHeight + 8.dp),
+            .height(pillHeight + 8.dp)
+            .graphicsLayer {
+                scaleX = railScale
+                scaleY = railScale
+                translationX = elasticPullX.value
+            }
+            .onSizeChanged { viewportWidthPx = it.width }
+            .pointerInput(items, fullWidth) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val downEvent = awaitPointerEvent(PointerEventPass.Initial)
+                        val down = downEvent.changes.firstOrNull { it.pressed } ?: continue
+                        val startPos = down.position
+                        val pointerId = down.id
+                        var scrubActive = false
+                        var movedTooFar = false
+
+                        val timerJob = scope.launch {
+                            delay(280L)
+                            if (!movedTooFar && !scrubActive) {
+                                scrubActive = true
+                                isScrubbing = true
+                                lastScrubbedId = selected
+                                performInfinityHaptic(view, InfinityHapticKind.GESTURE_START)
+                            }
+                        }
+
+                        var released = false
+                        while (!released) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val ch = event.changes.firstOrNull { it.id == pointerId } ?: break
+                            if (ch.changedToUpIgnoreConsumed()) {
+                                released = true
+                                break
+                            }
+                            if (!scrubActive) {
+                                val dist = (ch.position - startPos).getDistance()
+                                if (dist > viewConfiguration.touchSlop) {
+                                    movedTooFar = true
+                                    timerJob.cancel()
+                                }
+                            } else {
+                                ch.consume()
+                                val deltaX = ch.positionChange().x
+                                val atStartEdge = scrollState.value <= 0 && deltaX > 0f
+                                val atEndEdge = scrollState.value >= scrollState.maxValue && deltaX < 0f
+                                if (fullWidth || atStartEdge || atEndEdge) {
+                                    val maxPull = 18.dp.toPx()
+                                    val next = (elasticPullX.value + deltaX * 0.28f).coerceIn(-maxPull, maxPull)
+                                    scope.launch { elasticPullX.snapTo(next) }
+                                }
+                                val hit = pickSegmentAtViewportX(ch.position.x)
+                                if (hit != null && hit.id != lastScrubbedId) {
+                                    lastScrubbedId = hit.id
+                                    performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
+                                    onSelect(hit.id)
+                                }
+                            }
+                        }
+
+                        timerJob.cancel()
+                        if (scrubActive) {
+                            isScrubbing = false
+                            scope.launch {
+                                elasticPullX.animateTo(0f, animationSpec = InfinityMotion.elasticReturnSpring())
+                            }
+                        }
+                    }
+                }
+            },
     ) {
-        val scrollState = rememberScrollState()
         Box(
             modifier = Modifier
-                .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier.horizontalScroll(scrollState))
+                .then(
+                    if (fullWidth) Modifier.fillMaxWidth()
+                    else Modifier.horizontalScroll(scrollState, enabled = !isScrubbing)
+                )
                 .padding(4.dp),
         ) {
             if (activeBounds != null) {
@@ -549,7 +680,7 @@ fun <K> InfinitySegmentedRail(
 
             Row(
                 modifier = if (fullWidth) Modifier.fillMaxWidth() else Modifier,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 items.forEach { item ->
@@ -558,7 +689,7 @@ fun <K> InfinitySegmentedRail(
                         targetValue = when {
                             isSelected -> palette.onPrimary
                             item.disabled -> palette.foreground.copy(alpha = 0.35f)
-                            else -> palette.foreground.copy(alpha = 0.82f)
+                            else -> palette.foreground.copy(alpha = 0.78f)
                         },
                         animationSpec = InfinityMotion.fastTween(),
                         label = "inf_seg_label_tint",
@@ -572,16 +703,16 @@ fun <K> InfinitySegmentedRail(
                                 bounds[item.id] = coords.positionInParent().x to coords.size.width.toFloat()
                             }
                             .clip(CircleShape)
-                            .infinityPress(src, enabled = !item.disabled)
+                            .infinityPress(src, enabled = !item.disabled && !isScrubbing)
                             .clickable(
                                 interactionSource = src,
                                 indication = null,
                                 enabled = !item.disabled,
                             ) {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
                                 onSelect(item.id)
                             }
-                            .padding(horizontal = if (compact) 12.dp else 14.dp)
+                            .padding(horizontal = if (compact) 11.dp else 14.dp)
                             .zIndex(1f),
                         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically,
@@ -591,7 +722,7 @@ fun <K> InfinitySegmentedRail(
                                 icon = item.icon,
                                 contentDescription = null,
                                 tint = textColor,
-                                modifier = Modifier.size(if (compact) 14.dp else 16.dp),
+                                modifier = Modifier.size(if (compact) 13.dp else 15.dp),
                             )
                         }
                         Text(
@@ -606,11 +737,158 @@ fun <K> InfinitySegmentedRail(
                         if (item.count != null) {
                             Text(
                                 text = item.count.toString(),
-                                color = textColor.copy(alpha = if (isSelected) 0.85f else 0.65f),
+                                color = textColor.copy(alpha = if (isSelected) 0.85f else 0.6f),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Compact connected Infinity UI sub-segment rail (replaces loose rounded Material chips
+ * for secondary filter rows such as `All | Studio Master | Hi-Res Lossless`).
+ */
+@Composable
+fun <K> InfinitySubSegmentedRail(
+    items: List<InfinitySegmentItem<K>>,
+    selected: K,
+    onSelect: (K) -> Unit,
+    modifier: Modifier = Modifier,
+    fullWidth: Boolean = false,
+) {
+    if (items.isEmpty()) return
+    val palette = InfinityTokens.palette()
+    val view = LocalView.current
+    val density = LocalDensity.current
+    val scrollState = rememberScrollState()
+    val trackHeight = InfinityTokens.SubSegmentHeight
+    val innerPadPx = with(density) { 3.dp.toPx() }
+    val bounds = remember { mutableStateMapOf<Any?, Pair<Float, Float>>() }
+    val activeBounds = bounds[selected]
+    var viewportWidthPx by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(selected, activeBounds, viewportWidthPx, fullWidth) {
+        if (fullWidth || viewportWidthPx <= 0 || activeBounds == null) return@LaunchedEffect
+        val itemCenter = activeBounds.first + activeBounds.second * 0.5f + innerPadPx
+        val desiredScroll = (itemCenter - viewportWidthPx * 0.5f)
+            .roundToInt()
+            .coerceIn(0, scrollState.maxValue)
+        if (abs(desiredScroll - scrollState.value) > 2) {
+            scrollState.animateScrollTo(desiredScroll, animationSpec = InfinityMotion.tactileSpring())
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)
+            .height(trackHeight)
+            .clip(CircleShape)
+            .background(
+                if (palette.isDark) Color.White.copy(alpha = 0.06f)
+                else Color(0xFF101218).copy(alpha = 0.055f),
+                CircleShape,
+            )
+            .border(BorderStroke(0.75.dp, palette.borderSubtle), CircleShape)
+            .onSizeChanged { viewportWidthPx = it.width },
+    ) {
+        Box(
+            modifier = Modifier
+                .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier.horizontalScroll(scrollState))
+                .padding(3.dp),
+        ) {
+            if (activeBounds != null) {
+                val lensX by animateFloatAsState(
+                    targetValue = activeBounds.first,
+                    animationSpec = InfinityMotion.lensSpring(),
+                    label = "inf_subseg_x",
+                )
+                val lensW by animateFloatAsState(
+                    targetValue = activeBounds.second,
+                    animationSpec = InfinityMotion.lensSpring(),
+                    label = "inf_subseg_w",
+                )
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset(lensX.roundToInt(), 0) }
+                        .width(with(density) { lensW.toDp() })
+                        .height(trackHeight - 6.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (palette.isDark) Color.White.copy(alpha = 0.16f)
+                            else Color.White,
+                            CircleShape,
+                        )
+                        .border(
+                            BorderStroke(
+                                0.75.dp,
+                                if (palette.isDark) Color.White.copy(alpha = 0.22f)
+                                else Color(0xFF101218).copy(alpha = 0.10f),
+                            ),
+                            CircleShape,
+                        ),
+                )
+            }
+            Row(
+                modifier = if (fullWidth) Modifier.fillMaxWidth() else Modifier,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                items.forEach { item ->
+                    val isSelected = item.id == selected
+                    val fg by animateColorAsState(
+                        targetValue = when {
+                            isSelected -> palette.foreground
+                            item.disabled -> palette.foreground.copy(alpha = 0.35f)
+                            else -> palette.mutedForeground
+                        },
+                        animationSpec = InfinityMotion.fastTween(),
+                        label = "inf_subseg_fg",
+                    )
+                    val src = remember { MutableInteractionSource() }
+                    Row(
+                        modifier = Modifier
+                            .then(if (fullWidth) Modifier.weight(1f) else Modifier)
+                            .height(trackHeight - 6.dp)
+                            .onGloballyPositioned { coords ->
+                                bounds[item.id] = coords.positionInParent().x to coords.size.width.toFloat()
+                            }
+                            .clip(CircleShape)
+                            .infinityPress(src, enabled = !item.disabled)
+                            .clickable(
+                                interactionSource = src,
+                                indication = null,
+                                enabled = !item.disabled,
+                            ) {
+                                performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
+                                onSelect(item.id)
+                            }
+                            .padding(horizontal = 11.dp)
+                            .zIndex(1f),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (item.icon != null) {
+                            InfinityGlyph(
+                                icon = item.icon,
+                                contentDescription = null,
+                                tint = fg,
+                                modifier = Modifier.size(12.dp),
+                            )
+                        }
+                        Text(
+                            text = item.label,
+                            color = fg,
+                            fontSize = 11.5.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
@@ -633,7 +911,10 @@ fun InfinityTopBar(
     val palette = InfinityTokens.palette()
     InfinitySurface(
         variant = InfinitySurfaceVariant.BAR,
-        shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp),
+        shape = RoundedCornerShape(
+            bottomStart = InfinityTokens.RadiusCard,
+            bottomEnd = InfinityTokens.RadiusCard,
+        ),
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
@@ -676,7 +957,8 @@ fun InfinityTopBar(
 }
 
 /**
- * Clean Infinity UI switch matching translucent track + crisp accent thumb.
+ * Pure native Infinity UI switch — zero Material 3 checkmark/X toggle.
+ * Frosted pill track (`50x30.dp`) with spring-sliding luminous thumb & haptic tick.
  */
 @Composable
 fun InfinitySwitch(
@@ -686,24 +968,70 @@ fun InfinitySwitch(
     enabled: Boolean = true,
 ) {
     val palette = InfinityTokens.palette()
-    Switch(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        enabled = enabled,
-        modifier = modifier,
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = palette.onPrimary,
-            checkedTrackColor = palette.primary,
-            checkedBorderColor = palette.primary,
-            uncheckedThumbColor = palette.foreground.copy(alpha = 0.8f),
-            uncheckedTrackColor = palette.foreground.copy(alpha = 0.14f),
-            uncheckedBorderColor = palette.borderStrong,
-        ),
+    val view = LocalView.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val trackW = 50.dp
+    val trackH = 30.dp
+    val thumbSize = 24.dp
+    val pad = 3.dp
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) trackW - thumbSize - pad else pad,
+        animationSpec = InfinityMotion.switchSpring(),
+        label = "inf_switch_x",
     )
+    val trackColor by animateColorAsState(
+        targetValue = when {
+            checked -> if (palette.isDark) palette.accent else palette.primary
+            palette.isDark -> Color.White.copy(alpha = 0.12f)
+            else -> Color(0xFF101218).copy(alpha = 0.14f)
+        },
+        animationSpec = InfinityMotion.fastTween(),
+        label = "inf_switch_track",
+    )
+    val thumbColor by animateColorAsState(
+        targetValue = if (checked) Color.White else palette.foreground.copy(alpha = if (palette.isDark) 0.88f else 1f),
+        animationSpec = InfinityMotion.fastTween(),
+        label = "inf_switch_thumb",
+    )
+
+    Box(
+        modifier = modifier
+            .size(width = trackW, height = trackH)
+            .infinityPress(interactionSource = interactionSource, enabled = enabled, pressedScale = 0.94f)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.42f }
+            .clip(CircleShape)
+            .background(trackColor, CircleShape)
+            .border(
+                BorderStroke(
+                    width = 0.85.dp,
+                    color = if (checked) Color.White.copy(alpha = 0.24f) else palette.borderStrong,
+                ),
+                shape = CircleShape,
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+            ) {
+                performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
+                onCheckedChange(!checked)
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = thumbOffset)
+                .size(thumbSize)
+                .shadow(elevation = if (checked) 4.dp else 2.dp, shape = CircleShape)
+                .clip(CircleShape)
+                .background(thumbColor, CircleShape),
+        )
+    }
 }
 
 /**
- * Calibrated continuous slider styled after `infinity-ui/src/components/RangeSlider.tsx`.
+ * Pure native Infinity UI continuous slider — zero Material 3 track/thumb.
+ * Razor-clean hairline bar that expands slightly when grabbed with glowing fill & haptic detents.
  */
 @Composable
 fun InfinitySlider(
@@ -715,21 +1043,296 @@ fun InfinitySlider(
     enabled: Boolean = true,
 ) {
     val palette = InfinityTokens.palette()
-    Slider(
-        value = value.coerceIn(valueRange.start, valueRange.endInclusive),
-        onValueChange = onValueChange,
-        valueRange = valueRange,
-        onValueChangeFinished = onValueChangeFinished,
-        enabled = enabled,
-        modifier = modifier,
-        colors = SliderDefaults.colors(
-            thumbColor = palette.foreground,
-            activeTrackColor = palette.primary,
-            inactiveTrackColor = palette.foreground.copy(alpha = 0.16f),
-            activeTickColor = Color.Transparent,
-            inactiveTickColor = Color.Transparent,
-        ),
+    val view = LocalView.current
+    var isDragging by remember { mutableStateOf(false) }
+    var trackWidthPx by remember { mutableFloatStateOf(1f) }
+    val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
+    val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
+
+    val trackHeight by animateDpAsState(
+        targetValue = if (isDragging) 6.dp else 4.dp,
+        animationSpec = InfinityMotion.pressSpring(),
+        label = "inf_slider_h",
     )
+    val thumbSize by animateDpAsState(
+        targetValue = if (isDragging) 20.dp else 14.dp,
+        animationSpec = InfinityMotion.pressSpring(),
+        label = "inf_slider_thumb",
+    )
+
+    fun updateFromX(x: Float) {
+        val nextFrac = (x / trackWidthPx).coerceIn(0f, 1f)
+        val nextVal = valueRange.start + nextFrac * span
+        onValueChange(nextVal)
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(32.dp)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.42f }
+            .onSizeChanged { trackWidthPx = it.width.toFloat().coerceAtLeast(1f) }
+            .pointerInput(enabled, valueRange) {
+                if (!enabled) return@pointerInput
+                detectTapGestures { offset ->
+                    performInfinityHaptic(view, InfinityHapticKind.TICK)
+                    updateFromX(offset.x)
+                    onValueChangeFinished?.invoke()
+                }
+            }
+            .pointerInput(enabled, valueRange) {
+                if (!enabled) return@pointerInput
+                detectHorizontalDragGestures(
+                    onDragStart = { offset ->
+                        isDragging = true
+                        performInfinityHaptic(view, InfinityHapticKind.GESTURE_START)
+                        updateFromX(offset.x)
+                    },
+                    onHorizontalDrag = { change, _ ->
+                        change.consume()
+                        updateFromX(change.position.x)
+                    },
+                    onDragEnd = {
+                        isDragging = false
+                        onValueChangeFinished?.invoke()
+                    },
+                    onDragCancel = {
+                        isDragging = false
+                        onValueChangeFinished?.invoke()
+                    },
+                )
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        // Inactive track
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(trackHeight)
+                .clip(CircleShape)
+                .background(
+                    if (palette.isDark) Color.White.copy(alpha = 0.14f)
+                    else Color(0xFF101218).copy(alpha = 0.12f),
+                    CircleShape,
+                ),
+        )
+        // Active luminous track fill
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(fraction)
+                .height(trackHeight)
+                .clip(CircleShape)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            palette.primary.copy(alpha = 0.85f),
+                            palette.primary,
+                        )
+                    ),
+                    CircleShape,
+                ),
+        )
+        // Thumb aligned to fraction
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val density = LocalDensity.current
+            val travelPx = with(density) { (maxWidth - thumbSize).toPx().coerceAtLeast(0f) }
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset((travelPx * fraction).roundToInt(), 0) }
+                    .size(thumbSize)
+                    .shadow(elevation = if (isDragging) 8.dp else 3.dp, shape = CircleShape)
+                    .clip(CircleShape)
+                    .background(Color.White, CircleShape)
+                    .border(
+                        BorderStroke(
+                            width = if (isDragging) 2.dp else 0.75.dp,
+                            color = if (isDragging) palette.accent else Color.Black.copy(alpha = 0.18f),
+                        ),
+                        shape = CircleShape,
+                    ),
+            )
+        }
+    }
+}
+
+/**
+ * Shared 20.dp rounded smoked-glass section card for Settings, Sheets, and Library groups.
+ */
+@Composable
+fun InfinitySectionCard(
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    subtitle: String? = null,
+    contentPadding: PaddingValues = PaddingValues(16.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val palette = InfinityTokens.palette()
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!title.isNullOrBlank()) {
+            Column(modifier = Modifier.padding(horizontal = 4.dp)) {
+                Text(
+                    text = title,
+                    color = palette.foreground,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.02.sp,
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        color = palette.mutedForeground,
+                        fontSize = 11.5.sp,
+                        maxLines = 2,
+                    )
+                }
+            }
+        }
+        InfinitySurface(
+            variant = InfinitySurfaceVariant.CARD,
+            shape = RoundedCornerShape(InfinityTokens.RadiusCard),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(contentPadding),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                content = content,
+            )
+        }
+    }
+}
+
+/**
+ * Clean frameless/pressed Infinity UI list row with nested radius icon/artwork slot.
+ */
+@Composable
+fun InfinityListRow(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    onClick: (() -> Unit)? = null,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    horizontalPadding: Dp = 12.dp,
+    verticalPadding: Dp = 10.dp,
+) {
+    val palette = InfinityTokens.palette()
+    val view = LocalView.current
+    val src = remember { MutableInteractionSource() }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(InfinityTokens.RadiusInner))
+            .then(
+                if (onClick != null) {
+                    Modifier
+                        .infinityPress(src, pressedScale = 0.985f)
+                        .clickable(interactionSource = src, indication = null) {
+                            performInfinityHaptic(view, InfinityHapticKind.TICK)
+                            onClick()
+                        }
+                } else Modifier
+            )
+            .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (leading != null) leading()
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                color = palette.foreground,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    color = palette.mutedForeground,
+                    fontSize = 12.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (trailing != null) trailing()
+    }
+}
+
+/**
+ * Clean 12.dp rounded smoked-glass icon tile (replaces Material You scalloped/cookie icon badges).
+ */
+@Composable
+fun InfinityIconBadge(
+    icon: MaterialSymbolIcon,
+    contentDescription: String? = null,
+    modifier: Modifier = Modifier,
+    size: Dp = 36.dp,
+    iconSize: Dp = 18.dp,
+    tint: Color? = null,
+    containerColor: Color? = null,
+) {
+    val palette = InfinityTokens.palette()
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                containerColor ?: if (palette.isDark) Color.White.copy(alpha = 0.08f)
+                else Color(0xFF101218).copy(alpha = 0.06f),
+                RoundedCornerShape(12.dp),
+            )
+            .border(BorderStroke(0.75.dp, palette.borderSubtle), RoundedCornerShape(12.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        InfinityGlyph(
+            icon = icon,
+            contentDescription = contentDescription,
+            tint = tint ?: palette.foreground,
+            modifier = Modifier.size(iconSize),
+        )
+    }
+}
+
+/**
+ * Slim floating 3.dp pill scrollbar indicator (replaces fat Material scrollbars).
+ */
+@Composable
+fun InfinityScrollbar(
+    progress: Float,
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    thumbHeight: Dp = 44.dp,
+) {
+    val palette = InfinityTokens.palette()
+    val alpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = InfinityMotion.fastTween(),
+        label = "inf_scrollbar_alpha",
+    )
+    if (alpha <= 0.01f) return
+    BoxWithConstraints(
+        modifier = modifier
+            .width(3.dp)
+            .fillMaxHeight()
+            .graphicsLayer { this.alpha = alpha }
+            .clip(CircleShape)
+            .background(palette.foreground.copy(alpha = 0.12f), CircleShape),
+    ) {
+        val density = LocalDensity.current
+        val travel = with(density) { (maxHeight - thumbHeight).toPx().coerceAtLeast(0f) }
+        Box(
+            modifier = Modifier
+                .offset { IntOffset(0, (travel * progress.coerceIn(0f, 1f)).roundToInt()) }
+                .width(3.dp)
+                .height(thumbHeight)
+                .clip(CircleShape)
+                .background(palette.foreground.copy(alpha = 0.65f), CircleShape),
+        )
+    }
 }
 
 /**

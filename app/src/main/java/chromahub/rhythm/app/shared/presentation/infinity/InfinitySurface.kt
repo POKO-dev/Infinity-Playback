@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
@@ -30,7 +31,7 @@ import dev.chrisbanes.haze.blur.hazeBlur
 
 /**
  * Core translucent Infinity UI surface modifier with calibrated Haze blur,
- * luminance-adjusted tint, 1.dp hairline border, and subtle top specular edge highlight.
+ * smoked obsidian / frosted porcelain tint, hairline border, and specular top rim.
  */
 @Composable
 fun Modifier.infinitySurfaceModifier(
@@ -70,7 +71,7 @@ fun Modifier.infinitySurfaceModifier(
                     HazeBlurStyle {
                         blurEnabled(true)
                         blurRadius(scaledBlurRadius)
-                        noiseFactor(0.04f)
+                        noiseFactor(0.035f)
                         backgroundColor(Color.Transparent)
                         colorEffects(listOf(HazeColorEffect.tint(fillTint)))
                         fallbackColorEffect(HazeColorEffect.tint(fallbackFill))
@@ -95,12 +96,19 @@ fun Modifier.infinitySurfaceModifier(
         )
         .drawWithContent {
             drawContent()
-            // Subtle top specular hairline highlight matching CSS `inset 0 1px 0`.
+            // Subtle tapered specular top rim (CSS `inset 0 1px 0`).
+            val rimBrush = Brush.horizontalGradient(
+                0f to Color.Transparent,
+                0.18f to topEdgeColor,
+                0.5f to topEdgeColor.copy(alpha = (topEdgeColor.alpha * 1.15f).coerceAtMost(1f)),
+                0.82f to topEdgeColor,
+                1f to Color.Transparent,
+            )
             drawLine(
-                color = topEdgeColor,
-                start = Offset(x = size.width * 0.06f, y = 0.5.dp.toPx()),
-                end = Offset(x = size.width * 0.94f, y = 0.5.dp.toPx()),
-                strokeWidth = 1.dp.toPx(),
+                brush = rimBrush,
+                start = Offset(x = size.width * 0.04f, y = 0.5.dp.toPx()),
+                end = Offset(x = size.width * 0.96f, y = 0.5.dp.toPx()),
+                strokeWidth = 0.85.dp.toPx(),
             )
         }
 }

@@ -5,6 +5,9 @@
 
 package chromahub.rhythm.app.shared.presentation.infinity
 
+import android.os.Build
+import android.view.HapticFeedbackConstants
+import android.view.View
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
@@ -21,6 +24,48 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
 
+enum class InfinityHapticKind {
+    TICK,
+    SEGMENT,
+    GESTURE_START,
+    CONFIRM,
+    LONG_PRESS,
+}
+
+/**
+ * Triggers crisp system haptics tuned for X-axis linear vibration motors (e.g. HyperOS/Xiaomi)
+ * while gracefully falling back on older Android APIs.
+ */
+fun performInfinityHaptic(view: View?, kind: InfinityHapticKind = InfinityHapticKind.TICK) {
+    if (view == null) return
+    val constant = when (kind) {
+        InfinityHapticKind.TICK -> HapticFeedbackConstants.CLOCK_TICK
+        InfinityHapticKind.SEGMENT -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                HapticFeedbackConstants.SEGMENT_TICK
+            } else {
+                HapticFeedbackConstants.CLOCK_TICK
+            }
+        }
+        InfinityHapticKind.GESTURE_START -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                HapticFeedbackConstants.GESTURE_START
+            } else {
+                HapticFeedbackConstants.KEYBOARD_TAP
+            }
+        }
+        InfinityHapticKind.CONFIRM -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                HapticFeedbackConstants.CONFIRM
+            } else {
+                HapticFeedbackConstants.VIRTUAL_KEY
+            }
+        }
+        InfinityHapticKind.LONG_PRESS -> HapticFeedbackConstants.LONG_PRESS
+    }
+    runCatching { view.performHapticFeedback(constant) }
+}
+
 /**
  * Calibrated motion constants & spring curves ported from `infinity-ui/src/motion/tokens.ts`.
  */
@@ -32,6 +77,7 @@ object InfinityMotion {
     const val DUR_TRAVEL = 380
     const val DUR_CHROME = 340
     const val PRESS_SCALE = 0.972f
+    const val SCRUB_LIFT_SCALE = 1.032f
 
     val EaseStandard = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
     val EaseExit = CubicBezierEasing(0.4f, 0f, 1f, 1f)
@@ -50,11 +96,30 @@ object InfinityMotion {
     )
 
     fun <T> lensSpring(): SpringSpec<T> = spring(
-        dampingRatio = 0.82f,
-        stiffness = 520f,
+        dampingRatio = 0.80f,
+        stiffness = 500f,
     )
 
-    fun <T> pressSpring(): TweenSpec<T> = fastTween()
+    fun <T> scrubLiftSpring(): SpringSpec<T> = spring(
+        dampingRatio = 0.72f,
+        stiffness = 460f,
+    )
+
+    fun <T> elasticReturnSpring(): SpringSpec<T> = spring(
+        dampingRatio = 0.62f,
+        stiffness = 380f,
+    )
+
+    fun <T> switchSpring(): SpringSpec<T> = spring(
+        dampingRatio = 0.76f,
+        stiffness = 540f,
+    )
+
+    fun <T> pressSpring(): SpringSpec<T> = spring(
+        dampingRatio = 0.75f,
+        stiffness = 620f,
+    )
+
     fun <T> springSpec(): SpringSpec<T> = tactileSpring()
 }
 
@@ -71,7 +136,7 @@ fun Modifier.infinityPress(
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) pressedScale else 1f,
-        animationSpec = InfinityMotion.fastTween(),
+        animationSpec = InfinityMotion.pressSpring(),
         label = "infinity_press_scale",
     )
     this.graphicsLayer {

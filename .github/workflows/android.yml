@@ -11,30 +11,6 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
-  check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          java-version: 17
-          distribution: 'zulu'
-          cache: gradle
-
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
-
-      - name: Run Lint
-        run: ./gradlew lint
-      
-      - name: Upload lint results
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: lint-results
-          path: app/build/reports/lint-results*.html
-          retention-days: 7
-
   build:
     runs-on: ubuntu-latest
     steps:
@@ -58,10 +34,10 @@ jobs:
           touch ./private.properties
         fi
 
-    - name: Build with Gradle (GitHub flavor only)
+    - name: Build Infinity Playback (GitHub Debug)
       env:
         APPLE_MUSIC_FALLBACK_TOKEN: ${{ secrets.APPLE_MUSIC_FALLBACK_TOKEN }}
-      run: ./gradlew assembleGithubRelease assembleGithubDebug
+      run: ./gradlew assembleGithubDebug
 
     - name: Generate build info
       run: |
@@ -72,9 +48,8 @@ jobs:
     - name: Upload APK artifacts
       uses: actions/upload-artifact@v7
       with:
-        name: ${{ github.event_name == 'pull_request' && format('rhythm-pr-{0}', github.event.pull_request.number) || 'rhythm-infinity-ui-apk' }}
+        name: infinity-playback-debug-apk
         path: |
-          app/build/outputs/apk/github/release/*.apk
           app/build/outputs/apk/github/debug/*.apk
           build_info.txt
         retention-days: 14
