@@ -297,7 +297,8 @@ fun SyncedLyricsView(
                                 chorusVoiceColor = chorusVoiceColor,
                                 textColor = textColor,
                                 activeColor = activeColor,
-                                subtitleColor = subtitleColor
+                                subtitleColor = subtitleColor,
+                                suppressBlur = isDragged || userScrolledRecently
                             )
                             item.backgroundLines.forEach { (backgroundIndex, backgroundLine) ->
                                 val isBackgroundActive = !instrumentalGapActive && backgroundIndex == currentLineIndex
@@ -326,7 +327,8 @@ fun SyncedLyricsView(
                                     chorusVoiceColor = chorusVoiceColor,
                                     textColor = textColor,
                                     activeColor = activeColor,
-                                    subtitleColor = subtitleColor
+                                    subtitleColor = subtitleColor,
+                                    suppressBlur = isDragged || userScrolledRecently
                                 )
                             }
                         }

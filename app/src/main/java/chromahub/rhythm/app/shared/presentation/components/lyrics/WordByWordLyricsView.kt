@@ -509,7 +509,8 @@ fun WordByWordLyricsView(
                                 chorusVoiceColor = chorusVoiceColor,
                                 textColor = textColor,
                                 activeColor = activeColor,
-                                subtitleColor = subtitleColor
+                                subtitleColor = subtitleColor,
+                                suppressBlur = isDragged || userScrolledRecently
                             )
                             item.backgroundLines.forEach { (backgroundIndex, backgroundLine) ->
                                 val isBackgroundActive = !instrumentalGapActive && backgroundIndex in activeBackgroundIndices
@@ -538,7 +539,8 @@ fun WordByWordLyricsView(
                                     chorusVoiceColor = chorusVoiceColor,
                                     textColor = textColor,
                                     activeColor = activeColor,
-                                    subtitleColor = subtitleColor
+                                    subtitleColor = subtitleColor,
+                                    suppressBlur = isDragged || userScrolledRecently
                                 )
                             }
                         }
@@ -594,7 +596,8 @@ internal fun SyncLyricItem(
     chorusVoiceColor: Color?,
     textColor: Color?,
     activeColor: Color?,
-    subtitleColor: Color?
+    subtitleColor: Color?,
+    suppressBlur: Boolean = false
 ) {
     SyncLyricLineItem(
         line = line,
@@ -617,7 +620,8 @@ internal fun SyncLyricItem(
         chorusVoiceColor = chorusVoiceColor,
         textColor = textColor,
         activeColor = activeColor,
-        subtitleColor = subtitleColor
+        subtitleColor = subtitleColor,
+        suppressBlur = suppressBlur
     )
 }
 

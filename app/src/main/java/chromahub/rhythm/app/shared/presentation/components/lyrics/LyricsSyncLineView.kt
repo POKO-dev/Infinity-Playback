@@ -5,10 +5,12 @@
 
 package chromahub.rhythm.app.shared.presentation.components.lyrics
 
+import android.os.Build
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,9 +32,12 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
+import chromahub.rhythm.app.shared.presentation.infinity.LocalInfinityBlurEnabled
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontStyle
@@ -42,14 +47,42 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
+
+private const val LYRIC_BLUR_QUANT_STEP = 0.5f
+private const val LYRIC_BLUR_MAX_PX = 14f
+private val lyricBlurCache: Array<RenderEffect?> =
+    arrayOfNulls((LYRIC_BLUR_MAX_PX / LYRIC_BLUR_QUANT_STEP).toInt() + 2)
+
+/**
+ * Quantized Gaussian blur cache using `TileMode.DECAL` so blurred lyric lines never
+ * smear horizontal edge streaks (inspired by Mochy Music's `LyricsGlowLine.kt`, GPL-3.0).
+ */
+internal fun lyricBlurEffectForRadius(radiusPx: Float): RenderEffect? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || radiusPx <= 0.25f) return null
+    val step = (radiusPx / LYRIC_BLUR_QUANT_STEP).roundToInt().coerceIn(1, lyricBlurCache.lastIndex)
+    lyricBlurCache[step]?.let { return it }
+    val quantized = step * LYRIC_BLUR_QUANT_STEP
+    return android.graphics.RenderEffect
+        .createBlurEffect(quantized, quantized, android.graphics.Shader.TileMode.DECAL)
+        .asComposeRenderEffect()
+        .also { lyricBlurCache[step] = it }
+}
+
+internal fun lyricBlurRadiusForDistance(distance: Int): Float = when (distance) {
+    0 -> 0f
+    1 -> 3.5f
+    2 -> 7.5f
+    3 -> 11f
+    else -> 13.5f
+}
 
 internal fun lyricAlphaForDistance(distance: Int): Float = when (distance) {
     0 -> 1f
-    1 -> 0.75f
-    2 -> 0.55f
-    3 -> 0.40f
-    4 -> 0.30f
-    else -> 0.20f
+    1 -> 0.62f
+    2 -> 0.42f
+    3 -> 0.28f
+    else -> 0.18f
 }
 
 private const val CHORUS_MARKER = "\u201E"
@@ -153,6 +186,7 @@ internal fun SyncLyricLineItem(
     textColor: Color? = null,
     activeColor: Color? = null,
     subtitleColor: Color? = null,
+    suppressBlur: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val scale by animateFloatAsState(
@@ -171,6 +205,18 @@ internal fun SyncLyricLineItem(
             stiffness = Spring.StiffnessLow
         ),
         label = "lyric_alpha"
+    )
+
+    val infinityBlurEnabled = LocalInfinityBlurEnabled.current
+    val targetBlurRadius = if (isActive || suppressBlur || noAnimation || !infinityBlurEnabled) {
+        0f
+    } else {
+        lyricBlurRadiusForDistance(distance)
+    }
+    val blurRadius by animateFloatAsState(
+        targetValue = targetBlurRadius,
+        animationSpec = if (noAnimation) snap() else tween(durationMillis = 360),
+        label = "lyric_blur"
     )
 
     val voice = line.voice
@@ -268,6 +314,7 @@ internal fun SyncLyricLineItem(
                 }
                 scaleX = scale
                 scaleY = scale
+                renderEffect = lyricBlurEffectForRadius(blurRadius)
             }
             .alpha(alpha),
         horizontalAlignment = columnAlignment

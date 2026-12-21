@@ -273,6 +273,15 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_VIRTUALIZER_ENABLED = "virtualizer_enabled"
         private const val KEY_VIRTUALIZER_STRENGTH = "virtualizer_strength"
         private const val KEY_MONO_AUDIO_ENABLED = "mono_audio_enabled"
+        private const val KEY_REVERB_ENABLED = "infinity_reverb_enabled"
+        private const val KEY_REVERB_MIX = "infinity_reverb_mix"
+        private const val KEY_REVERB_ROOM_SIZE = "infinity_reverb_room_size"
+        private const val KEY_REVERB_DECAY = "infinity_reverb_decay"
+        private const val KEY_REVERB_DAMPING = "infinity_reverb_damping"
+        private const val KEY_REVERB_STEREO_WIDTH = "infinity_reverb_stereo_width"
+        private const val KEY_REVERB_PRE_DELAY_MS = "infinity_reverb_pre_delay_ms"
+        private const val KEY_REVERB_LOW_PASS_HZ = "infinity_reverb_low_pass_hz"
+        private const val KEY_REVERB_PRESET_ID = "infinity_reverb_preset_id"
         private const val KEY_CUSTOM_EQUALIZER_PRESETS = "custom_equalizer_presets"
         private const val KEY_EQUALIZER_PRESET_ORDER = "equalizer_preset_order"
         private const val KEY_HIDDEN_EQUALIZER_PRESETS = "hidden_equalizer_presets"
@@ -1349,6 +1358,27 @@ class AppSettings private constructor(context: Context) {
     
     private val _monoAudioEnabled = MutableStateFlow(prefs.getBoolean(KEY_MONO_AUDIO_ENABLED, false))
     val monoAudioEnabled: StateFlow<Boolean> = _monoAudioEnabled.asStateFlow()
+
+    private fun readInfinityReverbConfig(): chromahub.rhythm.app.infrastructure.audio.InfinityReverbConfig =
+        chromahub.rhythm.app.infrastructure.audio.InfinityReverbConfig(
+            enabled = prefs.getBoolean(KEY_REVERB_ENABLED, false),
+            mix = prefs.getFloat(KEY_REVERB_MIX, 0.35f).coerceIn(0f, 1f),
+            roomSize = prefs.getFloat(KEY_REVERB_ROOM_SIZE, 0.65f).coerceIn(0f, 1f),
+            decay = prefs.getFloat(KEY_REVERB_DECAY, 0.60f).coerceIn(0f, 1f),
+            damping = prefs.getFloat(KEY_REVERB_DAMPING, 0.45f).coerceIn(0f, 1f),
+            stereoWidth = prefs.getFloat(KEY_REVERB_STEREO_WIDTH, 0.85f).coerceIn(0f, 1f),
+            preDelayMs = prefs.getFloat(KEY_REVERB_PRE_DELAY_MS, 14f).coerceIn(0f, 80f),
+            lowPassCutoffHz = prefs.getFloat(KEY_REVERB_LOW_PASS_HZ, 20000f).coerceIn(600f, 20000f),
+        )
+
+    private val _infinityReverbConfig = MutableStateFlow(readInfinityReverbConfig())
+    val infinityReverbConfig: StateFlow<chromahub.rhythm.app.infrastructure.audio.InfinityReverbConfig> =
+        _infinityReverbConfig.asStateFlow()
+
+    private val _infinityReverbPresetId = MutableStateFlow(
+        prefs.getString(KEY_REVERB_PRESET_ID, "normal") ?: "normal"
+    )
+    val infinityReverbPresetId: StateFlow<String> = _infinityReverbPresetId.asStateFlow()
     
     val defaultEqualizerPresetOrder = listOf(
         "Flat", "Rock", "Pop", "Jazz", "Classical", "Electronic",
@@ -3356,6 +3386,38 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
     fun setMonoAudioEnabled(enable: Boolean) {
         prefs.edit { putBoolean(KEY_MONO_AUDIO_ENABLED, enable) }
         _monoAudioEnabled.value = enable
+    }
+
+    fun setInfinityReverbConfig(
+        config: chromahub.rhythm.app.infrastructure.audio.InfinityReverbConfig,
+        presetId: String? = null
+    ) {
+        val clamped = config.copy(
+            mix = config.mix.coerceIn(0f, 1f),
+            roomSize = config.roomSize.coerceIn(0f, 1f),
+            decay = config.decay.coerceIn(0f, 1f),
+            damping = config.damping.coerceIn(0f, 1f),
+            stereoWidth = config.stereoWidth.coerceIn(0f, 1f),
+            preDelayMs = config.preDelayMs.coerceIn(0f, 80f),
+            lowPassCutoffHz = config.lowPassCutoffHz.coerceIn(600f, 20000f),
+        )
+        prefs.edit {
+            putBoolean(KEY_REVERB_ENABLED, clamped.enabled)
+            putFloat(KEY_REVERB_MIX, clamped.mix)
+            putFloat(KEY_REVERB_ROOM_SIZE, clamped.roomSize)
+            putFloat(KEY_REVERB_DECAY, clamped.decay)
+            putFloat(KEY_REVERB_DAMPING, clamped.damping)
+            putFloat(KEY_REVERB_STEREO_WIDTH, clamped.stereoWidth)
+            putFloat(KEY_REVERB_PRE_DELAY_MS, clamped.preDelayMs)
+            putFloat(KEY_REVERB_LOW_PASS_HZ, clamped.lowPassCutoffHz)
+            if (presetId != null) {
+                putString(KEY_REVERB_PRESET_ID, presetId)
+            }
+        }
+        _infinityReverbConfig.value = clamped
+        if (presetId != null) {
+            _infinityReverbPresetId.value = presetId
+        }
     }
 
     fun saveCustomEqualizerPreset(preset: CustomEqualizerPreset) {
@@ -6096,6 +6158,8 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
         _miniPlayerThemeId.value = prefs.getString(KEY_MINI_PLAYER_THEME_ID, "INFINITY") ?: "INFINITY"
         _infinityClarity.value = prefs.getFloat(KEY_INFINITY_CLARITY, 1.0f).coerceIn(0f, 1f)
         _infinityBlurEnabled.value = prefs.getBoolean(KEY_INFINITY_BLUR_ENABLED, true)
+        _infinityReverbConfig.value = readInfinityReverbConfig()
+        _infinityReverbPresetId.value = prefs.getString(KEY_REVERB_PRESET_ID, "normal") ?: "normal"
         _playerShowGradientOverlay.value = prefs.getBoolean(KEY_PLAYER_SHOW_GRADIENT_OVERLAY, true)
         _playerArtOverlayType.value = prefs.getInt(KEY_PLAYER_ART_OVERLAY_TYPE, 0)
         _playerArtOverlayIntensity.value = prefs.getFloat(KEY_PLAYER_ART_OVERLAY_INTENSITY, 1.0f)

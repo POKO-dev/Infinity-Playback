@@ -198,6 +198,10 @@ fun InfinityPlayerScreen(
     val playerLyricsAlignment by appSettings.playerLyricsAlignment.collectAsState()
     val gesturePlayerSwipeTracks by appSettings.gesturePlayerSwipeTracks.collectAsState()
     val currentPlaybackQuality by (musicViewModel?.currentPlaybackQuality ?: MediaPlaybackService.currentPlaybackQuality).collectAsState()
+    val reverbConfig by appSettings.infinityReverbConfig.collectAsState()
+    val playbackSpeed by appSettings.playbackSpeed.collectAsState()
+    val playbackPitch by appSettings.playbackPitch.collectAsState()
+    val spaceEffectsActive = reverbConfig.enabled || abs(playbackSpeed - 1f) > 0.01f || abs(playbackPitch - 1f) > 0.01f
 
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubProgress by remember { mutableFloatStateOf(0f) }
@@ -207,7 +211,7 @@ fun InfinityPlayerScreen(
 
     LaunchedEffect(Unit) {
         onVisibleBottomButtonsChange(
-            setOf("LYRICS", "FAVORITE", "QUEUE", "DEVICE", "EQUALIZER", "SLEEP_TIMER", "ADD_TO_PLAYLIST", "SHARE")
+            setOf("LYRICS", "SPEED", "QUEUE", "DEVICE", "FAVORITE")
         )
     }
 
@@ -242,9 +246,14 @@ fun InfinityPlayerScreen(
         label = "inf_artwork_scale",
     )
     val artworkCornerRadius by animateDpAsState(
-        targetValue = if (isPlaying) 24.dp else 30.dp,
+        targetValue = if (isPlaying) 22.dp else 26.dp,
         animationSpec = InfinityMotion.springSpec(),
         label = "inf_artwork_radius",
+    )
+    val playCornerRadius by animateDpAsState(
+        targetValue = if (isPlaying) 22.dp else 34.dp,
+        animationSpec = InfinityMotion.springSpec(),
+        label = "inf_play_radius",
     )
 
     val swipeDismissThresholdPx = with(density) { 110.dp.toPx() }
@@ -342,11 +351,11 @@ fun InfinityPlayerScreen(
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // Top frosted pill bar
+                // Top bar: back pill, compact album label, relocated utility action capsule
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     InfinityIconPill(
                         icon = RhythmIcons.Navigation.KeyboardArrowDown,
@@ -355,55 +364,89 @@ fun InfinityPlayerScreen(
                             HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
                             onBack()
                         },
-                        size = 42.dp,
+                        size = 40.dp,
                         iconSize = 22.dp,
                     )
 
-                    InfinityPillButton(
-                        onClick = {
-                            HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                            onShowAlbumBottomSheet()
-                        },
-                        size = InfinityButtonSize.SM,
-                        contentPadding = PaddingValues(horizontal = 14.dp),
-                        modifier = Modifier.widthIn(max = 220.dp),
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.CenterStart,
                     ) {
                         val albumLabel = song?.album?.takeIf { it.isNotBlank() }
-                            ?: "${queuePosition.coerceAtLeast(1)} / ${queueTotal.coerceAtLeast(1)}"
-                        Text(
-                            text = albumLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = palette.foreground,
-                        )
-                    }
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (playerShowAudioQualityBadges && song != null) {
-                            AudioQualityIcon(
-                                song = song,
-                                playbackQuality = currentPlaybackQuality,
-                                onClick = { showPlaybackQualitySheet = true },
-                                iconSize = 36.dp,
-                                padding = 4.dp,
-                                tint = palette.foreground,
+                        if (albumLabel != null) {
+                            Text(
+                                text = albumLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                color = palette.foreground.copy(alpha = 0.78f),
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                        onShowAlbumBottomSheet()
+                                    }
+                                    .padding(horizontal = 6.dp, vertical = 4.dp),
                             )
                         }
-                        InfinityIconPill(
-                            icon = RhythmIcons.More,
-                            contentDescription = stringResource(R.string.expressiveplayerscreen_more),
-                            onClick = {
-                                HapticUtils.performHapticFeedback(context, haptic, HapticType.MEDIUM)
-                                onMoreClick()
-                            },
-                            size = 42.dp,
-                            iconSize = 20.dp,
-                        )
+                    }
+
+                    InfinitySurface(
+                        variant = InfinitySurfaceVariant.PILL,
+                        shape = CircleShape,
+                        strongBorder = true,
+                        modifier = Modifier.height(40.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            InfinityTopActionIcon(
+                                icon = RhythmIcons.Player.Lyrics,
+                                contentDescription = stringResource(R.string.expressiveplayerscreen_lyrics),
+                                active = showLyricsView,
+                                enabled = showLyrics,
+                                onClick = {
+                                    HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                    onToggleLyrics()
+                                },
+                            )
+                            InfinityTopActionIcon(
+                                icon = MaterialSymbolIcon("speed", filled = spaceEffectsActive),
+                                contentDescription = "Speed, Pitch & Space",
+                                active = spaceEffectsActive,
+                                onClick = {
+                                    HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                    onPlaybackSpeed()
+                                },
+                            )
+                            InfinityTopActionIcon(
+                                icon = deviceIcon,
+                                contentDescription = stringResource(R.string.expressiveplayerscreen_device),
+                                onClick = {
+                                    HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                    onDeviceClick()
+                                },
+                            )
+                            InfinityTopActionIcon(
+                                icon = RhythmIcons.Queue,
+                                contentDescription = stringResource(R.string.bottomsheet_queue),
+                                onClick = {
+                                    HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                    onQueueClick()
+                                },
+                            )
+                            InfinityTopActionIcon(
+                                icon = RhythmIcons.More,
+                                contentDescription = stringResource(R.string.expressiveplayerscreen_more),
+                                onClick = {
+                                    HapticUtils.performHapticFeedback(context, haptic, HapticType.MEDIUM)
+                                    onMoreClick()
+                                },
+                            )
+                        }
                     }
                 }
 
@@ -445,9 +488,9 @@ fun InfinityPlayerScreen(
                                 showTranslation = showLyricsTranslation,
                                 showRomanization = showLyricsRomanization,
                                 textAlignment = lyricsAlign,
-                                textColor = palette.foreground,
+                                textColor = palette.foreground.copy(alpha = 0.72f),
                                 subtitleColor = palette.mutedForeground,
-                                activeColor = palette.primary,
+                                activeColor = if (palette.isDark) Color.White else palette.foreground,
                                 onNavigateToLyricsSettings = onNavigateToLyricsSettings,
                                 modifier = Modifier.fillMaxSize(),
                             )
@@ -562,6 +605,17 @@ fun InfinityPlayerScreen(
                         )
                     }
 
+                    if (playerShowAudioQualityBadges && song != null) {
+                        AudioQualityIcon(
+                            song = song,
+                            playbackQuality = currentPlaybackQuality,
+                            onClick = { showPlaybackQualitySheet = true },
+                            iconSize = 30.dp,
+                            padding = 4.dp,
+                            tint = palette.foreground.copy(alpha = 0.85f),
+                        )
+                    }
+
                     InfinityIconPill(
                         icon = MaterialSymbolIcon("favorite", filled = isFavorite, defaultWeight = 500),
                         contentDescription = stringResource(R.string.expressiveplayerscreen_favorite),
@@ -599,12 +653,12 @@ fun InfinityPlayerScreen(
                     ) {
                         Text(
                             text = currentTimeStr,
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                             color = palette.mutedForeground,
                         )
                         Text(
                             text = totalTimeStr,
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                             color = palette.mutedForeground,
                             modifier = Modifier.clickable {
                                 HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
@@ -641,18 +695,19 @@ fun InfinityPlayerScreen(
                             HapticUtils.performHapticFeedback(context, haptic, HapticType.MEDIUM)
                             onSkipPrevious()
                         },
-                        size = 50.dp,
+                        size = 52.dp,
                         iconSize = 26.dp,
                     )
 
-                    // Play / Pause focal accent pill
+                    // Play / Pause focal morphing squircle-pill
                     val playInteraction = remember { MutableInteractionSource() }
+                    val playShape = RoundedCornerShape(playCornerRadius)
                     Box(
                         modifier = Modifier
-                            .size(66.dp)
+                            .size(68.dp)
                             .infinityPress(playInteraction)
-                            .clip(CircleShape)
-                            .background(palette.primary, CircleShape)
+                            .clip(playShape)
+                            .background(if (palette.isDark) Color.White else palette.primary, playShape)
                             .clickable(
                                 interactionSource = playInteraction,
                                 indication = null,
@@ -664,7 +719,7 @@ fun InfinityPlayerScreen(
                     ) {
                         if (isMediaLoading && !isSeeking) {
                             CircularProgressIndicator(
-                                color = palette.onPrimary,
+                                color = if (palette.isDark) InfinityTokens.ObsidianBg else palette.onPrimary,
                                 strokeWidth = 2.5.dp,
                                 modifier = Modifier.size(26.dp),
                             )
@@ -674,7 +729,7 @@ fun InfinityPlayerScreen(
                                 contentDescription = stringResource(
                                     if (isPlaying) R.string.cd_pause else R.string.cd_play
                                 ),
-                                tint = palette.onPrimary,
+                                tint = if (palette.isDark) InfinityTokens.ObsidianBg else palette.onPrimary,
                                 modifier = Modifier.size(30.dp),
                             )
                         }
@@ -687,7 +742,7 @@ fun InfinityPlayerScreen(
                             HapticUtils.performHapticFeedback(context, haptic, HapticType.MEDIUM)
                             onSkipNext()
                         },
-                        size = 50.dp,
+                        size = 52.dp,
                         iconSize = 26.dp,
                     )
 
@@ -709,92 +764,7 @@ fun InfinityPlayerScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Bottom frosted utility capsule rail
-                InfinitySurface(
-                    variant = InfinitySurfaceVariant.BAR,
-                    shape = CircleShape,
-                    strongBorder = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 460.dp)
-                        .height(52.dp),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        InfinityDockActionItem(
-                            icon = RhythmIcons.Player.Lyrics,
-                            contentDescription = stringResource(R.string.expressiveplayerscreen_lyrics),
-                            active = showLyricsView,
-                            enabled = showLyrics,
-                            onClick = {
-                                HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                                onToggleLyrics()
-                            },
-                        )
-
-                        InfinityDockActionItem(
-                            icon = RhythmIcons.Queue,
-                            contentDescription = stringResource(R.string.bottomsheet_queue),
-                            badgeText = if (queueTotal > 1) queuePosition.coerceIn(1, queueTotal).toString() else null,
-                            onClick = {
-                                HapticUtils.performHapticFeedback(context, haptic, HapticType.MEDIUM)
-                                onQueueClick()
-                            },
-                        )
-
-                        InfinityDockActionItem(
-                            icon = deviceIcon,
-                            contentDescription = stringResource(R.string.expressiveplayerscreen_device),
-                            onClick = {
-                                HapticUtils.performHapticFeedback(context, haptic, HapticType.MEDIUM)
-                                onDeviceClick()
-                            },
-                        )
-
-                        InfinityDockActionItem(
-                            icon = MaterialSymbolIcon("graphic_eq", filled = true),
-                            contentDescription = stringResource(R.string.equalizer),
-                            onClick = {
-                                HapticUtils.performHapticFeedback(context, haptic, HapticType.MEDIUM)
-                                onEqualizer()
-                            },
-                        )
-
-                        InfinityDockActionItem(
-                            icon = RhythmIcons.AccessTime,
-                            contentDescription = stringResource(R.string.sleep_timer),
-                            onClick = {
-                                HapticUtils.performHapticFeedback(context, haptic, HapticType.MEDIUM)
-                                onSleepTimer()
-                            },
-                        )
-
-                        InfinityDockActionItem(
-                            icon = RhythmIcons.AddToPlaylist,
-                            contentDescription = stringResource(R.string.bottomsheet_add_to_playlist),
-                            onClick = {
-                                HapticUtils.performHapticFeedback(context, haptic, HapticType.MEDIUM)
-                                onAddToPlaylist()
-                            },
-                        )
-
-                        InfinityDockActionItem(
-                            icon = MaterialSymbolIcon("share", defaultWeight = 500),
-                            contentDescription = stringResource(R.string.action_share),
-                            onClick = {
-                                HapticUtils.performHapticFeedback(context, haptic, HapticType.MEDIUM)
-                                onShareFile()
-                            },
-                        )
-                    }
-                }
+                Spacer(modifier = Modifier.height(8.dp))
             }
         }
     }
@@ -826,55 +796,47 @@ fun InfinityPlayerScreen(
 }
 
 @Composable
-private fun InfinityDockActionItem(
+private fun InfinityTopActionIcon(
     icon: MaterialSymbolIcon,
     contentDescription: String,
     onClick: () -> Unit,
     active: Boolean = false,
     enabled: Boolean = true,
-    badgeText: String? = null,
 ) {
     val palette = InfinityTokens.palette()
     val src = remember { MutableInteractionSource() }
     val tint by animateColorAsState(
         targetValue = when {
-            !enabled -> palette.mutedForeground.copy(alpha = 0.4f)
-            active -> palette.primary
-            else -> palette.foreground.copy(alpha = 0.82f)
+            !enabled -> palette.mutedForeground.copy(alpha = 0.38f)
+            active -> palette.accent
+            else -> palette.foreground.copy(alpha = 0.86f)
         },
         animationSpec = InfinityMotion.fastTween(),
-        label = "inf_player_action_tint",
+        label = "inf_player_top_action_tint",
     )
 
-    Row(
+    Box(
         modifier = Modifier
-            .height(38.dp)
+            .size(34.dp)
             .infinityPress(src, enabled = enabled)
             .clip(CircleShape)
-            .then(if (active) Modifier.background(palette.dockPuckFill, CircleShape) else Modifier)
+            .then(
+                if (active) Modifier.background(palette.accent.copy(alpha = 0.16f), CircleShape)
+                else Modifier
+            )
             .clickable(
                 interactionSource = src,
                 indication = null,
                 enabled = enabled,
                 onClick = onClick,
-            )
-            .padding(horizontal = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            ),
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = tint,
-            modifier = Modifier.size(19.dp),
+            modifier = Modifier.size(18.dp),
         )
-        if (badgeText != null) {
-            Text(
-                text = badgeText,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                color = tint,
-            )
-        }
     }
 }

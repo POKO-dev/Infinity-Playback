@@ -150,6 +150,7 @@ class MediaPlaybackService : MediaLibraryService(), Player.Listener {
     // Rhythm audio processors (replaced Android BassBoost and Spatializer for better quality)
     private var rhythmBassBoostProcessor: chromahub.rhythm.app.infrastructure.audio.RhythmBassBoostProcessor? = null
     private var rhythmSpatializationProcessor: chromahub.rhythm.app.infrastructure.audio.RhythmSpatializationProcessor? = null
+    private var rhythmReverbProcessor: chromahub.rhythm.app.infrastructure.audio.InfinityReverbAudioProcessor? = null
     private var rhythmMonoAudioProcessor: chromahub.rhythm.app.infrastructure.audio.RhythmMonoAudioProcessor? = null
     private var rhythmViperProcessor: chromahub.rhythm.app.infrastructure.audio.viper.ViperAudioProcessor? = null
     private var rhythmParametricEqProcessor: chromahub.rhythm.app.infrastructure.audio.peq.RhythmParametricEqAudioProcessor? = null
@@ -586,6 +587,14 @@ class MediaPlaybackService : MediaLibraryService(), Player.Listener {
             rhythmSpatializationProcessor = chromahub.rhythm.app.infrastructure.audio.RhythmSpatializationProcessor().apply {
                 setEnabled(appSettings.virtualizerEnabled.value)
                 setStrength(appSettings.virtualizerStrength.value.toShort())
+            }
+            rhythmReverbProcessor = chromahub.rhythm.app.infrastructure.audio.InfinityReverbAudioProcessor().apply {
+                updateConfig(appSettings.infinityReverbConfig.value)
+            }
+            serviceScope.launch {
+                appSettings.infinityReverbConfig.collect { cfg ->
+                    rhythmReverbProcessor?.updateConfig(cfg)
+                }
             }
             rhythmMonoAudioProcessor = chromahub.rhythm.app.infrastructure.audio.RhythmMonoAudioProcessor().apply {
                 setEnabled(appSettings.monoAudioEnabled.value)
@@ -1106,6 +1115,7 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
             applicationContext,
             bassBoostProcessor = rhythmBassBoostProcessor,
             spatializationProcessor = rhythmSpatializationProcessor,
+            reverbProcessor = rhythmReverbProcessor,
             monoProcessor = rhythmMonoAudioProcessor,
             viperProcessor = rhythmViperProcessor,
             parametricEqProcessor = rhythmParametricEqProcessor,
@@ -4093,6 +4103,17 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
                 rhythmSpatializationProcessor = chromahub.rhythm.app.infrastructure.audio.RhythmSpatializationProcessor()
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to create spatialization processor", e)
+            }
+        }
+
+        if (rhythmReverbProcessor == null) {
+            Log.w(TAG, "Infinity reverb processor is null, creating new instance")
+            try {
+                rhythmReverbProcessor = chromahub.rhythm.app.infrastructure.audio.InfinityReverbAudioProcessor().apply {
+                    updateConfig(appSettings.infinityReverbConfig.value)
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to create reverb processor", e)
             }
         }
         

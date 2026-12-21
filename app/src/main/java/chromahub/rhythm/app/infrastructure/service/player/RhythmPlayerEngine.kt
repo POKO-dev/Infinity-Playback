@@ -88,6 +88,7 @@ class RhythmPlayerEngine(
     context: Context,
     private val bassBoostProcessor: RhythmBassBoostProcessor? = null,
     private val spatializationProcessor: RhythmSpatializationProcessor? = null,
+    private val reverbProcessor: chromahub.rhythm.app.infrastructure.audio.InfinityReverbAudioProcessor? = null,
     private val monoProcessor: RhythmMonoAudioProcessor? = null,
     private val viperProcessor: chromahub.rhythm.app.infrastructure.audio.viper.ViperAudioProcessor? = null,
     private val parametricEqProcessor: RhythmParametricEqAudioProcessor? = null,
@@ -124,6 +125,8 @@ class RhythmPlayerEngine(
     private var playerBBassBoost: RhythmBassBoostProcessor? = null
     private var playerASpatialization: RhythmSpatializationProcessor? = null
     private var playerBSpatialization: RhythmSpatializationProcessor? = null
+    private var playerAReverb: chromahub.rhythm.app.infrastructure.audio.InfinityReverbAudioProcessor? = null
+    private var playerBReverb: chromahub.rhythm.app.infrastructure.audio.InfinityReverbAudioProcessor? = null
     private var playerAMono: RhythmMonoAudioProcessor? = null
     private var playerBMono: RhythmMonoAudioProcessor? = null
     private var playerAViper: chromahub.rhythm.app.infrastructure.audio.viper.ViperAudioProcessor? = null
@@ -357,6 +360,7 @@ class RhythmPlayerEngine(
         // Instantiate child processors for Player A
         val aBass = bassBoostProcessor?.let { RhythmBassBoostProcessor().apply { setParent(it) } }
         val aSpatial = spatializationProcessor?.let { RhythmSpatializationProcessor().apply { setParent(it) } }
+        val aReverb = reverbProcessor?.let { chromahub.rhythm.app.infrastructure.audio.InfinityReverbAudioProcessor().apply { setParent(it) } }
         val aMono = monoProcessor?.let { RhythmMonoAudioProcessor().apply { setParent(it) } }
         val aViper = viperProcessor?.let { chromahub.rhythm.app.infrastructure.audio.viper.ViperAudioProcessor().apply { setParent(it) } }
         val aPeq = parametricEqProcessor?.let { RhythmParametricEqAudioProcessor().apply { setParent(it) } }
@@ -367,6 +371,7 @@ class RhythmPlayerEngine(
         val aReplayGain = ReplayGainAudioProcessor()
         playerABassBoost = aBass
         playerASpatialization = aSpatial
+        playerAReverb = aReverb
         playerAMono = aMono
         playerAViper = aViper
         playerAParametricEq = aPeq
@@ -379,6 +384,7 @@ class RhythmPlayerEngine(
         // Instantiate child processors for Player B
         val bBass = bassBoostProcessor?.let { RhythmBassBoostProcessor().apply { setParent(it) } }
         val bSpatial = spatializationProcessor?.let { RhythmSpatializationProcessor().apply { setParent(it) } }
+        val bReverb = reverbProcessor?.let { chromahub.rhythm.app.infrastructure.audio.InfinityReverbAudioProcessor().apply { setParent(it) } }
         val bMono = monoProcessor?.let { RhythmMonoAudioProcessor().apply { setParent(it) } }
         val bViper = viperProcessor?.let { chromahub.rhythm.app.infrastructure.audio.viper.ViperAudioProcessor().apply { setParent(it) } }
         val bPeq = parametricEqProcessor?.let { RhythmParametricEqAudioProcessor().apply { setParent(it) } }
@@ -389,6 +395,7 @@ class RhythmPlayerEngine(
         val bReplayGain = ReplayGainAudioProcessor()
         playerBBassBoost = bBass
         playerBSpatialization = bSpatial
+        playerBReverb = bReverb
         playerBMono = bMono
         playerBViper = bViper
         playerBParametricEq = bPeq
@@ -408,8 +415,8 @@ class RhythmPlayerEngine(
         applyReplayGainSettingsOnProcessor(aReplayGain, appSettings.replayGain.value)
         applyReplayGainSettingsOnProcessor(bReplayGain, appSettings.replayGain.value)
 
-        playerA = buildPlayer(handleAudioFocus = false, bassProcessor = aBass, spatialProcessor = aSpatial, monoProcessor = aMono, replayGainProcessor = aReplayGain, viperProcessor = aViper, parametricEqProcessor = aPeq, downmixProcessor = aDownmix, sampleRateCapProcessor = aRateCap, deckEqProcessor = aDeckEq, hapticsTapProcessor = aHapticsTap)
-        playerB = buildPlayer(handleAudioFocus = false, bassProcessor = bBass, spatialProcessor = bSpatial, monoProcessor = bMono, replayGainProcessor = bReplayGain, viperProcessor = bViper, parametricEqProcessor = bPeq, downmixProcessor = bDownmix, sampleRateCapProcessor = bRateCap, deckEqProcessor = bDeckEq, hapticsTapProcessor = bHapticsTap)
+        playerA = buildPlayer(handleAudioFocus = false, bassProcessor = aBass, spatialProcessor = aSpatial, reverbProcessor = aReverb, monoProcessor = aMono, replayGainProcessor = aReplayGain, viperProcessor = aViper, parametricEqProcessor = aPeq, downmixProcessor = aDownmix, sampleRateCapProcessor = aRateCap, deckEqProcessor = aDeckEq, hapticsTapProcessor = aHapticsTap)
+        playerB = buildPlayer(handleAudioFocus = false, bassProcessor = bBass, spatialProcessor = bSpatial, reverbProcessor = bReverb, monoProcessor = bMono, replayGainProcessor = bReplayGain, viperProcessor = bViper, parametricEqProcessor = bPeq, downmixProcessor = bDownmix, sampleRateCapProcessor = bRateCap, deckEqProcessor = bDeckEq, hapticsTapProcessor = bHapticsTap)
 
         val initVolume = if (appSettings.useSystemVolume.value) 1.0f else appSettings.appVolume.value
         userVolume = initVolume
@@ -438,6 +445,7 @@ class RhythmPlayerEngine(
             launch { appSettings.replayGain.collect { updateTrackSelectionParameters() } }
             launch { appSettings.bassBoostEnabled.collect { updateTrackSelectionParameters() } }
             launch { appSettings.virtualizerEnabled.collect { updateTrackSelectionParameters() } }
+            launch { appSettings.infinityReverbConfig.collect { updateTrackSelectionParameters() } }
             launch { appSettings.monoAudioEnabled.collect { updateTrackSelectionParameters() } }
             launch { appSettings.isAudioOffloadActive.collect { updateTrackSelectionParameters() } }
             launch {
@@ -522,6 +530,7 @@ class RhythmPlayerEngine(
         handleAudioFocus: Boolean,
         bassProcessor: RhythmBassBoostProcessor? = null,
         spatialProcessor: RhythmSpatializationProcessor? = null,
+        reverbProcessor: chromahub.rhythm.app.infrastructure.audio.InfinityReverbAudioProcessor? = null,
         monoProcessor: RhythmMonoAudioProcessor? = null,
         replayGainProcessor: ReplayGainAudioProcessor? = null,
         viperProcessor: chromahub.rhythm.app.infrastructure.audio.viper.ViperAudioProcessor? = null,
@@ -598,6 +607,9 @@ class RhythmPlayerEngine(
                 }
                 if (spatialProcessor != null) {
                     processors.add(spatialProcessor)
+                }
+                if (reverbProcessor != null) {
+                    processors.add(reverbProcessor)
                 }
                 if (monoProcessor != null) {
                     processors.add(monoProcessor)
@@ -1091,6 +1103,8 @@ class RhythmPlayerEngine(
         val incomingBassBoost = playerBBassBoost
         val outgoingSpatial = playerASpatialization
         val incomingSpatial = playerBSpatialization
+        val outgoingReverb = playerAReverb
+        val incomingReverb = playerBReverb
         val outgoingMono = playerAMono
         val incomingMono = playerBMono
         val outgoingViper = playerAViper
@@ -1113,6 +1127,8 @@ class RhythmPlayerEngine(
         playerBBassBoost = outgoingBassBoost
         playerASpatialization = incomingSpatial
         playerBSpatialization = outgoingSpatial
+        playerAReverb = incomingReverb
+        playerBReverb = outgoingReverb
         playerAMono = incomingMono
         playerBMono = outgoingMono
         playerAViper = incomingViper
@@ -1376,6 +1392,7 @@ class RhythmPlayerEngine(
         val isReplayGainEnabled = appSettings.replayGain.value
         val isBassBoostEnabled = appSettings.bassBoostEnabled.value
         val isVirtualizerEnabled = appSettings.virtualizerEnabled.value
+        val isReverbEnabled = appSettings.infinityReverbConfig.value.enabled
         val isMonoAudioEnabled = appSettings.monoAudioEnabled.value
         val isPlaybackRateModified =
             kotlin.math.abs(appSettings.playbackSpeed.value - 1f) > 0.001f ||
@@ -1400,7 +1417,7 @@ class RhythmPlayerEngine(
             !offloadFailedOnBuild &&
             appSettings.isAudioOffloadActive.value &&
             (!isCrossfadeEnabled && !isEqualizerEnabled && !isReplayGainEnabled &&
-             !isBassBoostEnabled && !isVirtualizerEnabled && !isMonoAudioEnabled &&
+             !isBassBoostEnabled && !isVirtualizerEnabled && !isReverbEnabled && !isMonoAudioEnabled &&
              !isPlaybackRateModified && !isSkipSilenceEnabled && !isViperActive)
         lastOffloadRequested = isOffloadSupported
 
