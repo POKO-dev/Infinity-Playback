@@ -58,7 +58,7 @@ import chromahub.rhythm.app.shared.presentation.infinity.InfinitySectionCard
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySwitch
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.presentation.infinity.performInfinityHaptic
-import chromahub.rhythm.app.shared.presentation.ui.LocalMiniPlayerPadding
+import chromahub.rhythm.app.ui.LocalMiniPlayerPadding
 import java.util.Locale
 
 private fun formatStorageSize(bytes: Long): String = when {
