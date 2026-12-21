@@ -199,6 +199,31 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
 
         appSettings = AppSettings.getInstance(applicationContext) // AppSettings already initialized in Application
+
+        // Request highest supported display refresh rate (e.g. 120Hz) for smooth spring animations
+        if (appSettings.highRefreshRateHint.value) {
+            runCatching {
+                val activeDisplay = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                    display
+                } else {
+                    @Suppress("DEPRECATION")
+                    windowManager.defaultDisplay
+                }
+                val currentMode = activeDisplay?.mode
+                val bestMode = activeDisplay?.supportedModes
+                    ?.filter {
+                        currentMode == null ||
+                            (it.physicalWidth == currentMode.physicalWidth &&
+                                it.physicalHeight == currentMode.physicalHeight)
+                    }
+                    ?.maxByOrNull { it.refreshRate }
+                if (bestMode != null && (currentMode == null || bestMode.refreshRate > currentMode.refreshRate + 1f)) {
+                    val params = window.attributes
+                    params.preferredDisplayModeId = bestMode.modeId
+                    window.attributes = params
+                }
+            }
+        }
         
         // We'll delay intent handling until after initialization
         val startupIntent = intent

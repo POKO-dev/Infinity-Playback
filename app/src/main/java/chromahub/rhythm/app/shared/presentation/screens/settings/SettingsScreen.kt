@@ -172,6 +172,8 @@ object SettingsRoutes {
     const val PLAYLISTS = "playlist_settings"
     const val DEFAULT_PLAYLISTS = "default_playlists_settings"
     const val API_MANAGEMENT = "api_management_settings"
+    const val OFFLINE_DOWNLOADS = "offline_downloads_settings"
+    const val HYPEROS_SYSTEM = "hyperos_system_settings"
     const val CACHE_MANAGEMENT = "cache_management_settings"
     const val BACKUP_RESTORE = "backup_restore_settings"
     const val THEME_CUSTOMIZATION = "theme_customization_settings"
@@ -417,11 +419,13 @@ fun SettingsScreen(
                     // Listening Stats and Rhythm Guard are shared across LOCAL and STREAMING modes
                     add(SettingItem(MaterialSymbolIcon("auto_graph"), context.getString(R.string.settings_rhythm_stats), context.getString(R.string.settings_rhythm_stats_desc), palette = SettingsPalettes.Purple, onClick = { onNavigateTo(SettingsRoutes.RHYTHM_STATS) }))
                     add(SettingItem(RhythmIcons.Security, context.getString(R.string.settings_rhythm_guard), context.getString(R.string.settings_rhythm_guard_list_desc), palette = SettingsPalettes.Emerald, onClick = { onNavigateTo(SettingsRoutes.RHYTHM_GUARD) }))
-                    // Cache and Backup are LOCAL-only
+                    // Offline media, cache and backup are LOCAL-only
                     if (appMode == "LOCAL") {
+                        add(SettingItem(MaterialSymbolIcon("download_for_offline", filled = true), "Offline & Downloads", "Cache Dynamic Covers, artwork, word-synced lyrics and metadata", palette = SettingsPalettes.Cyan, onClick = { onNavigateTo(SettingsRoutes.OFFLINE_DOWNLOADS) }))
                         add(SettingItem(RhythmIcons.Storage, context.getString(R.string.settings_cache_management_title), context.getString(R.string.settings_cache_management_desc), palette = SettingsPalettes.Yellow, onClick = { onNavigateTo(SettingsRoutes.CACHE_MANAGEMENT) }))
                         add(SettingItem(MaterialSymbolIcon("backup"), context.getString(R.string.settings_backup_restore_title), context.getString(R.string.settings_backup_restore_desc), palette = SettingsPalettes.Emerald, onClick = { onNavigateTo(SettingsRoutes.BACKUP_RESTORE) }))
                     }
+                    add(SettingItem(MaterialSymbolIcon("smartphone", filled = true), "System & HyperOS", "Super Island focus lyrics, keep-alive, Autostart and 120Hz hint", palette = SettingsPalettes.Amber, onClick = { onNavigateTo(SettingsRoutes.HYPEROS_SYSTEM) }))
                 }
             ),
             // 8. Updates & Info
@@ -1036,6 +1040,8 @@ fun SettingsScreenWrapper(
                             }
                         )
                         SettingsRoutes.API_MANAGEMENT -> ApiManagementSettingsScreen(onBackClick = handleBack)
+                        SettingsRoutes.OFFLINE_DOWNLOADS -> OfflineDownloadsSettingsScreen(onBackClick = handleBack)
+                        SettingsRoutes.HYPEROS_SYSTEM -> HyperOsSettingsScreen(onBackClick = handleBack)
                         SettingsRoutes.CACHE_MANAGEMENT -> CacheManagementSettingsScreen(onBackClick = handleBack)
                         SettingsRoutes.BACKUP_RESTORE -> BackupRestoreSettingsScreen(onBackClick = handleBack)
                         SettingsRoutes.THEME_CUSTOMIZATION -> ThemeCustomizationSettingsScreen(
@@ -1203,6 +1209,8 @@ fun SettingsScreenWrapper(
                     }
                 )
                 SettingsRoutes.API_MANAGEMENT -> ApiManagementSettingsScreen(onBackClick = handleBack)
+                SettingsRoutes.OFFLINE_DOWNLOADS -> OfflineDownloadsSettingsScreen(onBackClick = handleBack)
+                SettingsRoutes.HYPEROS_SYSTEM -> HyperOsSettingsScreen(onBackClick = handleBack)
                 SettingsRoutes.CACHE_MANAGEMENT -> CacheManagementSettingsScreen(onBackClick = handleBack)
                 SettingsRoutes.BACKUP_RESTORE -> BackupRestoreSettingsScreen(onBackClick = handleBack)
                 SettingsRoutes.THEME_CUSTOMIZATION -> ThemeCustomizationSettingsScreen(

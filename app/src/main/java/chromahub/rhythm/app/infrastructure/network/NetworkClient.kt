@@ -138,7 +138,7 @@ object NetworkClient {
         extraHeaders: Map<String, String> = emptyMap()
     ) = Interceptor { chain ->
         try {
-            val userAgent = customUserAgent ?: "Rhythm/${BuildConfig.VERSION_NAME} (https://github.com/cromaguy/Rhythm)"
+            val userAgent = customUserAgent ?: "InfinityPlayback/${BuildConfig.VERSION_NAME} (https://github.com/POKO-dev/Infinity-Playback)"
             val requestBuilder = chain.request().newBuilder()
                 .header("User-Agent", userAgent)
                 .header("Accept", "application/json")
@@ -179,8 +179,8 @@ object NetworkClient {
         OkHttpClient.Builder()
             .dns(Ipv4FirstDnsResolver)
             .addInterceptor(appHeadersInterceptor(
-                customUserAgent = "Rhythm/${BuildConfig.VERSION_NAME} (https://github.com/cromaguy/Rhythm)",
-                extraHeaders = mapOf("Lrclib-Client" to "Rhythm/${BuildConfig.VERSION_NAME} (https://github.com/cromaguy/Rhythm)")
+                customUserAgent = "InfinityPlayback/${BuildConfig.VERSION_NAME} (https://github.com/POKO-dev/Infinity-Playback)",
+                extraHeaders = mapOf("Lrclib-Client" to "InfinityPlayback/${BuildConfig.VERSION_NAME} (https://github.com/POKO-dev/Infinity-Playback)")
             ))
             .addInterceptor(loggingInterceptor)
             .addInterceptor(retryInterceptor)

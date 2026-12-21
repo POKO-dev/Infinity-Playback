@@ -132,9 +132,11 @@ fun CanvasArtworkPlayer(
         val isM3u8 = normalized.contains(".m3u8", ignoreCase = true)
             || normalized.lowercase(Locale.ROOT).substringBefore("?").endsWith(".m3u8")
         val isApple = normalized.contains("apple.com") || normalized.contains("itunes.apple")
+        val isLocalFile = normalized.startsWith("file://", ignoreCase = true)
+            || normalized.startsWith("content://", ignoreCase = true)
         val mimeType = when {
+            isLocalFile || normalized.lowercase(Locale.ROOT).contains(".mp4") -> MimeTypes.VIDEO_MP4
             isM3u8 || isApple -> MimeTypes.APPLICATION_M3U8
-            normalized.lowercase(Locale.ROOT).contains(".mp4") -> MimeTypes.VIDEO_MP4
             else -> MimeTypes.APPLICATION_M3U8
         }
 

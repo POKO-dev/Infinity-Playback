@@ -282,6 +282,9 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_REVERB_PRE_DELAY_MS = "infinity_reverb_pre_delay_ms"
         private const val KEY_REVERB_LOW_PASS_HZ = "infinity_reverb_low_pass_hz"
         private const val KEY_REVERB_PRESET_ID = "infinity_reverb_preset_id"
+        private const val KEY_OFFLINE_WIFI_ONLY = "offline_downloads_wifi_only"
+        private const val KEY_HYPEROS_FOCUS_LYRICS = "hyperos_focus_lyrics_enabled"
+        private const val KEY_HIGH_REFRESH_RATE_HINT = "high_refresh_rate_hint"
         private const val KEY_CUSTOM_EQUALIZER_PRESETS = "custom_equalizer_presets"
         private const val KEY_EQUALIZER_PRESET_ORDER = "equalizer_preset_order"
         private const val KEY_HIDDEN_EQUALIZER_PRESETS = "hidden_equalizer_presets"
@@ -1379,6 +1382,15 @@ class AppSettings private constructor(context: Context) {
         prefs.getString(KEY_REVERB_PRESET_ID, "normal") ?: "normal"
     )
     val infinityReverbPresetId: StateFlow<String> = _infinityReverbPresetId.asStateFlow()
+
+    private val _offlineDownloadsWifiOnly = MutableStateFlow(prefs.getBoolean(KEY_OFFLINE_WIFI_ONLY, true))
+    val offlineDownloadsWifiOnly: StateFlow<Boolean> = _offlineDownloadsWifiOnly.asStateFlow()
+
+    private val _hyperOsFocusLyricsEnabled = MutableStateFlow(prefs.getBoolean(KEY_HYPEROS_FOCUS_LYRICS, false))
+    val hyperOsFocusLyricsEnabled: StateFlow<Boolean> = _hyperOsFocusLyricsEnabled.asStateFlow()
+
+    private val _highRefreshRateHint = MutableStateFlow(prefs.getBoolean(KEY_HIGH_REFRESH_RATE_HINT, true))
+    val highRefreshRateHint: StateFlow<Boolean> = _highRefreshRateHint.asStateFlow()
     
     val defaultEqualizerPresetOrder = listOf(
         "Flat", "Rock", "Pop", "Jazz", "Classical", "Electronic",
@@ -3418,6 +3430,21 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
         if (presetId != null) {
             _infinityReverbPresetId.value = presetId
         }
+    }
+
+    fun setOfflineDownloadsWifiOnly(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_OFFLINE_WIFI_ONLY, enabled) }
+        _offlineDownloadsWifiOnly.value = enabled
+    }
+
+    fun setHyperOsFocusLyricsEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_HYPEROS_FOCUS_LYRICS, enabled) }
+        _hyperOsFocusLyricsEnabled.value = enabled
+    }
+
+    fun setHighRefreshRateHint(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_HIGH_REFRESH_RATE_HINT, enabled) }
+        _highRefreshRateHint.value = enabled
     }
 
     fun saveCustomEqualizerPreset(preset: CustomEqualizerPreset) {
@@ -6160,6 +6187,9 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
         _infinityBlurEnabled.value = prefs.getBoolean(KEY_INFINITY_BLUR_ENABLED, true)
         _infinityReverbConfig.value = readInfinityReverbConfig()
         _infinityReverbPresetId.value = prefs.getString(KEY_REVERB_PRESET_ID, "normal") ?: "normal"
+        _offlineDownloadsWifiOnly.value = prefs.getBoolean(KEY_OFFLINE_WIFI_ONLY, true)
+        _hyperOsFocusLyricsEnabled.value = prefs.getBoolean(KEY_HYPEROS_FOCUS_LYRICS, false)
+        _highRefreshRateHint.value = prefs.getBoolean(KEY_HIGH_REFRESH_RATE_HINT, true)
         _playerShowGradientOverlay.value = prefs.getBoolean(KEY_PLAYER_SHOW_GRADIENT_OVERLAY, true)
         _playerArtOverlayType.value = prefs.getInt(KEY_PLAYER_ART_OVERLAY_TYPE, 0)
         _playerArtOverlayIntensity.value = prefs.getFloat(KEY_PLAYER_ART_OVERLAY_INTENSITY, 1.0f)

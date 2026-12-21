@@ -208,6 +208,22 @@ fun PlayerScreen(
         canvasLoading = false
 
         if (song != null && appleCanvasActive) {
+            val offlineCanvas = withContext(Dispatchers.IO) {
+                runCatching {
+                    chromahub.rhythm.app.infrastructure.offline.OfflineMediaDownloadManager
+                        .getInstance(context)
+                        .buildOfflineCanvasArtwork(
+                            artist = song.artist,
+                            title = song.title,
+                            album = song.album,
+                        )
+                }.getOrNull()
+            }
+            if (offlineCanvas != null) {
+                canvasArtwork = offlineCanvas
+                return@LaunchedEffect
+            }
+
             val hasNetwork = if (appleCanvasNetworkMode == CanvasNetworkMode.WIFI_ONLY) {
                 NetworkUtils.isWifiConnected(context)
             } else {

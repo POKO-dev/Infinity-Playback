@@ -29,8 +29,8 @@ data class NightlyBuild(
 object NightlyBuildResolver {
     private const val TAG = "NightlyBuildResolver"
 
-    private const val OWNER = "cromaguy"
-    private const val REPO = "Rhythm"
+    private const val OWNER = "POKO-dev"
+    private const val REPO = "Infinity-Playback"
     private const val WORKFLOW_FILE = "nightly.yml"
     private const val BRANCH = "main"
     private const val ARTIFACT_NAME = "Rhythm-Nightly-Artifacts"
@@ -38,7 +38,7 @@ object NightlyBuildResolver {
 
     const val ARTIFACT_FILE_NAME = "Rhythm-Nightly-Artifacts.zip"
     const val DOWNLOAD_URL =
-        "https://nightly.link/cromaguy/Rhythm/workflows/nightly.yml/main/Rhythm-Nightly-Artifacts.zip"
+        "https://nightly.link/POKO-dev/Infinity-Playback/workflows/android.yml/main/infinity-playback-debug-apk.zip"
 
     private const val CACHE_PREFS = "nightly_version_cache"
     private const val KEY_CACHED_SHA = "cached_sha"

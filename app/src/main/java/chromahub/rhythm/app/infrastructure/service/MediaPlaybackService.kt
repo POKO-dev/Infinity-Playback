@@ -3012,7 +3012,8 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
                         statusBarLyricController?.updateLyric(
                             line = lyricLine,
                             enabled = appSettings.uiPrefs.statusBarTickerEnabled.value,
-                            isPlaying = player.isPlaying
+                            isPlaying = player.isPlaying,
+                            hyperOsFocusEnabled = appSettings.hyperOsFocusLyricsEnabled.value,
                         )
                         
                         // Update Bluetooth metadata lyrics

@@ -50,7 +50,12 @@ class StatusBarLyricController(
     private var lastEmittedLine: String? = null
     private var lastEmitTimeMs: Long = 0L
 
-    fun updateLyric(line: String?, enabled: Boolean, isPlaying: Boolean) {
+    fun updateLyric(
+        line: String?,
+        enabled: Boolean,
+        isPlaying: Boolean,
+        hyperOsFocusEnabled: Boolean = false,
+    ) {
         if (!enabled || !isPlaying || line.isNullOrBlank()) {
             clear()
             return
@@ -72,8 +77,35 @@ class StatusBarLyricController(
                 .setOnlyAlertOnce(true)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+
+            // Opt-in Xiaomi HyperOS Super Island / Focus notification metadata bridge
+            if (hyperOsFocusEnabled) {
+                val safeTitle = clean.replace("\\", "\\\\").replace("\"", "\\\"")
+                val focusExtras = android.os.Bundle().apply {
+                    putString(
+                        "miui.focus.param",
+                        """{"param_v2":{"protocol":1,"business":"music","ticker":"$safeTitle","baseInfo":{"title":"$safeTitle","type":2}}}"""
+                    )
+                    putBoolean("miui.focus.enable", true)
+                }
+                builder.addExtras(focusExtras)
+            }
+
             val notification: Notification = builder.build()
             notification.flags = applyTickerFlags(notification.flags)
+
+            // Android 16+ PromotedOngoing live update hint via reflection (safe no-op on older OS)
+            if (android.os.Build.VERSION.SDK_INT >= 36) {
+                runCatching {
+                    val m = Notification.Builder::class.java.getMethod(
+                        "setRequestPromotedOngoing",
+                        Boolean::class.javaPrimitiveType,
+                    )
+                    val platformBuilder = Notification.Builder(context, channelId)
+                    m.invoke(platformBuilder, true)
+                }
+            }
+
             notificationManager?.notify(NOTIFICATION_ID, notification)
         }.onFailure { e ->
             Log.v(TAG, "Unable to post OEM status-bar lyric ticker", e)
