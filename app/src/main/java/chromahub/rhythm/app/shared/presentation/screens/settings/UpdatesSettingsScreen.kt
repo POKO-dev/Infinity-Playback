@@ -227,9 +227,9 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
                                 Box(
                                     modifier = Modifier
                                         .size(82.dp)
-                                        .clip(RoundedCornerShape(22.dp))
+                                        .clip(RoundedCornerShape(InfinityTokens.RadiusCard))
                                         .background(Color.White)
-                                        .border(BorderStroke(1.dp, palette.borderStrong), RoundedCornerShape(22.dp)),
+                                        .border(BorderStroke(1.dp, palette.borderStrong), RoundedCornerShape(InfinityTokens.RadiusCard)),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Image(

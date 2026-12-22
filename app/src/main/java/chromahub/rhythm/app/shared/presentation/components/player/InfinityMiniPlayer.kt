@@ -431,7 +431,7 @@ fun InfinityMiniPlayer(
             Alignment.BottomCenter
         },
     ) {
-        val cardShape = RoundedCornerShape(18.dp)
+        val cardShape = RoundedCornerShape(InfinityTokens.RadiusCard)
         InfinitySurface(
             modifier = cardModifier,
             variant = InfinitySurfaceVariant.BAR,
@@ -448,22 +448,22 @@ fun InfinityMiniPlayer(
                     if (miniPlayerShowArtwork) {
                         Box(
                             modifier = Modifier
-                                .padding(end = 10.dp),
+                                .padding(end = 12.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             MiniPlayerArtwork(
                                 song = song,
                                 direction = trackDirection,
                                 isExpressive = true,
-                                cornerRadius = 10,
+                                cornerRadius = 14,
                                 size = InfinityTokens.MiniPlayerArtSize,
                             )
                         }
                     } else {
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                     }
 
-                    Box(modifier = Modifier.weight(1f).clip(RoundedCornerShape(4.dp))) {
+                    Box(modifier = Modifier.weight(1f).clip(RoundedCornerShape(6.dp))) {
                         MiniPlayerContent(
                             song = song,
                             direction = trackDirection,
@@ -474,13 +474,37 @@ fun InfinityMiniPlayer(
                         )
                     }
 
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
 
-                    // Pure Mochy borderless transport glyphs (swipe mini-player left/right for prev/next)
+                    // Pure Mochy borderless white transport glyphs
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
+                        val prevSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .clickable(
+                                    interactionSource = prevSrc,
+                                    indication = null,
+                                ) {
+                                    isUserInteracting = true
+                                    HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                    handleSkipPrevious()
+                                    isUserInteracting = false
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            chromahub.rhythm.app.shared.presentation.components.icons.Icon(
+                                imageVector = RhythmIcons.SkipPrevious,
+                                contentDescription = stringResource(R.string.animatedplaybackcontrols_previous),
+                                tint = palette.foreground.copy(alpha = 0.86f),
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+
                         val playSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                         Box(
                             modifier = Modifier
@@ -506,7 +530,7 @@ fun InfinityMiniPlayer(
                         val nextSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(34.dp)
                                 .clip(CircleShape)
                                 .clickable(
                                     interactionSource = nextSrc,
@@ -522,21 +546,21 @@ fun InfinityMiniPlayer(
                             chromahub.rhythm.app.shared.presentation.components.icons.Icon(
                                 imageVector = RhythmIcons.SkipNext,
                                 contentDescription = stringResource(R.string.onboarding_next),
-                                tint = palette.foreground.copy(alpha = 0.90f),
-                                modifier = Modifier.size(24.dp),
+                                tint = palette.foreground.copy(alpha = 0.86f),
+                                modifier = Modifier.size(22.dp),
                             )
                         }
                     }
                 }
 
-                // Luminous 2.dp hairline progress glow along bottom inner edge
+                // Luminous 2.5dp hairline progress glow along bottom inner curve
                 val pct = progress().coerceIn(0f, 1f)
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 2.dp)
-                        .height(2.dp)
+                        .padding(horizontal = 22.dp, vertical = 3.dp)
+                        .height(2.5.dp)
                         .clip(CircleShape)
                         .background(palette.dividerHairline),
                 ) {

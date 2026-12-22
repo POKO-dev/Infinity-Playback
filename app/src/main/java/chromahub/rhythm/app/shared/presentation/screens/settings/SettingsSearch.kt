@@ -118,16 +118,7 @@ fun buildSettingsSearchIndex(context: Context): List<SearchableSettingItem> {
             route = SettingsRoutes.THEME_CUSTOMIZATION,
             parentScreen = context.getString(R.string.settings_section_appearance)
         ))
-        add(SearchableSettingItem(
-            id = "expressive_shapes_nav",
-            title = context.getString(R.string.settings_shapes),
-            description = context.getString(R.string.settings_shapes_desc),
-            keywords = listOf("shapes", "expressive", "custom", "corners", "rounded", "design"),
-            icon = MaterialSymbolIcon("interests"),
-            route = SettingsRoutes.EXPRESSIVE_SHAPES,
-            parentScreen = context.getString(R.string.settings_section_appearance)
-        ))
-        add(SearchableSettingItem(
+                add(SearchableSettingItem(
             id = "player_customization",
             title = context.getString(R.string.settings_player_customization),
             description = context.getString(R.string.settings_player_customization_desc),
@@ -262,37 +253,7 @@ fun buildSettingsSearchIndex(context: Context): List<SearchableSettingItem> {
             parentScreen = context.getString(R.string.settings_labs),
             settingKey = "status_bar_ticker_enabled"
         ))
-        add(SearchableSettingItem(
-            id = "rhythm_themes",
-            title = context.getString(R.string.search_index_rhythm_themes_title),
-            description = context.getString(R.string.search_index_rhythm_themes_desc),
-            keywords = listOf("rhythm themes", "doom", "winter", "christmas", "new year", "seasonal", "festive", "dynamic theme"),
-            icon = MaterialSymbolIcon("auto_awesome"),
-            route = SettingsRoutes.RHYTHM_THEMES,
-            parentScreen = context.getString(R.string.settings_theme_customization),
-            settingKey = "rhythm_themes"
-        ))
-        add(SearchableSettingItem(
-            id = "rhythm_themes_blend_mode",
-            title = context.getString(R.string.search_index_rhythm_themes_blend_title),
-            description = context.getString(R.string.search_index_rhythm_themes_blend_desc),
-            keywords = listOf("rhythm themes", "blend", "tint", "full palette"),
-            icon = MaterialSymbolIcon("palette"),
-            route = SettingsRoutes.RHYTHM_THEMES,
-            parentScreen = context.getString(R.string.exp_section_rhythm_themes),
-            settingKey = "rhythm_themes_blend_mode"
-        ))
-        add(SearchableSettingItem(
-            id = "rhythm_themes_effects_enabled",
-            title = context.getString(R.string.search_index_rhythm_themes_effects_title),
-            description = context.getString(R.string.search_index_rhythm_themes_effects_desc),
-            keywords = listOf("rhythm themes", "visual effects", "animations", "particles"),
-            icon = MaterialSymbolIcon("blur_on"),
-            route = SettingsRoutes.RHYTHM_THEMES,
-            parentScreen = context.getString(R.string.exp_section_rhythm_themes),
-            settingKey = "rhythm_themes_effects_enabled"
-        ))
-        add(SearchableSettingItem(
+                                add(SearchableSettingItem(
             id = "agsl_fluid_backdrop_enabled",
             title = context.getString(R.string.player_ambient_backdrop_style),
             description = context.getString(R.string.player_ambient_backdrop_style_desc),
@@ -2978,97 +2939,7 @@ fun buildSettingsSearchIndex(context: Context): List<SearchableSettingItem> {
         ))
         
         // ======================== EXPRESSIVE SHAPES SCREEN ========================
-        add(SearchableSettingItem(
-            id = "expressive_shapes_enabled",
-            title = context.getString(R.string.settings_expressive_shapes_enabled),
-            description = context.getString(R.string.settings_expressive_shapes_enabled_search_desc),
-            keywords = listOf("shapes", "expressive", "custom", "ui", "design", "artwork", "corners"),
-            icon = MaterialSymbolIcon("interests"),
-            route = SettingsRoutes.EXPRESSIVE_SHAPES,
-            parentScreen = context.getString(R.string.settings_shapes),
-            settingKey = "expressiveShapesEnabled"
-        ))
-        add(SearchableSettingItem(
-            id = "shape_preset",
-            title = context.getString(R.string.settings_shape_preset),
-            description = context.getString(R.string.settings_shape_preset_desc),
-            keywords = listOf("preset", "shapes", "collection", "playful", "organic", "geometric", "retro", "custom"),
-            icon = MaterialSymbolIcon("color_lens"),
-            route = SettingsRoutes.EXPRESSIVE_SHAPES,
-            parentScreen = context.getString(R.string.settings_shapes),
-            settingKey = "expressiveShapePreset"
-        ))
-        add(SearchableSettingItem(
-            id = "shape_album_art",
-            title = context.getString(R.string.settings_shape_album_art),
-            description = context.getString(R.string.settings_shape_album_art_desc),
-            keywords = listOf("album", "artwork", "shape", "cover", "image", "display"),
-            icon = RhythmIcons.Album,
-            route = SettingsRoutes.EXPRESSIVE_SHAPES,
-            parentScreen = context.getString(R.string.settings_shapes),
-            settingKey = "expressiveShapeAlbumArt"
-        ))
-        add(SearchableSettingItem(
-            id = "shape_player_art",
-            title = context.getString(R.string.settings_shape_player_art),
-            description = context.getString(R.string.settings_shape_player_art_desc),
-            keywords = listOf("player", "artwork", "shape", "screen", "display", "now playing"),
-            icon = MaterialSymbolIcon("play_circle_filled"),
-            route = SettingsRoutes.EXPRESSIVE_SHAPES,
-            parentScreen = context.getString(R.string.settings_shapes),
-            settingKey = "expressiveShapePlayerArt"
-        ))
-        add(SearchableSettingItem(
-            id = "shape_song_art",
-            title = context.getString(R.string.settings_shape_song_art),
-            description = context.getString(R.string.settings_shape_song_art_desc),
-            keywords = listOf("song", "artwork", "shape", "list", "thumbnail", "image"),
-            icon = RhythmIcons.MusicNote,
-            route = SettingsRoutes.EXPRESSIVE_SHAPES,
-            parentScreen = context.getString(R.string.settings_shapes),
-            settingKey = "expressiveShapeSongArt"
-        ))
-        add(SearchableSettingItem(
-            id = "shape_playlist_art",
-            title = context.getString(R.string.settings_shape_playlist_art),
-            description = context.getString(R.string.settings_shape_playlist_art_desc),
-            keywords = listOf("playlist", "artwork", "shape", "cover", "collection"),
-            icon = MaterialSymbolIcon("playlist_add_check_circle"),
-            route = SettingsRoutes.EXPRESSIVE_SHAPES,
-            parentScreen = context.getString(R.string.settings_shapes),
-            settingKey = "expressiveShapePlaylistArt"
-        ))
-        add(SearchableSettingItem(
-            id = "shape_artist_art",
-            title = context.getString(R.string.settings_shape_artist_art),
-            description = context.getString(R.string.settings_shape_artist_art_desc),
-            keywords = listOf("artist", "artwork", "shape", "image", "profile", "photo"),
-            icon = RhythmIcons.Artist,
-            route = SettingsRoutes.EXPRESSIVE_SHAPES,
-            parentScreen = context.getString(R.string.settings_shapes),
-            settingKey = "expressiveShapeArtistArt"
-        ))
-        add(SearchableSettingItem(
-            id = "shape_player_controls",
-            title = context.getString(R.string.settings_shape_player_controls),
-            description = context.getString(R.string.settings_shape_player_controls_desc),
-            keywords = listOf("player", "controls", "shape", "buttons", "play", "pause", "skip"),
-            icon = MaterialSymbolIcon("play_circle_filled"),
-            route = SettingsRoutes.EXPRESSIVE_SHAPES,
-            parentScreen = context.getString(R.string.settings_shapes),
-            settingKey = "expressiveShapePlayerControls"
-        ))
-        add(SearchableSettingItem(
-            id = "shape_mini_player",
-            title = context.getString(R.string.settings_shape_mini_player),
-            description = context.getString(R.string.settings_shape_mini_player_desc),
-            keywords = listOf("mini player", "artwork", "shape", "compact", "bottom bar"),
-            icon = MaterialSymbolIcon("dock_to_bottom"),
-            route = SettingsRoutes.EXPRESSIVE_SHAPES,
-            parentScreen = context.getString(R.string.settings_shapes),
-            settingKey = "expressiveShapeMiniPlayer"
-        ))
-    }
+                                                                            }
 }
 
 /**

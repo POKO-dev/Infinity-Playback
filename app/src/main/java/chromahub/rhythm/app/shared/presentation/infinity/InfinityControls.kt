@@ -326,6 +326,7 @@ fun <K> InfinityFloatingDock(
     compact: Boolean = false,
     moreIcon: Any? = null,
     moreLabel: String = "More",
+    moreSelected: Boolean = false,
     onMoreClick: (() -> Unit)? = null,
     moreOnLeft: Boolean = false,
     applyNavigationBarsPadding: Boolean = true,
@@ -334,7 +335,7 @@ fun <K> InfinityFloatingDock(
     val palette = InfinityTokens.palette()
     val view = LocalView.current
     val density = LocalDensity.current
-    val activeIdx = items.indexOfFirst { it.id == selected }.coerceAtLeast(0)
+    val activeIdx = items.indexOfFirst { it.id == selected }
     var barWidthPx by remember { mutableIntStateOf(0) }
     var scrubIndex by remember { mutableIntStateOf(-1) }
     val targetIdx = if (scrubIndex in items.indices) scrubIndex else activeIdx
@@ -358,12 +359,13 @@ fun <K> InfinityFloatingDock(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (moreOnLeft && moreIcon != null && onMoreClick != null) {
-            InfinityIconPillAny(
+            InfinityDockActionPill(
                 icon = moreIcon,
                 contentDescription = moreLabel,
+                selected = moreSelected,
                 onClick = onMoreClick,
                 size = dockHeight,
-                iconSize = if (compact) 18.dp else 20.dp,
+                iconSize = if (compact) 18.dp else 21.dp,
             )
         }
         InfinitySurface(
@@ -420,21 +422,23 @@ fun <K> InfinityFloatingDock(
             ) {
                 val slotWidth = maxWidth / items.size
                 val lensOffsetX by animateDpAsState(
-                    targetValue = slotWidth * targetIdx,
+                    targetValue = slotWidth * targetIdx.coerceAtLeast(0),
                     animationSpec = InfinityMotion.lensSpring(),
                     label = "inf_dock_lens_x",
                 )
 
-                // Luminous frosted lens puck behind active item
-                Box(
-                    modifier = Modifier
-                        .offset { IntOffset(with(density) { lensOffsetX.roundToPx() }, 0) }
-                        .width(slotWidth)
-                        .fillMaxHeight()
-                        .clip(CircleShape)
-                        .background(palette.dockPuckFill, CircleShape)
-                        .border(BorderStroke(0.85.dp, palette.dockPuckBorder), CircleShape),
-                )
+                // Luminous frosted lens puck behind active item (hidden when Search pill is active)
+                if (targetIdx in items.indices) {
+                    Box(
+                        modifier = Modifier
+                            .offset { IntOffset(with(density) { lensOffsetX.roundToPx() }, 0) }
+                            .width(slotWidth)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(palette.dockPuckFill, CircleShape)
+                            .border(BorderStroke(0.85.dp, palette.dockPuckBorder), CircleShape),
+                    )
+                }
 
                 Row(
                     modifier = Modifier
@@ -491,12 +495,76 @@ fun <K> InfinityFloatingDock(
         }
 
         if (!moreOnLeft && moreIcon != null && onMoreClick != null) {
-            InfinityIconPillAny(
+            InfinityDockActionPill(
                 icon = moreIcon,
                 contentDescription = moreLabel,
+                selected = moreSelected,
                 onClick = onMoreClick,
                 size = dockHeight,
-                iconSize = if (compact) 18.dp else 20.dp,
+                iconSize = if (compact) 18.dp else 21.dp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun InfinityDockActionPill(
+    icon: Any,
+    contentDescription: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    size: Dp,
+    iconSize: Dp,
+) {
+    val palette = InfinityTokens.palette()
+    val view = LocalView.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val activeBg by animateColorAsState(
+        targetValue = if (selected) palette.dockPuckFill else Color.Transparent,
+        animationSpec = InfinityMotion.fastTween(),
+        label = "dock_action_bg",
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (selected) palette.primary else palette.foreground.copy(alpha = 0.88f),
+        animationSpec = InfinityMotion.fastTween(),
+        label = "dock_action_tint",
+    )
+
+    InfinitySurface(
+        variant = InfinitySurfaceVariant.BAR,
+        shape = CircleShape,
+        strongBorder = true,
+        borderWidth = if (selected) 1.25.dp else 1.dp,
+        modifier = Modifier
+            .size(size)
+            .infinityPress(interactionSource)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = {
+                    performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
+                    onClick()
+                },
+            ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight()
+                .padding(4.dp)
+                .clip(CircleShape)
+                .background(activeBg, CircleShape)
+                .then(
+                    if (selected) Modifier.border(BorderStroke(0.75.dp, palette.dockPuckBorder), CircleShape)
+                    else Modifier
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            InfinityGlyph(
+                icon = icon,
+                contentDescription = contentDescription,
+                tint = iconTint,
+                modifier = Modifier.size(iconSize),
             )
         }
     }

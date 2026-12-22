@@ -106,6 +106,7 @@ import chromahub.rhythm.app.shared.presentation.components.common.M3PlaceholderT
 import chromahub.rhythm.app.shared.presentation.components.dialogs.SwitchModeDialog
 import chromahub.rhythm.app.ui.LocalMiniPlayerPadding
 import chromahub.rhythm.app.util.GenreUtils
+import chromahub.rhythm.app.util.InfinityFuzzySearchEngine
 import chromahub.rhythm.app.util.HapticUtils
 import chromahub.rhythm.app.util.HapticType
 import chromahub.rhythm.app.util.ImageUtils
@@ -291,34 +292,41 @@ fun UniversalSearchScreen(
 
     val matchedLocalSongs = remember(query, localSongs, filterSongs) {
         if (!filterSongs || query.isBlank()) emptyList()
-        else {
-            val lowerQuery = query.lowercase()
-            localSongs.filter {
-                it.title.lowercase().contains(lowerQuery) ||
-                        it.artist.lowercase().contains(lowerQuery) ||
-                        it.album.lowercase().contains(lowerQuery) ||
-                        GenreUtils.matchesGenreQuery(it.genre, lowerQuery)
-            }
+        else InfinityFuzzySearchEngine.filterAndRank(query, localSongs) { song, q ->
+            InfinityFuzzySearchEngine.scoreFields(
+                q,
+                song.title to 1.25f,
+                song.artist to 1.0f,
+                song.album to 0.85f,
+                song.genre to 0.65f,
+            )
         }
     }
     val matchedLocalAlbums = remember(query, fullLocalAlbums, filterAlbums) {
         if (!filterAlbums || query.isBlank()) emptyList()
-        else {
-            val lowerQuery = query.lowercase()
-            fullLocalAlbums.filter { album ->
-                album.title.contains(query, true) ||
-                album.artist.contains(query, true) ||
-                album.songs.any { it.title.lowercase().contains(lowerQuery) }
-            }
+        else InfinityFuzzySearchEngine.filterAndRank(query, fullLocalAlbums) { album, q ->
+            val direct = InfinityFuzzySearchEngine.scoreFields(
+                q,
+                album.title to 1.25f,
+                album.artist to 1.0f,
+            )
+            if (direct > 0) direct
+            else album.songs.maxOfOrNull { s ->
+                InfinityFuzzySearchEngine.scoreFields(q, s.title to 0.8f)
+            } ?: 0
         }
     }
     val matchedLocalArtists = remember(query, localArtists, filterArtists) {
         if (!filterArtists || query.isBlank()) emptyList()
-        else localArtists.filter { it.name.contains(query, true) }
+        else InfinityFuzzySearchEngine.filterAndRank(query, localArtists) { artist, q ->
+            InfinityFuzzySearchEngine.scoreFields(q, artist.name to 1.25f)
+        }
     }
     val matchedLocalPlaylists = remember(query, localPlaylists, filterPlaylists) {
         if (!filterPlaylists || query.isBlank()) emptyList()
-        else localPlaylists.filter { it.name.contains(query, true) }
+        else InfinityFuzzySearchEngine.filterAndRank(query, localPlaylists) { playlist, q ->
+            InfinityFuzzySearchEngine.scoreFields(q, playlist.name to 1.25f)
+        }
     }
 
     val matchedStreamingSongs = if (filterSongs && isGoModeActive) streamingResults.songs else emptyList()

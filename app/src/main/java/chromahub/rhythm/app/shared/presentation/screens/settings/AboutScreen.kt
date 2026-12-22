@@ -130,9 +130,9 @@ fun AboutScreen(
                             Box(
                                 modifier = Modifier
                                     .size(78.dp)
-                                    .clip(RoundedCornerShape(20.dp))
+                                    .clip(RoundedCornerShape(InfinityTokens.RadiusCard))
                                     .background(Color.White)
-                                    .border(BorderStroke(1.dp, palette.borderStrong), RoundedCornerShape(20.dp)),
+                                    .border(BorderStroke(1.dp, palette.borderStrong), RoundedCornerShape(InfinityTokens.RadiusCard)),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Image(

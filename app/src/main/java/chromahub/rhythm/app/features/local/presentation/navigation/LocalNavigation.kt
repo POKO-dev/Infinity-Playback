@@ -1640,7 +1640,12 @@ private fun LocalNavigationContent(
                     if (floatingNavigationBar) {
                         val libraryRoute = Screen.Library.createRoute(firstVisibleLibraryTab)
                         val isLibrarySelected = currentRoute.startsWith("library")
-                        val selectedDockId = if (isLibrarySelected) libraryRoute else Screen.Home.route
+                        val selectedDockId = when {
+                            isLibrarySelected -> libraryRoute
+                            currentRoute == Screen.Search.route -> ""
+                            else -> Screen.Home.route
+                        }
+                        val isSearchSelected = currentRoute == Screen.Search.route
                         val dockItems = listOf(
                             InfinityDockItem(
                                 id = Screen.Home.route,
@@ -1672,8 +1677,9 @@ private fun LocalNavigationContent(
                                 .fillMaxWidth()
                                 .padding(top = 6.dp),
                             compact = bottomNavIconOnly,
-                            moreIcon = RhythmIcons.Search,
+                            moreIcon = if (isSearchSelected) RhythmIcons.SearchFilled else RhythmIcons.Search,
                             moreLabel = stringResource(R.string.cd_search),
+                            moreSelected = isSearchSelected,
                             moreOnLeft = floatingNavSearchLeft,
                             onMoreClick = {
                                 HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
@@ -1714,7 +1720,7 @@ private fun LocalNavigationContent(
                         val palette = InfinityTokens.palette()
                         InfinitySurface(
                             variant = InfinitySurfaceVariant.BAR,
-                            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                            shape = RoundedCornerShape(topStart = InfinityTokens.RadiusSheet, topEnd = InfinityTokens.RadiusSheet),
                             strongBorder = true,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -2233,7 +2239,6 @@ private fun LocalNavigationContent(
                                 SettingsRoutes.VIPER -> navController.navigate(Screen.TunerViper.route)
                                 SettingsRoutes.NATIVE_CAPABILITIES -> navController.navigate(Screen.TunerNativeCapabilities.route)
                                 SettingsRoutes.RHYTHM_HAPTICS -> navController.navigate(Screen.TunerRhythmHaptics.route)
-                                SettingsRoutes.RHYTHM_THEMES -> navController.navigate(Screen.TunerRhythmThemes.route)
                             }
                         }
                     )
@@ -2454,9 +2459,7 @@ private fun LocalNavigationContent(
                 }
 
                 composable(Screen.TunerRhythmThemes.route) {
-                    chromahub.rhythm.app.shared.presentation.screens.settings.RhythmThemesSettingsScreen(
-                        onBackClick = navigateBackOrToSettings
-                    )
+                    LaunchedEffect(Unit) { navigateBackOrToSettings() }
                 }
 
                 composable(Screen.TunerHomeScreen.route) {
@@ -2464,7 +2467,7 @@ private fun LocalNavigationContent(
                 }
 
                 composable(Screen.TunerExpressiveShapes.route) {
-                    ExpressiveShapesSettingsScreen(onBackClick = navigateBackOrToSettings)
+                    LaunchedEffect(Unit) { navigateBackOrToSettings() }
                 }
 
                 composable(Screen.TunerPlayerCustomization.route) {

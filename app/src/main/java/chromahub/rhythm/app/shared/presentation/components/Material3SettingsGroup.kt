@@ -330,16 +330,16 @@ fun Material3SettingsGroup(
                 val shape = when {
                     lastItemShape != null && isLast -> lastItemShape
                     itemShape != null -> itemShape
-                    items.size == 1 -> RoundedCornerShape(20.dp)
+                    items.size == 1 -> RoundedCornerShape(InfinityTokens.RadiusCard)
                     index == 0 -> RoundedCornerShape(
-                        topStart = 20.dp, topEnd = 20.dp,
-                        bottomStart = 6.dp, bottomEnd = 6.dp
+                        topStart = InfinityTokens.RadiusCard, topEnd = InfinityTokens.RadiusCard,
+                        bottomStart = 8.dp, bottomEnd = 8.dp
                     )
                     isLast -> RoundedCornerShape(
-                        topStart = 6.dp, topEnd = 6.dp,
-                        bottomStart = 20.dp, bottomEnd = 20.dp
+                        topStart = 8.dp, topEnd = 8.dp,
+                        bottomStart = InfinityTokens.RadiusCard, bottomEnd = InfinityTokens.RadiusCard
                     )
-                    else -> RoundedCornerShape(6.dp)
+                    else -> RoundedCornerShape(8.dp)
                 }
 
                 val itemPalette = item.palette ?: sectionPalette ?: getIconPalette(item.icon)

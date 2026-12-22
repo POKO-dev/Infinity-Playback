@@ -369,11 +369,11 @@ fun RowScope.RhythmButtonWeighted(
     val innerR = resolvedHeight * 0.25f
 
     val animCorner by animateDpAsState(
-        targetValue = if (visualActive) resolvedHeight * 0.3f else halfR,
+        targetValue = if (visualActive) resolvedHeight * 0.42f else halfR,
         label = "wButtonCorner"
     )
 
-    val innerCorner = if (squareInnerCorners) 0.dp else innerR
+    val innerCorner = if (squareInnerCorners) 6.dp else innerR.coerceAtLeast(18.dp)
     val shape = RoundedCornerShape(
         topStart = if (isFirst) animCorner else innerCorner,
         bottomStart = if (isFirst) animCorner else innerCorner,
@@ -517,7 +517,7 @@ fun RowScope.RhythmDetailActionButton(
         label = "detailActionCorner"
     )
 
-    val innerCorner = pressedR
+    val innerCorner = pressedR.coerceAtLeast(18.dp)
     val shape = RoundedCornerShape(
         topStart = if (isFirst) animCorner else innerCorner,
         bottomStart = if (isFirst) animCorner else innerCorner,

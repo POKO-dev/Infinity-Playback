@@ -293,7 +293,6 @@ fun SettingsScreen(
                 title = context.getString(R.string.settings_section_appearance),
                 items = buildList {
                     add(SettingItem(RhythmIcons.Palette, context.getString(R.string.settings_theme_customization), context.getString(R.string.settings_theme_customization_desc), palette = SettingsPalettes.Purple, onClick = { onNavigateTo(SettingsRoutes.THEME_CUSTOMIZATION) }))
-                    add(SettingItem(MaterialSymbolIcon("interests"), context.getString(R.string.settings_shapes), context.getString(R.string.settings_shapes_desc), palette = SettingsPalettes.Purple, onClick = { onNavigateTo(SettingsRoutes.EXPRESSIVE_SHAPES) }))
                     add(SettingItem(RhythmIcons.MusicNote, context.getString(R.string.settings_player_customization), context.getString(R.string.settings_player_customization_desc), palette = SettingsPalettes.SkyBlue, onClick = { onNavigateTo(SettingsRoutes.PLAYER_CUSTOMIZATION) }))
                     add(SettingItem(MaterialSymbolIcon("dock_to_bottom"), context.getString(R.string.settings_miniplayer_customization), context.getString(R.string.settings_miniplayer_customization_desc), palette = SettingsPalettes.Rose, onClick = { onNavigateTo(SettingsRoutes.MINIPLAYER_CUSTOMIZATION) }))
                     add(SettingItem(MaterialSymbolIcon("open_in_new"), context.getString(R.string.settings_external_player_customization), context.getString(R.string.settings_external_player_customization_desc), palette = SettingsPalettes.Amber, onClick = { onNavigateTo(SettingsRoutes.EXTERNAL_PLAYER_CUSTOMIZATION) }))
@@ -1046,7 +1045,7 @@ fun SettingsScreenWrapper(
                         SettingsRoutes.BACKUP_RESTORE -> BackupRestoreSettingsScreen(onBackClick = handleBack)
                         SettingsRoutes.THEME_CUSTOMIZATION -> ThemeCustomizationSettingsScreen(
                             onBackClick = handleBack,
-                            onNavigateToRhythmThemes = { routeStack = routeStack + SettingsRoutes.RHYTHM_THEMES }
+                            onNavigateToRhythmThemes = { }
                         )
                         SettingsRoutes.PLAYER_CUSTOMIZATION -> PlayerCustomizationSettingsScreen(onBackClick = handleBack)
                         SettingsRoutes.MINIPLAYER_CUSTOMIZATION -> MiniPlayerCustomizationSettingsScreen(onBackClick = handleBack)
@@ -1069,15 +1068,10 @@ fun SettingsScreenWrapper(
                             onBackClick = handleBack,
                             onNavigateTo = onNavigateToSubsetting
                         )
-                        SettingsRoutes.RHYTHM_THEMES -> RhythmThemesSettingsScreen(
-                            onBackClick = handleBack,
-                            onNavigateTo = onNavigateToSubsetting
-                        )
                         SettingsRoutes.LYRICS -> LyricsSettingsScreen(onBackClick = handleBack)
                         SettingsRoutes.WIDGET -> WidgetSettingsScreen(onBackClick = handleBack)
                         SettingsRoutes.HOME_SCREEN -> HomeScreenCustomizationSettingsScreen(onBackClick = handleBack)
                         SettingsRoutes.GESTURES -> GesturesSettingsScreen(onBackClick = handleBack)
-                        SettingsRoutes.EXPRESSIVE_SHAPES -> ExpressiveShapesSettingsScreen(onBackClick = handleBack)
                         SettingsRoutes.LIBRARY_SETTINGS -> LibrarySettingsScreen(onBackClick = handleBack)
                         SettingsRoutes.RHYTHM_GUARD -> RhythmGuardSettingsScreen(onBackClick = handleBack)
                         SettingsRoutes.BATTERY_SAVER -> PerformanceSettingsScreen(onBackClick = handleBack)
@@ -1215,7 +1209,7 @@ fun SettingsScreenWrapper(
                 SettingsRoutes.BACKUP_RESTORE -> BackupRestoreSettingsScreen(onBackClick = handleBack)
                 SettingsRoutes.THEME_CUSTOMIZATION -> ThemeCustomizationSettingsScreen(
                     onBackClick = handleBack,
-                    onNavigateToRhythmThemes = { routeStack = routeStack + SettingsRoutes.RHYTHM_THEMES }
+                    onNavigateToRhythmThemes = { }
                 )
                 SettingsRoutes.PLAYER_CUSTOMIZATION -> PlayerCustomizationSettingsScreen(onBackClick = handleBack)
                 SettingsRoutes.MINIPLAYER_CUSTOMIZATION -> MiniPlayerCustomizationSettingsScreen(onBackClick = handleBack)
@@ -1238,15 +1232,10 @@ fun SettingsScreenWrapper(
                     onBackClick = handleBack,
                     onNavigateTo = onNavigateToSubsetting
                 )
-                SettingsRoutes.RHYTHM_THEMES -> RhythmThemesSettingsScreen(
-                    onBackClick = handleBack,
-                    onNavigateTo = onNavigateToSubsetting
-                )
                 SettingsRoutes.LYRICS -> LyricsSettingsScreen(onBackClick = handleBack)
                 SettingsRoutes.WIDGET -> WidgetSettingsScreen(onBackClick = handleBack)
                 SettingsRoutes.HOME_SCREEN -> HomeScreenCustomizationSettingsScreen(onBackClick = handleBack)
                 SettingsRoutes.GESTURES -> GesturesSettingsScreen(onBackClick = handleBack)
-                SettingsRoutes.EXPRESSIVE_SHAPES -> ExpressiveShapesSettingsScreen(onBackClick = handleBack)
                 SettingsRoutes.LIBRARY_SETTINGS -> LibrarySettingsScreen(onBackClick = handleBack)
                 SettingsRoutes.RHYTHM_GUARD -> RhythmGuardSettingsScreen(onBackClick = handleBack)
                 SettingsRoutes.BATTERY_SAVER -> PerformanceSettingsScreen(onBackClick = handleBack)

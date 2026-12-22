@@ -2435,10 +2435,14 @@ private fun ModernFeaturedSection(
                                         },
                                         shape = RoundedCornerShape(percent = 50),
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                            containerColor = Color.White.copy(alpha = 0.22f),
+                                            contentColor = Color.White
                                         ),
-                                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                                        border = androidx.compose.foundation.BorderStroke(
+                                            1.dp,
+                                            Color.White.copy(alpha = 0.34f)
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
                                         modifier = Modifier.height(44.dp)
                                     ) {
                                         Text(

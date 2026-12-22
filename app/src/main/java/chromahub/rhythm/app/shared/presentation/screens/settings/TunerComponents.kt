@@ -340,7 +340,7 @@ fun TunerSettingCard(
     val palette = InfinityTokens.palette()
     InfinitySurface(
         variant = InfinitySurfaceVariant.CARD,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(InfinityTokens.RadiusCard),
         modifier = Modifier
             .fillMaxWidth()
             .infinityPress(enabled = onClick != null && checked == null)
