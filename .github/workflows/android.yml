@@ -97,14 +97,12 @@ jobs:
         Official local-first Release build (zero debug text or suffixes).
 
         ### What'\''s New
-        - **2026 Sculptural Ambient Blur Player:** Live breathing blurred album artwork behind edge-to-edge covers, compact top-right liquid-glass utility pill, asymmetrical Play/Next/Previous glass pills, and thick knob-less capsule seek bar
-        - **Full Mochy-Inspired Lyrics Engine:** JSON + Enhanced LRC word-by-word glow, quantized TileMode.DECAL progressive blur (instant sharpen on scroll), pulsing interlude dots, and peeking bottom lyric capsule
-        - **Very-Rounded Infinity Rebound Geometry:** 32dp sheets, 26dp cards, 18dp tiles, 14dp covers, and full capsule docks/rails globally
-        - **Instant Launch & Clean Identity:** Removed blocking startup loader and replaced Rhythm logos with the ^w^ Infinity Playback icon
-        - **Zero Material You Leftovers:** Purged wavy progress bars, 4-color spinners, cookie/clover shapes, Expressive Shapes, and Rhythm Themes
-        - **Rebuilt Bottom Dock & Mini-Player:** Fixed active Search pill alignment/state and upgraded to a 26dp smoked-glass mini-player capsule
-        - **Smart Fuzzy Offline Search:** Typo-tolerant Damerau-Levenshtein matching, diacritic folding, acronym/subsequence matching, consonant-skeleton fallback, and multi-token cross-field ranking
-        - **Settings & Branding Overhaul:** Clean Infinity Playback copy and unified Rebound cards (with respectful GPL-3.0 credits for Rhythm & Mochy Music)
+        - **Subtle 0.5dp Mochy × Infinity Glass System:** Removed loud grey wireframe outline rings and harsh top rim lines across docks, mini-player, rails, cards, and settings while keeping crisp whisper-thin 0.5dp visibility edges and generous Rebound curves
+        - **Ground-Up Living Now Playing Rebuild:** Full-screen 4×4 AGSL ambient color-grid shader (API 33+, smooth multi-blob fallback below), seamless DstIn cover dissolve with zero horizontal cutoff seam, glare-aware adaptive top bar, sculptural spring-morphing 74dp Play/Pause pill, thick expanding capsule seek bar, and quick Motion toggle
+        - **Dynamic / Animated Covers Fixed & On By Default:** Ported Mochy title/artist/album cleanup, 30-day persistent lookup cache, 300 MB ExoPlayer SimpleCache with Apple headers, portrait-first motion loops, and removed the hidden double-gate across Now Playing and Album Detail
+        - **Full-Library 2-Level HLS Offline Downloads:** Scans your entire local library, stitches Apple Music master -> AVC/highest variant -> #EXT-X-MAP init + fMP4 segments into standalone .mp4 files, deduplicates per album, links every track + Album Detail offline-first, and auto-enables animated covers
+        - **Ground-Up Home Screen Rebuild:** Opaque obsidian background with track-tinted ambient top glow, compact ^w^ greeting header with Edit/Settings pills, floating 28dp rounded editorial Spotlight carousel, Mochy 2-column quick-pick glass grid, frosted Play/Shuffle pills, and removed the broken Recommended card
+        - **Layout, Clipping & Overlap Fixes Across Every Screen:** Deeply blurred Library header wash, relocated scroll-to-current-song pill off the album art column, smooth rail fade so Playlists never clips, Search bar moved cleanly to the top (zero overlap over Genre cards), unified Listening Guard card in Settings, removed Rhythm theme option, locked Mini-Player art to 12dp rounded square with transparent marquee fade, pixel-centered bottom dock puck, and wired all Settings routes
         - **Direct In-App Updates:** Official signed Release APKs published straight to GitHub Releases (auto-prefers arm64-v8a)
         """
         open("release_notes.md", "w").write("\n".join(line[8:] if line.startswith("        ") else line for line in notes.splitlines()) + "\n")
