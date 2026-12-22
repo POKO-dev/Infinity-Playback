@@ -10,6 +10,7 @@ package chromahub.rhythm.app.shared.presentation.infinity
 
 import android.graphics.Bitmap
 import android.graphics.RuntimeShader
+import android.net.Uri
 import android.os.Build
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.layout.Spacer
@@ -195,7 +196,7 @@ fun extractLivingAmbientPalette(bitmap: Bitmap): LivingAmbientPalette {
 }
 
 @Composable
-fun rememberLivingAmbientPalette(artworkUri: Any?): LivingAmbientPalette {
+fun rememberLivingAmbientPalette(artworkUri: Uri?): LivingAmbientPalette {
     val context = LocalContext.current
     val palette by produceState(initialValue = LivingAmbientPalette.Default, artworkUri) {
         if (artworkUri == null) {
