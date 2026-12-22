@@ -516,12 +516,12 @@ fun ExternalPlaybackBottomSheet(
                 ) {
                     Image(
                         painter = painterResource(R.drawable.rhythm_splash_logo),
-                        contentDescription = stringResource(R.string.updates_rhythm_logo_cd),
+                        contentDescription = stringResource(R.string.app_name),
                         modifier = Modifier.size(50.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = stringResource(R.string.cd_rhythm_splash),
+                        text = stringResource(R.string.app_name),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         color = if (isSystemInDarkTheme()) Color.White else Color.Black,

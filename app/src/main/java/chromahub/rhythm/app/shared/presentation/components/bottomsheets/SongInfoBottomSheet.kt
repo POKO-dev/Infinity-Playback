@@ -47,7 +47,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.*
-import androidx.compose.material3.LinearWavyProgressIndicator
+import chromahub.rhythm.app.shared.presentation.components.common.InfinityLinearProgressBar
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -2016,7 +2016,7 @@ private fun EditSongSheet(
                                                     .padding(vertical = 12.dp),
                                                 horizontalAlignment = Alignment.CenterHorizontally
                                             ) {
-                                                LinearWavyProgressIndicator(
+                                                InfinityLinearProgressBar(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     color = MaterialTheme.colorScheme.primary
                                                 )
@@ -2357,7 +2357,7 @@ private fun EditSongSheet(
                         .padding(horizontal = 24.dp, vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    LinearWavyProgressIndicator(
+                    InfinityLinearProgressBar(
                         modifier = Modifier.fillMaxWidth(),
                         color = MaterialTheme.colorScheme.primary
                     )

@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LinearWavyProgressIndicator
+import chromahub.rhythm.app.shared.presentation.components.common.InfinityLinearProgressBar
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
@@ -231,21 +231,15 @@ fun WaveSlider(
             },
         contentAlignment = Alignment.Center
     ) {
-        LinearWavyProgressIndicator(
-            progress = { renderedNormalizedProgress.floatValue },
+        InfinityLinearProgressBar(
+            progress = renderedNormalizedProgress.floatValue,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = trackEdgePadding.coerceAtLeast(0.dp))
                 .clearAndSetSemantics { },
             color = activeTrackColor,
             trackColor = inactiveTrackColor,
-            stroke = stroke,
-            trackStroke = stroke,
-            gapSize = thumbRadius + 4.dp,
-            stopSize = 3.dp,
-            amplitude = { progress -> if (progress > 0f) animatedAmplitude else 0f },
-            wavelength = wavelength,
-            waveSpeed = waveSpeed
+            height = with(density) { stroke.width.toDp() }.coerceIn(4.dp, 12.dp),
         )
 
         Canvas(modifier = Modifier.fillMaxSize()) {

@@ -26,7 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.LinearWavyProgressIndicator
+import chromahub.rhythm.app.shared.presentation.components.common.InfinityLinearProgressBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -99,17 +99,12 @@ internal fun InstrumentalBreakIndicator(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        LinearWavyProgressIndicator(
-            progress = { animatedProgress },
-            modifier = Modifier
-                .width(120.dp)
-                .height(12.dp),
+        InfinityLinearProgressBar(
+            progress = animatedProgress,
+            modifier = Modifier.width(120.dp),
             color = baseInk.copy(alpha = if (isCurrentGap) 1f else 0.4f),
             trackColor = subtleInk.copy(alpha = if (isCurrentGap) 0.18f else 0.1f),
-            gapSize = 3.dp,
-            stopSize = 4.dp,
-            amplitude = { if (isCurrentGap) 0.65f else 0f },
-            wavelength = 20.dp
+            height = 5.dp,
         )
         Text(
             text = stringResource(R.string.lyrics_instrumental),

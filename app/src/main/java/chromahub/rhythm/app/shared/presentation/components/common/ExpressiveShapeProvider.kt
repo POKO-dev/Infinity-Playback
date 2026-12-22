@@ -88,57 +88,24 @@ fun RoundedPolygon.toComposeShape(): Shape {
  */
 private fun getShapeById(shapeId: String): RoundedPolygon? {
     return when (shapeId) {
-        "CIRCLE" -> MaterialShapes.Circle
-        "SQUARE" -> MaterialShapes.Square
-        "OVAL" -> MaterialShapes.Oval
+        "CIRCLE", "OVAL" -> MaterialShapes.Circle
         "PILL" -> MaterialShapes.Pill
-        "DIAMOND" -> MaterialShapes.Diamond
-        "TRIANGLE" -> MaterialShapes.Triangle
-        "PENTAGON" -> MaterialShapes.Pentagon
-        "FLOWER" -> MaterialShapes.Flower
-        "CLOVER_4_LEAF" -> MaterialShapes.Clover4Leaf
-        "CLOVER_8_LEAF" -> MaterialShapes.Clover8Leaf
-        "HEART" -> MaterialShapes.Heart
-        "BOOM" -> MaterialShapes.Boom
-        "SOFT_BOOM" -> MaterialShapes.SoftBoom
-        "BURST" -> MaterialShapes.Burst
-        "SOFT_BURST" -> MaterialShapes.SoftBurst
-        "SUNNY" -> MaterialShapes.Sunny
-        "VERY_SUNNY" -> MaterialShapes.VerySunny
-        "COOKIE_4" -> MaterialShapes.Cookie4Sided
-        "COOKIE_6" -> MaterialShapes.Cookie6Sided
-        "COOKIE_7" -> MaterialShapes.Cookie7Sided
-        "COOKIE_9" -> MaterialShapes.Cookie9Sided
-        "COOKIE_12" -> MaterialShapes.Cookie12Sided
-        "GHOSTISH" -> MaterialShapes.Ghostish
-        "PUFFY" -> MaterialShapes.Puffy
-        "PUFFY_DIAMOND" -> MaterialShapes.PuffyDiamond
-        "BUN" -> MaterialShapes.Bun
-        "FAN" -> MaterialShapes.Fan
-        "ARROW" -> MaterialShapes.Arrow
-        "ARCH" -> MaterialShapes.Arch
-        "CLAM_SHELL" -> MaterialShapes.ClamShell
-        "GEM" -> MaterialShapes.Gem
-        "SEMI_CIRCLE" -> MaterialShapes.SemiCircle
-        "SLANTED" -> MaterialShapes.Slanted
-        "PIXEL_CIRCLE" -> MaterialShapes.PixelCircle
-        "PIXEL_TRIANGLE" -> MaterialShapes.PixelTriangle
-        else -> null
+        else -> MaterialShapes.Square
     }
 }
 
 /**
- * Get the default shape for a given target
+ * Get the generous Infinity Rebound default shape for a given target
  */
 private fun getDefaultShapeForTarget(target: ExpressiveShapeTarget): Shape {
     return when (target) {
-        ExpressiveShapeTarget.ALBUM_ART -> RoundedCornerShape(14.dp)
-        ExpressiveShapeTarget.PLAYER_ART -> RoundedCornerShape(22.dp)
-        ExpressiveShapeTarget.SONG_ART -> RoundedCornerShape(10.dp)
-        ExpressiveShapeTarget.PLAYLIST_ART -> RoundedCornerShape(16.dp)
+        ExpressiveShapeTarget.ALBUM_ART -> RoundedCornerShape(18.dp)
+        ExpressiveShapeTarget.PLAYER_ART -> RoundedCornerShape(26.dp)
+        ExpressiveShapeTarget.SONG_ART -> RoundedCornerShape(14.dp)
+        ExpressiveShapeTarget.PLAYLIST_ART -> RoundedCornerShape(18.dp)
         ExpressiveShapeTarget.ARTIST_ART -> CircleShape
-        ExpressiveShapeTarget.PLAYER_CONTROLS -> RoundedCornerShape(14.dp)
-        ExpressiveShapeTarget.MINI_PLAYER -> RoundedCornerShape(10.dp)
+        ExpressiveShapeTarget.PLAYER_CONTROLS -> RoundedCornerShape(18.dp)
+        ExpressiveShapeTarget.MINI_PLAYER -> RoundedCornerShape(26.dp)
     }
 }
 
@@ -216,30 +183,24 @@ object ExpressiveShapeProvider {
     fun getPolygonById(shapeId: String): RoundedPolygon? =
         chromahub.rhythm.app.shared.presentation.components.common.getShapeById(shapeId)
 
-    fun getShapeById(shapeId: String, fallback: Shape = CircleShape): Shape {
-        val roundedPolygon = chromahub.rhythm.app.shared.presentation.components.common.getShapeById(shapeId)
-        return roundedPolygon?.toComposeShape() ?: fallback
+    fun getShapeById(shapeId: String, fallback: Shape = RoundedCornerShape(18.dp)): Shape {
+        return when (shapeId) {
+            "CIRCLE", "OVAL", "PILL" -> CircleShape
+            else -> fallback
+        }
     }
     
     /**
      * Check if a given shape ID is valid
      */
     fun isValidShapeId(shapeId: String): Boolean {
-        return chromahub.rhythm.app.shared.presentation.components.common.getShapeById(shapeId) != null
+        return shapeId in getAllShapeIds()
     }
     
     /**
-     * Get all available shape IDs
+     * Clean Infinity Rebound shape set only (no cookie/clover/flower shapes).
      */
     fun getAllShapeIds(): List<String> {
-        return listOf(
-            "CIRCLE", "SQUARE", "OVAL", "PILL", "DIAMOND", "TRIANGLE", "PENTAGON",
-            "FLOWER", "CLOVER_4_LEAF", "CLOVER_8_LEAF", "HEART",
-            "BOOM", "SOFT_BOOM", "BURST", "SOFT_BURST", "SUNNY", "VERY_SUNNY",
-            "COOKIE_4", "COOKIE_6", "COOKIE_7", "COOKIE_9", "COOKIE_12",
-            "GHOSTISH", "PUFFY", "PUFFY_DIAMOND", "BUN", "FAN", "ARROW",
-            "ARCH", "CLAM_SHELL", "GEM", "SEMI_CIRCLE", "SLANTED",
-            "PIXEL_CIRCLE", "PIXEL_TRIANGLE"
-        )
+        return listOf("CIRCLE", "PILL", "SQUARE")
     }
 }

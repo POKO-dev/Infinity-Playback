@@ -34,10 +34,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.SliderDefaults
@@ -747,7 +745,7 @@ private fun NormalProgressBar(
 }
 
 /**
- * Material 3 Expressive LinearWavyProgressIndicator
+ * Sleek Infinity capsule progress bar (replaces wavy Material indicator)
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -761,28 +759,13 @@ private fun WavyProgressBar(
     waveAmplitudeWhenPlaying: Dp = 3.dp,
     waveLength: Dp = 40.dp
 ) {
-    val animatedAmplitude by animateFloatAsState(
-        targetValue = if (isPlaying) 1f else 0f,
-        animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
-        label = "amplitude"
-    )
-
-    val waveContainerHeight = max(
-        height,
-        max(WavyProgressIndicatorDefaults.LinearContainerHeight, 24.dp)
-    )
-
-    LinearWavyProgressIndicator(
-        progress = { progress.coerceIn(0f, 1f) },
-        modifier = modifier
-            .fillMaxWidth()
-            .height(waveContainerHeight),
+    val barHeight = height.coerceAtLeast(6.dp)
+    chromahub.rhythm.app.shared.presentation.components.common.InfinityLinearProgressBar(
+        progress = progress.coerceIn(0f, 1f),
+        modifier = modifier.fillMaxWidth(),
         color = progressColor,
         trackColor = trackColor,
-        gapSize = 4.dp,
-        stopSize = 3.dp,
-        amplitude = { p -> if (p > 0f) animatedAmplitude else 0f },
-        wavelength = waveLength
+        height = barHeight,
     )
 }
 
@@ -1370,20 +1353,14 @@ private fun WavyCircularProgress(
 ) {
     val isRoundedRect = cornerRadius < 40.dp
     if (!isRoundedRect) {
-        val animatedAmplitude by animateFloatAsState(
-            targetValue = if (isPlaying) 1f else 0f,
-            animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
-            label = "circularWavyAmplitude"
-        )
-        CircularWavyProgressIndicator(
-            progress = { progress.coerceIn(0f, 1f) },
+        chromahub.rhythm.app.shared.presentation.components.common.InfinitySpinner(
+            progress = progress.coerceIn(0f, 1f),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(strokeWidth / 2),
             color = progressColor,
             trackColor = trackColor,
-            gapSize = 4.dp,
-            amplitude = { if (progress > 0f) animatedAmplitude else 0f }
+            strokeWidth = strokeWidth,
         )
     } else {
         val phaseShiftAnim = remember { Animatable(0f) }

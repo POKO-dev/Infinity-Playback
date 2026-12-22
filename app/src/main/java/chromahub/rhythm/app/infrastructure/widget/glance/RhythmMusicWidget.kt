@@ -1157,11 +1157,11 @@ class RhythmMusicWidget : GlanceAppWidget() {
         // Album art (and its placeholder) clipped into the 12-sided cookie shape
         val cookieArt = remember(preloadedBitmap, uiMode, artSizeDp) {
             preloadedBitmap?.let {
-                GlanceShapeBitmaps.create(context, artSizeDp, MaterialShapes.Cookie12Sided, sourceBitmap = it)
+                GlanceShapeBitmaps.create(context, artSizeDp, MaterialShapes.Circle, sourceBitmap = it)
             }
         }
         val cookiePlaceholder = remember(uiMode, artSizeDp) {
-            GlanceShapeBitmaps.create(context, artSizeDp, MaterialShapes.Cookie12Sided)
+            GlanceShapeBitmaps.create(context, artSizeDp, MaterialShapes.Circle)
         }
 
         Box(modifier = sizingModifier, contentAlignment = Alignment.Center) {

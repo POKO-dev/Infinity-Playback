@@ -9893,7 +9893,7 @@ private fun AppModeChoiceHeader(
         content = {
             Image(
                 painter = painterResource(id = R.drawable.rhythm_splash_logo),
-                contentDescription = stringResource(R.string.updates_rhythm_logo_cd),
+                contentDescription = stringResource(R.string.app_name),
                 modifier = Modifier.size(logoSize)
             )
             Text(

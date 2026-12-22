@@ -54,7 +54,7 @@ import chromahub.rhythm.app.R
 import chromahub.rhythm.app.shared.data.model.Song
 import chromahub.rhythm.app.features.local.presentation.viewmodel.MusicViewModel
 import chromahub.rhythm.app.features.local.presentation.viewmodel.MusicViewModel.SleepAction
-import androidx.compose.material3.LinearWavyProgressIndicator
+import chromahub.rhythm.app.shared.presentation.components.common.InfinityLinearProgressBar
 import chromahub.rhythm.app.shared.presentation.components.common.RhythmGroupedButton
 import chromahub.rhythm.app.shared.presentation.components.common.RhythmButtonWeighted
 import chromahub.rhythm.app.shared.presentation.components.common.RhythmButtonSize
@@ -322,13 +322,12 @@ fun SleepTimerBottomSheetNew(
                                                             animationSpec = spring(dampingRatio = 0.6f, stiffness = 80f),
                                                             label = "SleepTimerProgress"
                                                         )
-                                                        LinearWavyProgressIndicator(
-                                                            progress = { animatedProgress },
-                                                            modifier = Modifier
-                                                                .fillMaxWidth()
-                                                                .height(10.dp),
+                                                        InfinityLinearProgressBar(
+                                                            progress = animatedProgress,
+                                                            modifier = Modifier.fillMaxWidth(),
                                                             color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                            trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.2f)
+                                                            trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.2f),
+                                                            height = 6.dp,
                                                         )
                                                     }
                                                 }

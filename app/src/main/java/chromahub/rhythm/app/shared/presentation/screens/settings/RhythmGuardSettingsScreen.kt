@@ -61,7 +61,7 @@ import chromahub.rhythm.app.shared.presentation.components.common.horizontalEdge
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.*
-import androidx.compose.material3.LinearWavyProgressIndicator
+import chromahub.rhythm.app.shared.presentation.components.common.InfinityLinearProgressBar
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Slider
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
@@ -1890,13 +1890,12 @@ fun RhythmGuardHeroCard(
                 label = "GuardHeroProgress"
             )
 
-            LinearWavyProgressIndicator(
-                progress = { animatedProgress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(12.dp),
+            InfinityLinearProgressBar(
+                progress = animatedProgress,
+                modifier = Modifier.fillMaxWidth(),
                 color = if (isExceeded) MaterialTheme.colorScheme.error else heroColor,
-                trackColor = (if (isExceeded) MaterialTheme.colorScheme.error else heroColor).copy(alpha = 0.1f)
+                trackColor = (if (isExceeded) MaterialTheme.colorScheme.error else heroColor).copy(alpha = 0.12f),
+                height = 8.dp,
             )
         }
     }
@@ -1989,13 +1988,12 @@ private fun RhythmGuardTrendCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(10.dp))
-            LinearWavyProgressIndicator(
-                progress = { animatedProgress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp),
+            InfinityLinearProgressBar(
+                progress = animatedProgress,
+                modifier = Modifier.fillMaxWidth(),
                 color = tint,
-                trackColor = tint.copy(alpha = 0.12f)
+                trackColor = tint.copy(alpha = 0.12f),
+                height = 6.dp,
             )
         }
     }

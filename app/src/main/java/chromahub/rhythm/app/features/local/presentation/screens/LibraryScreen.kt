@@ -1695,11 +1695,11 @@ fun LibraryScreen(
                         .padding(horizontal = 20.dp)
                         .padding(bottom = 8.dp)
                 ) {
-                    androidx.compose.material3.LinearWavyProgressIndicator(
+                    chromahub.rhythm.app.shared.presentation.components.common.InfinityLinearProgressBar(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp)),
+                            .padding(horizontal = 2.dp),
+                        color = MaterialTheme.colorScheme.onBackground,
                         trackColor = Color.Transparent
                     )
                     
@@ -4029,15 +4029,14 @@ fun LibrarySongItemWrapper(
             )
 
             if (isDownloading) {
-                androidx.compose.material3.LinearWavyProgressIndicator(
+                chromahub.rhythm.app.shared.presentation.components.common.InfinityLinearProgressBar(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(3.dp)
                         .align(Alignment.BottomCenter)
-                        .padding(horizontal = 12.dp)
-                        .clip(RoundedCornerShape(2.dp)),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = Color.Transparent
+                        .padding(horizontal = 12.dp),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    trackColor = Color.Transparent,
+                    height = 3.dp
                 )
             }
         }

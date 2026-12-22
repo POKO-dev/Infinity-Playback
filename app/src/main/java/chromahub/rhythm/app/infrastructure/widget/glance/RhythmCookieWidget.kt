@@ -141,10 +141,10 @@ class RhythmCookieWidget : GlanceAppWidget() {
         val uiMode = glanceContext.resources.configuration.uiMode
 
         val cookieBitmap = remember(uiMode) {
-            GlanceShapeBitmaps.create(glanceContext, 120, MaterialShapes.Cookie12Sided)
+            GlanceShapeBitmaps.create(glanceContext, 120, MaterialShapes.Circle)
         }
         val sunnyBitmap = remember(uiMode) {
-            GlanceShapeBitmaps.create(glanceContext, 80, MaterialShapes.Sunny)
+            GlanceShapeBitmaps.create(glanceContext, 80, MaterialShapes.Circle)
         }
         val circleBitmap = remember(uiMode) {
             GlanceShapeBitmaps.create(glanceContext, 80, MaterialShapes.Circle)
@@ -158,7 +158,7 @@ class RhythmCookieWidget : GlanceAppWidget() {
         val cookieArtSizeDp = (120 * scaleFactor).toInt().coerceAtLeast(120)
         val cookieArtBitmap = remember(data.preloadedBitmap, uiMode, cookieArtSizeDp) {
             data.preloadedBitmap?.let {
-                GlanceShapeBitmaps.create(glanceContext, cookieArtSizeDp, MaterialShapes.Cookie12Sided, sourceBitmap = it)
+                GlanceShapeBitmaps.create(glanceContext, cookieArtSizeDp, MaterialShapes.Circle, sourceBitmap = it)
             }
         }
 

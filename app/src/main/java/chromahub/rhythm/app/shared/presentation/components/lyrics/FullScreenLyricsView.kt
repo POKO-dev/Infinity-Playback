@@ -52,7 +52,7 @@ import chromahub.rhythm.app.shared.presentation.components.player.CanvasArtworkP
 import chromahub.rhythm.app.shared.presentation.theme.dynamic.LocalRhythmDynamicTheme
 import chromahub.rhythm.app.shared.presentation.theme.dynamic.isReactiveTakeoverActive
 import chromahub.rhythm.app.shared.presentation.components.common.M3CircularLoader
-import androidx.compose.material3.ContainedLoadingIndicator
+import chromahub.rhythm.app.shared.presentation.components.common.InfinitySpinner
 import chromahub.rhythm.app.shared.presentation.components.common.M3PlaceholderType
 import chromahub.rhythm.app.shared.presentation.components.common.rememberExpressiveShapeFor
 import chromahub.rhythm.app.shared.presentation.components.common.ExpressiveShapeTarget
@@ -650,7 +650,7 @@ fun FullScreenLyricsView(
                         isLoadingLyrics -> {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    ContainedLoadingIndicator()
+                                    InfinitySpinner(modifier = Modifier.size(32.dp))
                                     Spacer(modifier = Modifier.height(16.dp))
                                     Text(
                                         text = stringResource(R.string.fullscreenlyricsview_loading_synced_lyrics),
@@ -957,7 +957,7 @@ fun FullScreenLyricsView(
                         isLoadingLyrics -> {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    ContainedLoadingIndicator()
+                                    InfinitySpinner(modifier = Modifier.size(32.dp))
                                     Spacer(modifier = Modifier.height(16.dp))
                                     Text(
                                         text = stringResource(R.string.fullscreenlyricsview_loading_synced_lyrics),

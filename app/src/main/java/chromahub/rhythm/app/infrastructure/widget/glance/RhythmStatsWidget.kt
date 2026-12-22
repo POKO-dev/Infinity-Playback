@@ -93,8 +93,8 @@ class RhythmStatsWidget : GlanceAppWidget() {
 
         provideContent {
             val uiMode = context.resources.configuration.uiMode
-            val sunnyBitmap = remember(uiMode) { GlanceShapeBitmaps.create(context, 80, MaterialShapes.Sunny) }
-            val backgroundBitmap = remember(uiMode) { GlanceShapeBitmaps.create(context, 120, MaterialShapes.Cookie12Sided) }
+            val sunnyBitmap = remember(uiMode) { GlanceShapeBitmaps.create(context, 80, MaterialShapes.Circle) }
+            val backgroundBitmap = remember(uiMode) { GlanceShapeBitmaps.create(context, 120, MaterialShapes.Circle) }
             val circleBitmap = remember(uiMode) { GlanceShapeBitmaps.create(context, 80, MaterialShapes.Circle) }
 
             GlanceTheme {

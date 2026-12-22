@@ -10,53 +10,53 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.dp
 
-// Infinity UI + Material Design 3 Shape System
+// Infinity Rebound generous corner shape system
 val Shapes = Shapes(
-    extraSmall = RoundedCornerShape(10.dp),
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    extraSmall = RoundedCornerShape(14.dp),
+    small = RoundedCornerShape(18.dp),
+    medium = RoundedCornerShape(24.dp),
+    large = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(32.dp)
 )
 
 val ActiveItemCornerRadius = 1000.dp
 val ActiveItemShape = RoundedCornerShape(ActiveItemCornerRadius)
 
-// Expressive shape variants for M3 Expressive design
+// Expressive shape variants aligned with Infinity Rebound curves
 object ExpressiveShapeTokens {
     // Fully rounded pill shapes
     val Full = CircleShape
     
-    // Squircle-inspired shapes (larger radius for organic feel)
+    // Generous Infinity Rebound radii
     val ExtraLarge = RoundedCornerShape(32.dp)
     val Large = RoundedCornerShape(28.dp)
-    val Medium = RoundedCornerShape(20.dp)
-    val Small = RoundedCornerShape(14.dp)
-    val ExtraSmall = RoundedCornerShape(10.dp)
+    val Medium = RoundedCornerShape(26.dp)
+    val Small = RoundedCornerShape(18.dp)
+    val ExtraSmall = RoundedCornerShape(14.dp)
     
     // Asymmetric shapes for specific components
     val TopSheet = RoundedCornerShape(
         topStart = 0.dp,
         topEnd = 0.dp,
-        bottomStart = 28.dp,
-        bottomEnd = 28.dp
+        bottomStart = 32.dp,
+        bottomEnd = 32.dp
     )
     val BottomSheet = RoundedCornerShape(
-        topStart = 28.dp,
-        topEnd = 28.dp,
+        topStart = 32.dp,
+        topEnd = 32.dp,
         bottomStart = 0.dp,
         bottomEnd = 0.dp
     )
     val StartSheet = RoundedCornerShape(
         topStart = 0.dp,
-        topEnd = 28.dp,
+        topEnd = 32.dp,
         bottomStart = 0.dp,
-        bottomEnd = 28.dp
+        bottomEnd = 32.dp
     )
     val EndSheet = RoundedCornerShape(
-        topStart = 28.dp,
+        topStart = 32.dp,
         topEnd = 0.dp,
-        bottomStart = 28.dp,
+        bottomStart = 32.dp,
         bottomEnd = 0.dp
     )
 }

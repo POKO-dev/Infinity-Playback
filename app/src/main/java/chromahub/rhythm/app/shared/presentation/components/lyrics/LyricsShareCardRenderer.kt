@@ -602,24 +602,24 @@ object LyricsShareCardRenderer {
         "DIAMOND" -> MaterialShapes.Diamond
         "TRIANGLE" -> MaterialShapes.Triangle
         "PENTAGON" -> MaterialShapes.Pentagon
-        "FLOWER" -> MaterialShapes.Flower
-        "CLOVER_4_LEAF" -> MaterialShapes.Clover4Leaf
-        "CLOVER_8_LEAF" -> MaterialShapes.Clover8Leaf
+        "FLOWER" -> MaterialShapes.Circle
+        "CLOVER_4_LEAF" -> MaterialShapes.Circle
+        "CLOVER_8_LEAF" -> MaterialShapes.Circle
         "HEART" -> MaterialShapes.Heart
         "BOOM" -> MaterialShapes.Boom
-        "SOFT_BOOM" -> MaterialShapes.SoftBoom
+        "SOFT_BOOM" -> MaterialShapes.Circle
         "BURST" -> MaterialShapes.Burst
-        "SOFT_BURST" -> MaterialShapes.SoftBurst
-        "SUNNY" -> MaterialShapes.Sunny
+        "SOFT_BURST" -> MaterialShapes.Circle
+        "SUNNY" -> MaterialShapes.Circle
         "VERY_SUNNY" -> MaterialShapes.VerySunny
-        "COOKIE_4" -> MaterialShapes.Cookie4Sided
-        "COOKIE_6" -> MaterialShapes.Cookie6Sided
-        "COOKIE_7" -> MaterialShapes.Cookie7Sided
-        "COOKIE_9" -> MaterialShapes.Cookie9Sided
-        "COOKIE_12" -> MaterialShapes.Cookie12Sided
+        "COOKIE_4" -> MaterialShapes.Square
+        "COOKIE_6" -> MaterialShapes.Circle
+        "COOKIE_7" -> MaterialShapes.Square
+        "COOKIE_9" -> MaterialShapes.Square
+        "COOKIE_12" -> MaterialShapes.Circle
         "GHOSTISH" -> MaterialShapes.Ghostish
         "PUFFY" -> MaterialShapes.Puffy
-        "PUFFY_DIAMOND" -> MaterialShapes.PuffyDiamond
+        "PUFFY_DIAMOND" -> MaterialShapes.Square
         "BUN" -> MaterialShapes.Bun
         "FAN" -> MaterialShapes.Fan
         "ARROW" -> MaterialShapes.Arrow

@@ -55,8 +55,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.*
-import androidx.compose.material3.CircularWavyProgressIndicator
-import androidx.compose.material3.LinearWavyProgressIndicator
+import chromahub.rhythm.app.shared.presentation.components.common.InfinityLinearProgressBar
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Slider
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
@@ -568,13 +567,13 @@ fun BackupRestoreSettingsScreen(onBackClick: () -> Unit) {
                     )
 
                     if (isBusy) {
-                        LinearWavyProgressIndicator(
+                        InfinityLinearProgressBar(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 24.dp)
-                                .height(8.dp),
-                            color = MaterialTheme.colorScheme.secondary,
-                            trackColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.2f)
+                                .padding(horizontal = 24.dp),
+                            color = MaterialTheme.colorScheme.onBackground,
+                            trackColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.16f),
+                            height = 5.dp,
                         )
                     }
 

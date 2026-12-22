@@ -24,7 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.material3.LinearWavyProgressIndicator
+import chromahub.rhythm.app.shared.presentation.components.common.InfinityLinearProgressBar
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -527,8 +527,8 @@ fun EditAlbumSheet(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 horizontalAlignment = Alignment.CenterHorizontally
                                             ) {
-                                                LinearWavyProgressIndicator(
-                                                    progress = { progress },
+                                                InfinityLinearProgressBar(
+                                                    progress = progress,
                                                     modifier = Modifier.fillMaxWidth(),
                                                     color = MaterialTheme.colorScheme.primary
                                                 )
@@ -868,8 +868,8 @@ fun EditAlbumSheet(
                             .padding(horizontal = 24.dp, vertical = 16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        LinearWavyProgressIndicator(
-                            progress = { progress },
+                        InfinityLinearProgressBar(
+                            progress = progress,
                             modifier = Modifier.fillMaxWidth(),
                             color = MaterialTheme.colorScheme.primary
                         )

@@ -52,10 +52,10 @@ enum class InfinitySurfaceVariant(
     val radiusDp: Dp,
     val blurRadiusDp: Dp,
 ) {
-    BAR(radiusDp = 24.dp, blurRadiusDp = 28.dp),
-    CARD(radiusDp = 20.dp, blurRadiusDp = 22.dp),
-    SHEET(radiusDp = 28.dp, blurRadiusDp = 32.dp),
-    CONTROL(radiusDp = 14.dp, blurRadiusDp = 18.dp),
+    BAR(radiusDp = 28.dp, blurRadiusDp = 28.dp),
+    CARD(radiusDp = 26.dp, blurRadiusDp = 24.dp),
+    SHEET(radiusDp = 32.dp, blurRadiusDp = 34.dp),
+    CONTROL(radiusDp = 18.dp, blurRadiusDp = 20.dp),
     PILL(radiusDp = 999.dp, blurRadiusDp = 24.dp),
     LENS(radiusDp = 999.dp, blurRadiusDp = 20.dp),
 }
@@ -102,27 +102,27 @@ data class InfinityMaterialPalette(
 )
 
 object InfinityTokens {
-    // Strict nested corner radius scale (Infinity Rebound geometry)
-    val RadiusSheet: Dp = 28.dp
-    val RadiusCard: Dp = 20.dp
-    val RadiusInner: Dp = 14.dp
-    val RadiusControl: Dp = 14.dp
-    val RadiusArtSm: Dp = 10.dp
-    val RadiusArtMd: Dp = 14.dp
-    val RadiusArtLg: Dp = 22.dp
+    // Strict nested corner radius scale (generous Infinity Rebound geometry)
+    val RadiusSheet: Dp = 32.dp
+    val RadiusCard: Dp = 26.dp
+    val RadiusInner: Dp = 18.dp
+    val RadiusControl: Dp = 18.dp
+    val RadiusArtSm: Dp = 14.dp
+    val RadiusArtMd: Dp = 18.dp
+    val RadiusArtLg: Dp = 26.dp
     val RadiusPill: Dp = 999.dp
 
-    // Sleeker, narrower floating bottom dock geometry
-    val BottomDockHeight: Dp = 52.dp
-    val BottomDockPaddingHorizontal: Dp = 20.dp
-    val BottomDockMaxWidth: Dp = 264.dp
-    val BottomDockMoreSize: Dp = 52.dp
+    // Cohesive floating bottom dock geometry (Mochy × Rebound)
+    val BottomDockHeight: Dp = 56.dp
+    val BottomDockPaddingHorizontal: Dp = 18.dp
+    val BottomDockMaxWidth: Dp = 276.dp
+    val BottomDockMoreSize: Dp = 56.dp
     val BottomDockGap: Dp = 10.dp
-    val BottomDockBottomInset: Dp = 10.dp
+    val BottomDockBottomInset: Dp = 12.dp
 
     // Mini-player capsule geometry
-    val MiniPlayerHeight: Dp = 62.dp
-    val MiniPlayerArtSize: Dp = 44.dp
+    val MiniPlayerHeight: Dp = 66.dp
+    val MiniPlayerArtSize: Dp = 46.dp
 
     // Segmented controls & sub-segments (true Infinity Rebound scale)
     val SegmentedRadius: Dp = 999.dp

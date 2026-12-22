@@ -398,8 +398,8 @@ private fun ReRhythmHeroCard(
 ) {
     val container = MaterialTheme.colorScheme.primaryContainer
     val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
-    val cookie = MaterialShapes.Cookie9Sided.toShape()
-    val flower = MaterialShapes.SoftBurst.toShape()
+    val cookie = RoundedCornerShape(26.dp)
+    val flower = RoundedCornerShape(20.dp)
     val transition = rememberInfiniteTransition(label = "rerhythm_hero_shapes")
     val spin by transition.animateFloat(
         initialValue = 0f,

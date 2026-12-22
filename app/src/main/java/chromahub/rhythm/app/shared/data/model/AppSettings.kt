@@ -6196,20 +6196,20 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
         _playerLyricsOverlayType.value = prefs.getInt(KEY_PLAYER_LYRICS_OVERLAY_TYPE, 0)
         _playerLyricsOverlayIntensity.value = prefs.getFloat(KEY_PLAYER_LYRICS_OVERLAY_INTENSITY, 0.1f)
         _playerLyricsTransition.value = prefs.getInt(KEY_PLAYER_LYRICS_TRANSITION, 2) // 2 = Scale
-        val ambientEnabled = prefs.getBoolean(KEY_PLAYER_AMBIENT_BACKDROP_ENABLED, false)
+        val ambientEnabled = prefs.getBoolean(KEY_PLAYER_AMBIENT_BACKDROP_ENABLED, true)
         _playerAmbientBackdropEnabled.value = ambientEnabled
-        _playerAmbientBackdropIntensity.value = prefs.getFloat(KEY_PLAYER_AMBIENT_BACKDROP_INTENSITY, 0.6f)
+        _playerAmbientBackdropIntensity.value = prefs.getFloat(KEY_PLAYER_AMBIENT_BACKDROP_INTENSITY, 0.78f)
         _playerAmbientInfiniteZoom.value = prefs.getBoolean(KEY_PLAYER_AMBIENT_INFINITE_ZOOM, true)
-        _playerAccentBackgroundEnabled.value = prefs.getBoolean(KEY_PLAYER_ACCENT_BACKGROUND_ENABLED, !ambientEnabled)
+        _playerAccentBackgroundEnabled.value = prefs.getBoolean(KEY_PLAYER_ACCENT_BACKGROUND_ENABLED, false)
         _playerArtworkColorIgnoreTheme.value = prefs.getBoolean(KEY_PLAYER_ARTWORK_COLOR_IGNORE_THEME, true)
-        // Normalize legacy state: ambient and accent cannot both be on — ambient wins.
+        // Normalize legacy state: ambient and accent cannot both be on — ambient blur always wins by default.
         if (_playerAmbientBackdropEnabled.value && _playerAccentBackgroundEnabled.value) {
             _playerAccentBackgroundEnabled.value = false
             prefs.edit { putBoolean(KEY_PLAYER_ACCENT_BACKGROUND_ENABLED, false) }
         }
         if (!_playerAmbientBackdropEnabled.value && !_playerAccentBackgroundEnabled.value) {
-            _playerAccentBackgroundEnabled.value = true
-            prefs.edit { putBoolean(KEY_PLAYER_ACCENT_BACKGROUND_ENABLED, true) }
+            _playerAmbientBackdropEnabled.value = true
+            prefs.edit { putBoolean(KEY_PLAYER_AMBIENT_BACKDROP_ENABLED, true) }
         }
         _playerMergeControlsToBottom.value = prefs.getBoolean(KEY_PLAYER_MERGE_CONTROLS_TO_BOTTOM, true)
         _materialTopActions.value = chromahub.rhythm.app.shared.presentation.screens.player.MaterialPlayerControlsPolicy.sanitizeCenterOrder(

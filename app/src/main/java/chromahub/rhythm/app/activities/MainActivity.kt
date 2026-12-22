@@ -379,125 +379,26 @@ class MainActivity : AppCompatActivity() {
                     }
 
                     Box(modifier = Modifier.fillMaxSize()) {
-                        AnimatedVisibility(
-                            visible = isInitialized,
-                            enter = fadeIn(animationSpec = tween(1000, easing = androidx.compose.animation.core.EaseOutCubic)) + 
-                                   scaleIn(initialScale = 0.92f, animationSpec = tween(1000, easing = androidx.compose.animation.core.EaseOutCubic)),
-                        ) {
-                            PermissionHandler(
-                                onPermissionsGranted = {
-                                    // RhythmNavigation handles mode switching between Local and Streaming
-                                    RhythmNavigation(
-                                        musicViewModel = musicViewModel,
-                                        themeViewModel = themeViewModel,
-                                        streamingMusicViewModel = streamingMusicViewModel
-                                    )
-                                },
-                                themeViewModel = themeViewModel,
-                                appSettings = appSettings,
-                                isLoading = isLoading,
-                                isInitializingApp = isInitializingApp,
-                                onSetIsLoading = { isLoading = it },
-                                onSetIsInitializingApp = { isInitializingApp = it },
-                                musicViewModel = musicViewModel,
-                                streamingViewModel = streamingMusicViewModel,
-                                showMediaScanLoader = showMediaScanLoader,
-                                onShowMediaScanLoaderChange = { showMediaScanLoader = it }
-                            )
-                        }
-                        
-                        AnimatedVisibility(
-                            visible = !isInitialized,
-                            exit = fadeOut(animationSpec = tween(600, easing = androidx.compose.animation.core.EaseInCubic))
-                        ) {
-                            Box(modifier = Modifier.fillMaxSize()) {
-
-                                Row(
-                                    modifier = Modifier.align(Alignment.Center),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    InitializationLoader(modifier = Modifier.size(64.dp))
-
-                                    Text(
-                                        text = stringResource(R.string.mainactivity_preparing),
-                                        style = MaterialTheme.typography.headlineMedium.copy(
-                                            fontWeight = FontWeight.Medium
-                                        ),
-                                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f)
-                                    )
-                                }
-
-                                // App logo, name and tagline at the bottom (matches splash branding)
-                                Column(
-                                    modifier = Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .padding(bottom = 96.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Image(
-                                            painter = painterResource(id = R.drawable.rhythm_splash_logo),
-                                            contentDescription = stringResource(R.string.cd_rhythm_logo),
-                                            modifier = Modifier.size(56.dp)
-                                        )
-                                        Text(
-                                            text = stringResource(
-                                                if (appMode == "STREAMING") R.string.streaming_integration_title else R.string.common_rhythm
-                                            ),
-                                            style = MaterialTheme.typography.headlineSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-
-                                    Text(
-                                        text = stringResource(R.string.splash_tagline),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                                    )
-
-                                    val preparingScanText = remember(isStreamingMode, scanProgress, streamingSyncProgress, streamingServiceName) {
-                                         if (isStreamingMode) {
-                                             when (streamingSyncProgress.stage) {
-                                                 StreamingSyncStage.Syncing -> {
-                                                     if (streamingSyncProgress.total > 0) {
-                                                         "Syncing $streamingServiceName: ${streamingSyncProgress.current} / ${streamingSyncProgress.total}"
-                                                     } else if (streamingSyncProgress.songsCount > 0) {
-                                                         "Syncing $streamingServiceName: ${streamingSyncProgress.songsCount} tracks"
-                                                     } else {
-                                                         "Connecting to $streamingServiceName…"
-                                                     }
-                                                 }
-                                                 StreamingSyncStage.Error -> "Sync error"
-                                                 StreamingSyncStage.Complete, StreamingSyncStage.Idle -> null
-                                             }
-                                         } else {
-                                             when (scanProgress.stage) {
-                                                 is ScanPhase.Songs -> if (scanProgress.total > 0) "Scanning media: ${scanProgress.current} / ${scanProgress.total}" else "Scanning media…"
-                                                 is ScanPhase.Incremental -> if (scanProgress.total > 0) "Checking new files: ${scanProgress.current} / ${scanProgress.total}" else "Checking for new music…"
-                                                 is ScanPhase.SavingDb -> "Saving database…"
-                                                 is ScanPhase.Error -> "Scan error"
-                                                 is ScanPhase.PermissionDenied -> "Permission required"
-                                                 is ScanPhase.Complete, is ScanPhase.Idle -> null
-                                             }
-                                         }
-                                     }
-
-                                    if (!preparingScanText.isNullOrBlank()) {
-                                        Text(
-                                            text = preparingScanText,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        // Launch straight into the app — media scanning runs silently in the background.
+                        PermissionHandler(
+                            onPermissionsGranted = {
+                                RhythmNavigation(
+                                    musicViewModel = musicViewModel,
+                                    themeViewModel = themeViewModel,
+                                    streamingMusicViewModel = streamingMusicViewModel
+                                )
+                            },
+                            themeViewModel = themeViewModel,
+                            appSettings = appSettings,
+                            isLoading = isLoading,
+                            isInitializingApp = isInitializingApp,
+                            onSetIsLoading = { isLoading = it },
+                            onSetIsInitializingApp = { isInitializingApp = it },
+                            musicViewModel = musicViewModel,
+                            streamingViewModel = streamingMusicViewModel,
+                            showMediaScanLoader = false,
+                            onShowMediaScanLoaderChange = { showMediaScanLoader = false }
+                        )
 
                         // Beta Program Popup
                         BetaProgramPopup(
@@ -596,7 +497,7 @@ class MainActivity : AppCompatActivity() {
                         }
 
                         AnimatedVisibility(
-                            visible = showMediaScanLoader,
+                            visible = false,
                             enter = fadeIn(animationSpec = tween(500)) + slideInVertically(initialOffsetY = { -it }),
                             exit = exitTransition,
                             modifier = Modifier

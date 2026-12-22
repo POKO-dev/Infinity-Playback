@@ -1,30 +1,24 @@
 /*
  * SPDX-FileCopyrightText: 2024-2026 Anjishnu Nandi <https://github.com/cromaguy>
+ * SPDX-FileCopyrightText: 2026 POKO-dev
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
 package chromahub.rhythm.app.shared.presentation.components.common
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
 /**
- * A [LoadingIndicator] that reflects the current theme's [primaryContainer] colour.
- *
- * Uses M3 expressive loading indicator with animated colour transitions.
+ * Minimal Infinity UI spinner replacing Material's morphing LoadingIndicator.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RhythmLoadingIndicator(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
-    LoadingIndicator(
+    InfinitySpinner(
         modifier = modifier,
-        color = MaterialTheme.colorScheme.onPrimaryContainer
+        color = MaterialTheme.colorScheme.onBackground,
     )
 }

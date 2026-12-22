@@ -135,10 +135,9 @@ fun StreamingServiceStateCard(
         }
 
         if (showProgressIndicator) {
-            androidx.compose.material3.LinearWavyProgressIndicator(
+            chromahub.rhythm.app.shared.presentation.components.common.InfinityLinearProgressBar(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(4.dp)
                     .padding(horizontal = 20.dp),
                 trackColor = androidx.compose.ui.graphics.Color.Transparent
             )

@@ -69,7 +69,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.material3.LinearWavyProgressIndicator
+import chromahub.rhythm.app.shared.presentation.components.common.InfinityLinearProgressBar
 import chromahub.rhythm.app.R
 import chromahub.rhythm.app.shared.presentation.components.common.MediaScanningLoader
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
@@ -305,8 +305,8 @@ fun MediaScanLoader(
                         Spacer(modifier = Modifier.height(24.dp))
                         
                         // Progress bar
-                        LinearWavyProgressIndicator(
-                            progress = { animatedProgress },
+                        InfinityLinearProgressBar(
+                            progress = animatedProgress,
                             modifier = Modifier.fillMaxWidth()
                         )
                         

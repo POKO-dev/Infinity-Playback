@@ -1,25 +1,29 @@
 /*
  * SPDX-FileCopyrightText: 2024-2026 Anjishnu Nandi <https://github.com/cromaguy>
+ * SPDX-FileCopyrightText: 2026 POKO-dev
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
 package chromahub.rhythm.app.shared.presentation.components.common
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -27,18 +31,12 @@ import androidx.compose.ui.unit.dp
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 
 /**
- * Shared cookie-cluster empty state.
- *
- * Displays a floating cluster of three expressive "cookie"-shaped icon chips (a large
- * main chip flanked by two smaller decorative chips) above a bold headline and an
- * optional supporting line. This is the canonical empty-state visual used by the
- * search screens (no-results), the queue / "add songs" bottom sheet, and Rhythm Stats,
- * so every empty state stays pixel-identical.
- *
- * The outer [modifier] is applied to the wrapping column, so callers can control
- * padding, alignment and animation without affecting the inner layout.
+ * Clean Infinity Rebound frosted glass empty state card (zero cookie/clover shapes).
  */
 @Composable
 fun ExpressiveCookieEmptyState(
@@ -48,90 +46,73 @@ fun ExpressiveCookieEmptyState(
     mainIcon: MaterialSymbolIcon = RhythmIcons.MusicNote,
     accentIcon: MaterialSymbolIcon = mainIcon,
     cornerIcon: MaterialSymbolIcon = mainIcon,
-    containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
-    contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer
+    containerColor: Color = Color.Unspecified,
+    contentColor: Color = Color.Unspecified,
 ) {
-    val cookieShape = rememberExpressiveShape("COOKIE_12")
-    val smallCookieShape = rememberExpressiveShape("COOKIE_6")
+    val palette = InfinityTokens.palette()
+    val iconTint = if (contentColor != Color.Unspecified && palette.isDark) {
+        palette.foreground.copy(alpha = 0.90f)
+    } else {
+        palette.foreground.copy(alpha = 0.88f)
+    }
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
+    InfinitySurface(
+        variant = InfinitySurfaceVariant.CARD,
+        shape = RoundedCornerShape(InfinityTokens.RadiusCard),
+        strongBorder = true,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp),
     ) {
-        Box(
-            modifier = Modifier.size(132.dp),
-            contentAlignment = Alignment.Center
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
-            Surface(
-                shape = smallCookieShape,
-                color = containerColor.copy(alpha = 0.45f),
+            val tileShape = RoundedCornerShape(InfinityTokens.RadiusControl)
+            Box(
                 modifier = Modifier
-                    .size(42.dp)
-                    .align(Alignment.TopStart)
-                    .offset(x = (-6).dp, y = 10.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                    Icon(
-                        imageVector = accentIcon,
-                        contentDescription = null,
-                        tint = contentColor.copy(alpha = 0.55f),
-                        modifier = Modifier.size(18.dp)
+                    .size(64.dp)
+                    .clip(tileShape)
+                    .background(
+                        if (palette.isDark) Color.White.copy(alpha = 0.08f)
+                        else Color.Black.copy(alpha = 0.05f),
+                        tileShape,
                     )
-                }
-            }
-            Surface(
-                shape = smallCookieShape,
-                color = containerColor.copy(alpha = 0.45f),
-                modifier = Modifier
-                    .size(34.dp)
-                    .align(Alignment.BottomEnd)
-                    .offset(x = 8.dp, y = (-6).dp)
+                    .border(
+                        BorderStroke(0.75.dp, palette.borderSubtle),
+                        tileShape,
+                    ),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                    Icon(
-                        imageVector = cornerIcon,
-                        contentDescription = null,
-                        tint = contentColor.copy(alpha = 0.55f),
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
+                Icon(
+                    imageVector = mainIcon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(30.dp),
+                )
             }
-            Surface(
-                shape = cookieShape,
-                color = containerColor,
-                shadowElevation = 6.dp,
-                modifier = Modifier.size(96.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                    Icon(
-                        imageVector = mainIcon,
-                        contentDescription = null,
-                        tint = contentColor,
-                        modifier = Modifier.size(44.dp)
-                    )
-                }
-            }
-        }
 
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center
-        )
-
-        if (subtitle != null) {
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = palette.foreground,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 32.dp)
             )
+
+            if (!subtitle.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.mutedForeground,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }

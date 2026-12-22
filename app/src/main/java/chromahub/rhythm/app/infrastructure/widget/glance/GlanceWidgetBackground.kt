@@ -33,7 +33,7 @@ internal fun CookieWidgetBackground(
     val widthDp = size.width.value.toInt().coerceAtLeast(1)
     val heightDp = size.height.value.toInt().coerceAtLeast(1)
     val bitmap = remember(widthDp, heightDp, uiMode) {
-        GlanceShapeBitmaps.create(context, widthDp, heightDp, MaterialShapes.Cookie12Sided)
+        GlanceShapeBitmaps.create(context, widthDp, heightDp, MaterialShapes.Circle)
     }
     Image(
         provider = ImageProvider(bitmap),
