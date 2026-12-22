@@ -1616,14 +1616,27 @@ class AppUpdaterViewModel(
                 }
             }
 
-        if (flavorAssets.isEmpty()) {
-            Log.w(tag, "No APK asset matched current flavor '$flavor' for release ${release.tag_name}")
+        val candidates = if (flavorAssets.isNotEmpty()) {
+            flavorAssets
+        } else {
+            Log.w(tag, "No APK asset matched current flavor '$flavor' for release ${release.tag_name}; falling back to any APK")
+            uploadedApks
+        }
+
+        if (candidates.isEmpty()) {
             return null
         }
 
-        return flavorAssets.firstOrNull { asset -> isUniversalApkName(asset.name) }
-            ?: flavorAssets.firstOrNull { asset -> !hasAbiSuffix(asset.name) }
-            ?: flavorAssets.firstOrNull()
+        val preferredAbi = Build.SUPPORTED_ABIS.firstOrNull()?.lowercase(Locale.ROOT)
+        if (!preferredAbi.isNullOrBlank()) {
+            candidates.firstOrNull { asset ->
+                asset.name.lowercase(Locale.ROOT).contains(preferredAbi)
+            }?.let { return it }
+        }
+
+        return candidates.firstOrNull { asset -> isUniversalApkName(asset.name) }
+            ?: candidates.firstOrNull { asset -> !hasAbiSuffix(asset.name) }
+            ?: candidates.firstOrNull()
     }
 
     private fun resolveUpdateSourceFlavor(): String =
