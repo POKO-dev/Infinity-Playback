@@ -135,10 +135,10 @@ class UiPreferencesStore(prefs: SharedPreferences) : PreferenceStoreBase(prefs) 
     private val _karaokeCanvasEnabled = BooleanPref("karaoke_canvas_enabled", true)
     private val _instrumentalBreakThresholdMs = LongPref("instrumental_break_threshold_ms", 8000L)
     private val _statusBarTickerEnabled = BooleanPref("status_bar_ticker_lyrics_enabled", false)
-    private val _rhythmThemesMode = StringPref("rhythm_themes_mode", "AUTO")
-    private val _rhythmThemesSelectedId = StringPref("rhythm_themes_selected_id", "doom")
+    private val _rhythmThemesMode = StringPref("rhythm_themes_mode", "OFF")
+    private val _rhythmThemesSelectedId = StringPref("rhythm_themes_selected_id", "")
     private val _rhythmThemesBlendMode = StringPref("rhythm_themes_blend_mode", "FULL_PALETTE")
-    private val _rhythmThemesEffectsEnabled = BooleanPref("rhythm_themes_effects_enabled", true)
+    private val _rhythmThemesEffectsEnabled = BooleanPref("rhythm_themes_effects_enabled", false)
 
     val agslFluidBackdropEnabled = _agslFluidBackdropEnabled.state
     val karaokeCanvasEnabled = _karaokeCanvasEnabled.state

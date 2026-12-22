@@ -164,10 +164,10 @@ class ExternalPlaybackActivity : ComponentActivity() {
                 extractedAlbumColorsJson = extractedAlbumColors,
                 expressiveColors = expressiveColors,
                 themeIntensity = themeIntensity,
-                enableDynamicEventTheme = true,
+                enableDynamicEventTheme = false,
                 enableThemeEffects = false,
-                dynamicThemeMode = rhythmThemesMode,
-                dynamicThemeSelectedId = rhythmThemesSelectedId,
+                dynamicThemeMode = "OFF",
+                dynamicThemeSelectedId = "",
                 dynamicThemeBlendMode = rhythmThemesBlendMode
             ) {
                 ExternalPlaybackBottomSheet(

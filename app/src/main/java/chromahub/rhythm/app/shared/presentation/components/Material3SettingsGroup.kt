@@ -330,14 +330,14 @@ fun Material3SettingsGroup(
                 val shape = when {
                     lastItemShape != null && isLast -> lastItemShape
                     itemShape != null -> itemShape
-                    items.size == 1 -> RoundedCornerShape(24.dp)
+                    items.size == 1 -> RoundedCornerShape(20.dp)
                     index == 0 -> RoundedCornerShape(
-                        topStart = 24.dp, topEnd = 24.dp,
+                        topStart = 20.dp, topEnd = 20.dp,
                         bottomStart = 6.dp, bottomEnd = 6.dp
                     )
                     isLast -> RoundedCornerShape(
                         topStart = 6.dp, topEnd = 6.dp,
-                        bottomStart = 24.dp, bottomEnd = 24.dp
+                        bottomStart = 20.dp, bottomEnd = 20.dp
                     )
                     else -> RoundedCornerShape(6.dp)
                 }
@@ -424,16 +424,9 @@ private fun Material3SettingsItemRow(
 
     val itemPalette = item.palette ?: fallbackPalette
 
-    val defaultIconBg = when {
-        item.palette != null -> item.palette.containerColor(isDark)
-        fallbackPalette != null -> fallbackPalette.containerColor(isDark)
-        else -> MaterialTheme.colorScheme.secondaryContainer
-    }
-    val defaultIconTint = when {
-        item.palette != null -> item.palette.iconTintColor(isDark)
-        fallbackPalette != null -> fallbackPalette.iconTintColor(isDark)
-        else -> MaterialTheme.colorScheme.onSecondaryContainer
-    }
+    val infPalette = InfinityTokens.palette()
+    val defaultIconBg = if (infPalette.isDark) Color.White.copy(alpha = 0.08f) else Color(0xFF101218).copy(alpha = 0.06f)
+    val defaultIconTint = if (item.isHighlighted) infPalette.accent else infPalette.foreground
 
     // Infinity UI calibrated press compression
     val scale by animateFloatAsState(
@@ -492,9 +485,10 @@ private fun Material3SettingsItemRow(
         } else item.icon?.let { icon ->
             Surface(
                 modifier = Modifier.size(40.dp),
-                shape = item.iconShape ?: fallbackShape,
+                shape = RoundedCornerShape(12.dp),
                 color = iconBgColor,
-                tonalElevation = if (item.isHighlighted) 2.dp else 0.dp
+                border = BorderStroke(0.75.dp, infPalette.borderSubtle),
+                tonalElevation = 0.dp
             ) {
                 Box(
                     contentAlignment = Alignment.Center,

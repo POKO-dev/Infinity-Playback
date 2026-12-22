@@ -525,7 +525,7 @@ fun <K> InfinitySegmentedRail(
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
 
-    val pillHeight = if (compact) 32.dp else 38.dp
+    val pillHeight = if (compact) 38.dp else 44.dp
     val trackPadPx = with(density) { 4.dp.toPx() }
     val bounds = remember { mutableStateMapOf<Any?, Pair<Float, Float>>() }
     val activeBounds = bounds[selected]
@@ -674,7 +674,18 @@ fun <K> InfinitySegmentedRail(
                         .width(with(density) { targetW.toDp() })
                         .height(pillHeight)
                         .clip(CircleShape)
-                        .background(palette.primary, CircleShape),
+                        .background(
+                            if (palette.isDark) Color.White.copy(alpha = 0.16f) else Color.White,
+                            CircleShape,
+                        )
+                        .border(
+                            BorderStroke(
+                                0.75.dp,
+                                if (palette.isDark) Color.White.copy(alpha = 0.24f)
+                                else Color(0xFF101218).copy(alpha = 0.12f),
+                            ),
+                            CircleShape,
+                        ),
                 )
             }
 
@@ -687,9 +698,9 @@ fun <K> InfinitySegmentedRail(
                     val isSelected = item.id == selected
                     val textColor by animateColorAsState(
                         targetValue = when {
-                            isSelected -> palette.onPrimary
+                            isSelected -> palette.foreground
                             item.disabled -> palette.foreground.copy(alpha = 0.35f)
-                            else -> palette.foreground.copy(alpha = 0.78f)
+                            else -> palette.foreground.copy(alpha = 0.72f)
                         },
                         animationSpec = InfinityMotion.fastTween(),
                         label = "inf_seg_label_tint",
@@ -712,9 +723,9 @@ fun <K> InfinitySegmentedRail(
                                 performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
                                 onSelect(item.id)
                             }
-                            .padding(horizontal = if (compact) 11.dp else 14.dp)
+                            .padding(horizontal = if (compact) 14.dp else 18.dp)
                             .zIndex(1f),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (item.icon != null) {
@@ -722,14 +733,14 @@ fun <K> InfinitySegmentedRail(
                                 icon = item.icon,
                                 contentDescription = null,
                                 tint = textColor,
-                                modifier = Modifier.size(if (compact) 13.dp else 15.dp),
+                                modifier = Modifier.size(if (compact) 15.dp else 18.dp),
                             )
                         }
                         Text(
                             text = item.label,
                             color = textColor,
-                            fontSize = if (compact) 12.sp else 13.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontSize = if (compact) 13.sp else 14.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,
@@ -867,9 +878,9 @@ fun <K> InfinitySubSegmentedRail(
                                 performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
                                 onSelect(item.id)
                             }
-                            .padding(horizontal = 11.dp)
+                            .padding(horizontal = 15.dp)
                             .zIndex(1f),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (item.icon != null) {
@@ -877,14 +888,14 @@ fun <K> InfinitySubSegmentedRail(
                                 icon = item.icon,
                                 contentDescription = null,
                                 tint = fg,
-                                modifier = Modifier.size(12.dp),
+                                modifier = Modifier.size(14.dp),
                             )
                         }
                         Text(
                             text = item.label,
                             color = fg,
-                            fontSize = 11.5.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            fontSize = 13.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,

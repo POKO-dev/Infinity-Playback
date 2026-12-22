@@ -1050,16 +1050,44 @@ fun LibraryScreen(
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = InfinityTokens.palette().background,
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         topBar = {
-            Column(
-                modifier = Modifier.onGloballyPositioned { coordinates ->
-                    if (scrollBehavior.state.heightOffset == 0f || expandedHeaderHeight == 0) {
-                        expandedHeaderHeight = coordinates.size.height - scrollBehavior.state.heightOffset.toInt()
-                    }
+            val libPalette = InfinityTokens.palette()
+            val heroArtUri = currentSong?.artworkUri ?: filteredSongs.firstOrNull()?.artworkUri
+            Box(modifier = Modifier.fillMaxWidth()) {
+                if (heroArtUri != null) {
+                    AsyncImage(
+                        model = ImageRequest.Builder(context)
+                            .data(heroArtUri)
+                            .crossfade(350)
+                            .build(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .matchParentSize()
+                            .graphicsLayer { alpha = if (libPalette.isDark) 0.38f else 0.18f },
+                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    0f to libPalette.background.copy(alpha = 0.25f),
+                                    0.58f to libPalette.background.copy(alpha = 0.72f),
+                                    1f to libPalette.background,
+                                )
+                            ),
+                    )
                 }
-            ) {
-                Spacer(modifier = Modifier.height(5.dp))
+                Column(
+                    modifier = Modifier.onGloballyPositioned { coordinates ->
+                        if (scrollBehavior.state.heightOffset == 0f || expandedHeaderHeight == 0) {
+                            expandedHeaderHeight = coordinates.size.height - scrollBehavior.state.heightOffset.toInt()
+                        }
+                    }
+                ) {
+                    Spacer(modifier = Modifier.height(5.dp))
                 
                 LargeTopAppBar(
                 navigationIcon = { },
@@ -1067,18 +1095,32 @@ fun LibraryScreen(
                     val collapsedFraction = scrollBehavior.state.collapsedFraction
                     val fontSize = (24 + (32 - 24) * (1 - collapsedFraction)).sp
 
-                    Text(
-                        text = if (isStreamingMode && streamingServiceConnected && streamingServiceName.isNotBlank()) {
-                            "$streamingServiceName ${context.getString(R.string.library_title)}"
-                        } else {
-                            context.getString(R.string.library_title)
-                        },
-                        style = MaterialTheme.typography.headlineLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = fontSize
-                        ),
-                        modifier = Modifier.padding(start = 14.dp)
-                    )
+                    Column(modifier = Modifier.padding(start = 14.dp)) {
+                        Text(
+                            text = if (isStreamingMode && streamingServiceConnected && streamingServiceName.isNotBlank()) {
+                                "$streamingServiceName ${context.getString(R.string.library_title)}"
+                            } else {
+                                context.getString(R.string.library_title)
+                            },
+                            style = MaterialTheme.typography.headlineLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = fontSize
+                            ),
+                        )
+                        if (collapsedFraction < 0.45f && filteredSongs.isNotEmpty() && visibleTabIds.getOrNull(selectedTabIndex) == "SONGS") {
+                            val totalMin = remember(filteredSongs) {
+                                filteredSongs.sumOf { it.duration.coerceAtLeast(0L) } / 60_000L
+                            }
+                            val hrs = totalMin / 60L
+                            val mins = totalMin % 60L
+                            val durationLabel = if (hrs > 0L) "${hrs}h ${mins}m" else "${mins}m"
+                            Text(
+                                text = "${filteredSongs.size} songs  $durationLabel",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = InfinityTokens.palette().mutedForeground,
+                            )
+                        }
+                    }
                 },
                 actions = {
                     val currentTabId = visibleTabIds.getOrNull(selectedTabIndex)
@@ -1538,6 +1580,7 @@ fun LibraryScreen(
                 modifier = Modifier.padding(horizontal = 8.dp)
             )
             }
+            }
         },
         bottomBar = {},
         floatingActionButton = {
@@ -1612,8 +1655,8 @@ fun LibraryScreen(
                         HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
                         showLibraryTabOrderSheet = true
                     },
-                    size = 44.dp,
-                    iconSize = 18.dp
+                    size = 50.dp,
+                    iconSize = 20.dp
                 )
             }
 

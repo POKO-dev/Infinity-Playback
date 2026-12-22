@@ -121,12 +121,12 @@ object InfinityTokens {
     val BottomDockBottomInset: Dp = 10.dp
 
     // Mini-player capsule geometry
-    val MiniPlayerHeight: Dp = 58.dp
-    val MiniPlayerArtSize: Dp = 42.dp
+    val MiniPlayerHeight: Dp = 62.dp
+    val MiniPlayerArtSize: Dp = 44.dp
 
-    // Segmented controls & sub-segments
+    // Segmented controls & sub-segments (true Infinity Rebound scale)
     val SegmentedRadius: Dp = 999.dp
-    val SubSegmentHeight: Dp = 32.dp
+    val SubSegmentHeight: Dp = 40.dp
     val SheetHandleWidth: Dp = 36.dp
     val SheetHandleHeight: Dp = 4.dp
 

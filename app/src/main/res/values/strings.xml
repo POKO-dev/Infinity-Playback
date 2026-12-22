@@ -3,10 +3,10 @@
 <string name="home">Home</string>
     <string name="library">Library</string>
     <string name="search">Search</string>
-<string name="media3_notification_channel_name">Rhythm Now Playing</string>
+<string name="media3_notification_channel_name">Infinity Now Playing</string>
     <string name="media3_notification_channel_description">Foreground playback controls, seek actions, and album artwork</string>
     <string name="widget_description_glance">See what\'s playing and control your music from your home screen — play, pause, skip, and more.</string>
-    <string name="widget_name_glance">Rhythm Music</string>
+    <string name="widget_name_glance">Infinity Playback</string>
     <string name="unknown_artist">Unknown artist</string>
     <string name="play_pause">Play/Pause</string>
 <string name="settings_widget">Widget</string>
@@ -22,12 +22,12 @@
 <string name="settings_notifications">Notifications</string>
     <string name="settings_notifications_library_group">Library &amp; Sync</string>
     <string name="settings_notifications_updates_group">App Updates</string>
-    <string name="settings_notifications_rhythm_guard_group">Rhythm Guard Safety</string>
+    <string name="settings_notifications_rhythm_guard_group">Safety Alerts</string>
     <string name="settings_notifications_rhythm_pulse_group">Listening Highlights &amp; Tips</string>
     <string name="settings_notifications_system_group">System Controls</string>
     <string name="settings_library_operations_notifications">Library &amp; Backups</string>
     <string name="settings_library_operations_notifications_desc">Alerts for scans and backups</string>
-    <string name="settings_update_notifications_merged_desc">Alert when new Rhythm updates are ready</string>
+    <string name="settings_update_notifications_merged_desc">Alert when new Infinity Playback updates are ready</string>
     <string name="settings_rhythm_guard_alert_notifications">Hearing Safety Warnings</string>
     <string name="settings_rhythm_guard_alert_notifications_desc">Alert when listening exceeds safe limits</string>
     <string name="settings_rhythm_guard_timer_notifications">Listening Break Assistant</string>
@@ -147,7 +147,7 @@
 <string name="operation_exporting_playlists">Backing up your custom playlists…</string>
     <string name="operation_exporting_playlists_location">Backing up playlists to storage…</string>
     <string name="operation_importing_playlist">Importing playlist file…</string>
-    <string name="notification_operations_channel_name">Rhythm Library Sync</string>
+    <string name="notification_operations_channel_name">Library Sync</string>
     <string name="notification_operations_channel_desc">Progress notifications for library scanning, indexing, and playlist backups</string>
     <string name="notification_media_scan_title">Library Scan &amp; Indexing</string>
     <string name="notification_media_scan_stage_songs">Scanning storage for audio files…</string>
@@ -177,19 +177,19 @@
         <item quantity="other">Successfully imported \"%1$s\" (%2$d tracks).</item>
     </plurals>
     <string name="notification_playlist_import_failed">Playlist import failed. Verify the file format.</string>
-    <string name="notification_updater_channel_name">Rhythm System Updates</string>
+    <string name="notification_updater_channel_name">Infinity Playback Updates</string>
     <string name="notification_updater_channel_desc">Download progress and release alerts for app updates</string>
-    <string name="notification_updater_title">Rhythm Software Update</string>
+    <string name="notification_updater_title">Software Update</string>
     <string name="notification_updater_downloading">Downloading update: %1$d%%</string>
     <string name="notification_updater_download_complete">Update ready to install. Tap to proceed.</string>
     <string name="notification_updater_available_title">New Update Available</string>
-    <string name="notification_updater_available_text">A new version of Rhythm is available.</string>
-    <string name="notification_sleep_timer_channel_name">Rhythm Sleep Assistant</string>
+    <string name="notification_updater_available_text">A new version of Infinity Playback is available.</string>
+    <string name="notification_sleep_timer_channel_name">Sleep Assistant</string>
     <string name="notification_sleep_timer_channel_desc">Countdowns and status alerts for active sleep timers</string>
     <string name="notification_sleep_timer_title">Sleep Timer Active</string>
     <string name="notification_sleep_timer_pause_in">Pausing playback in %1$s</string>
     <string name="notification_sleep_timer_stop_in">Stopping playback in %1$s</string>
-<string name="notification_streaming_channel_name">Rhythm Cloud Services</string>
+<string name="notification_streaming_channel_name">Cloud Services</string>
     <string name="notification_streaming_channel_desc">Connection status and sync progress for online music services</string>
 <string name="notification_streaming_auth_title">Cloud Service Connected</string>
     <string name="notification_streaming_auth_connected">%1$s connected. Library syncing in background.</string>
@@ -341,7 +341,7 @@
     <string name="settings_about_report_bug">Report Bug or Suggest Feature</string>
 
 <string name="status_disabled">Disabled</string>
-<string name="home_title">Rhythm</string>
+<string name="home_title">Home</string>
     <string name="home_settings_cd">Settings</string>
     <string name="home_no_featured_albums">No Featured Albums</string>
     <string name="home_no_featured_albums_desc">Add some albums to your library to see featured content</string>
@@ -362,7 +362,7 @@
     <string name="home_recommended_subtitle">Based on your listening history</string>
     <string name="home_no_recommendations">No Recommendations</string>
     <string name="home_no_recommendations_desc">Listen to some music to get personalized recommendations</string>
-<string name="home_listening_stats">Your Rhythm Stats</string>
+<string name="home_listening_stats">Your Listening Stats</string>
 
 <string name="home_recently_played">Recently Played</string>
     <string name="home_recently_played_subtitle">Continue your musical journey</string>
@@ -411,7 +411,7 @@
     <string name="sort_date_created">Date Created</string>
     <string name="sort_song_count">Song Count</string>
 <string name="storage_permission_required">Storage Permission Required</string>
-    <string name="storage_permission_desc">To browse your music files and explore your device\'s storage, Rhythm needs permission to access your files and media.</string>
+    <string name="storage_permission_desc">To browse your music files and explore your device\'s storage, Infinity Playback needs permission to access your files and media.</string>
     <string name="storage_permission_audio_only">This allows access only to audio files and folders containing music.</string>
 <string name="player_loading_lyrics">Loading lyrics…</string>
     <string name="player_queue">Queue</string>
@@ -426,10 +426,10 @@
     <string name="search_recent_searches">Recent Searches</string>
     <string name="search_browse_by_genre">Browse by Genre</string>
 <string name="ui_dismiss">Dismiss</string>
-<string name="common_rhythm">Rhythm</string>
+<string name="common_rhythm">Infinity Playback</string>
     <string name="common_home">Home</string>
     <string name="common_library">Library</string>
-<string name="splash_tagline">Your Music, Your Rhythm</string>
+<string name="splash_tagline">Obsidian Glass Audio</string>
     <string name="splash_ready">Ready to groove!</string>
 
 <string name="nav_no_matching_songs">No matching songs found</string>
@@ -457,7 +457,7 @@
     <string name="updates_channel_nightly_desc">Receive bleeding-edge nightly builds compiled from the main branch.</string>
     <string name="updates_no_nightly_builds">No nightly builds are available right now</string>
     <string name="onboarding_welcome_to">Welcome to</string>
-    <string name="onboarding_welcome_subtitle">Your Music, Your Rhythm</string>
+    <string name="onboarding_welcome_subtitle">Obsidian Glass Audio</string>
     <string name="onboarding_get_started">Get Started</string>
     <string name="onboarding_android13_notice">Android 13+ Notice</string>
     <string name="onboarding_android13_desc">On newer Android versions, you\'ll see multiple permission requests. Please grant access to audio files and notifications for the best experience.</string>
@@ -481,15 +481,15 @@
     <string name="onboarding_library_how_works">How Library Organization Works</string>
     <string name="onboarding_library_1">Customize tab order in Library for quick access to your favorites</string>
     <string name="onboarding_library_2">Create and manage playlists directly from the Library screen</string>
-    <string name="onboarding_theme_title">Make Rhythm Yours</string>
-    <string name="onboarding_theme_desc">Pick where colours come from and how Rhythm looks.</string>
+    <string name="onboarding_theme_title">Make It Yours</string>
+    <string name="onboarding_theme_desc">Pick how Infinity Playback looks and feels.</string>
     <string name="onboarding_more_tuner">More Customization in Settings</string>
     <string name="onboarding_tuner_1">Custom color schemes and album art color extraction</string>
     <string name="onboarding_tuner_2">Font customization and typography settings</string>
     <string name="onboarding_rhythm_guard_title">Protect Your Hearing</string>
     <string name="onboarding_rhythm_guard_desc">Set safe listening limits with age-aware defaults.</string>
-    <string name="onboarding_rhythm_guard_mode_title">Rhythm Guard Mode</string>
-    <string name="onboarding_rhythm_guard_age_hint">Age profile helps Rhythm Guard recommend safer listening limits.</string>
+    <string name="onboarding_rhythm_guard_mode_title">Hearing Safety Mode</string>
+    <string name="onboarding_rhythm_guard_age_hint">Age profile helps recommend safer listening limits.</string>
     <string name="onboarding_rhythm_guard_tip_1">Automatic applies age-aware limits and volume warnings.</string>
     <string name="onboarding_rhythm_guard_tip_3">Manual lets you set the volume cap and daily limit yourself.</string>
     <string name="onboarding_step_progress">%1$d of %2$d</string>
@@ -567,7 +567,7 @@
     <string name="onboarding_media_scan_whitelist">Whitelist Mode: Show only songs from selected folders</string>
     
     <string name="onboarding_complete_title">You\'re All Set!</string>
-    <string name="onboarding_complete_desc">Rhythm is ready. Here is what to try first.</string>
+    <string name="onboarding_complete_desc">Infinity Playback is ready. Here is what to try first.</string>
     <string name="onboarding_settings_change">All settings can be changed anytime in Settings</string>
 <string name="onboarding_back">Back</string>
     <string name="onboarding_next">Next</string>
@@ -582,8 +582,8 @@
     <string name="onboarding_grant_permissions">Grant Permissions</string>
     <string name="onboarding_permissions_granted_desc">Access granted. You are ready to continue.</string>
     <string name="onboarding_redirect_settings_desc">Grant the permissions in Android settings to continue.</string>
-    <string name="onboarding_rationale_desc">Rhythm needs these permissions to play your music.</string>
-    <string name="onboarding_permissions_required_desc">Rhythm needs access to your music and notifications.</string>
+    <string name="onboarding_rationale_desc">Infinity Playback needs these permissions to play your music.</string>
+    <string name="onboarding_permissions_required_desc">Infinity Playback needs access to your music and notifications.</string>
     <string name="onboarding_permission_music_title">Music Library Access</string>
     <string name="onboarding_permission_music_desc">Read your local music files and display them in the app</string>
     <string name="onboarding_permission_bluetooth_title">Bluetooth Connectivity</string>
@@ -594,9 +594,9 @@
     <string name="onboarding_permission_tip_1">Music access is required. Notifications can be granted later.</string>
     <string name="onboarding_permission_tip_2">You can change any permission later in Android settings.</string>
 <string name="onboarding_default_screen_title">Default Landing Screen</string>
-    <string name="onboarding_default_screen_desc">Choose which screen opens when you launch Rhythm</string>
+    <string name="onboarding_default_screen_desc">Choose which screen opens when you launch Infinity Playback</string>
     <string name="onboarding_system_volume_title">System Volume Control</string>
-    <string name="onboarding_system_volume_desc">Allow your device\'s physical volume buttons to control Rhythm\'s playback volume.</string>
+    <string name="onboarding_system_volume_desc">Allow your device\'s physical volume buttons to control playback volume.</string>
     <string name="onboarding_auto_queue_title">Auto Add to Queue</string>
     <string name="onboarding_auto_queue_desc">Automatically create a contextual queue from the album/artist when playing a song.</string>
     <string name="onboarding_show_lyrics_title">Show Lyrics</string>
@@ -605,7 +605,7 @@
     <string name="onboarding_lyrics_source_desc">Choose which lyrics source to try first (with automatic fallback to others)</string>
 
     <string name="onboarding_player_theme_title">Playback &amp; Mini Player Themes</string>
-    <string name="onboarding_player_theme_desc">Pick the Rhythm or Expressive look for player and mini player.</string>
+    <string name="onboarding_player_theme_desc">Pick your preferred player and mini-player style.</string>
 <string name="onboarding_update_check_failed">Update Check Failed</string>
     <string name="onboarding_ready_to_install">Ready to Install</string>
     <string name="onboarding_downloading_update">Downloading Update</string>
@@ -616,7 +616,7 @@
     <string name="onboarding_enable_updates_title">Enable Updates</string>
     <string name="onboarding_enable_updates_desc">Allow the app to check for and download updates</string>
     <string name="onboarding_periodic_check_title">Periodic Check</string>
-    <string name="onboarding_periodic_check_desc">Check for updates from Rhythm\'s GitHub repo automatically</string>
+    <string name="onboarding_periodic_check_desc">Check for updates from Infinity Playback\'s GitHub repo automatically</string>
     <string name="onboarding_update_notifications_title">Update Notifications</string>
     <string name="onboarding_update_notifications_desc">Get notified when new versions are available</string>
     <string name="onboarding_check_interval_desc">How often to check for updates</string>
@@ -664,7 +664,7 @@
     <string name="onboarding_integration_wikipedia_desc">Album metadata and artist descriptions</string>
     <string name="onboarding_integrations_info_title">Privacy Note</string>
     <string name="onboarding_integrations_info_desc">These features send limited data (song titles, artists) to external services. Your personal data and music files stay on your device. You can enable or disable these at any time in Settings.</string>
-<string name="onboarding_stats_title">Rhythm Stats</string>
+<string name="onboarding_stats_title">Listening Stats</string>
     <string name="onboarding_stats_desc">See your listening time, top songs and artists.</string>
     <string name="onboarding_stats_show_home">Show Stats on Home</string>
     <string name="onboarding_stats_show_home_desc">Display a listening stats widget on your home screen</string>
@@ -734,7 +734,7 @@
     <string name="lyrics_editor_short">Editor</string>
     <string name="lyrics_settings_short">Settings</string>
 <string name="song_info_title">Song Information</string>
-    <string name="rhythm_stats">Rhythm Stats</string>
+    <string name="rhythm_stats">Listening Stats</string>
     <string name="file_info">File Info</string>
 <string name="add_to_playlists">Add to Playlists</string>
     <string name="playlist_create_new">Create New Playlist</string>
@@ -746,7 +746,7 @@
     <string name="backup_all_settings_placeholder">All settings, playlists, themes, and library customization</string>
     <string name="backup_restore_tap_placeholder">Restore from files or clipboard with one tap</string>
     <string name="backup_local_storage_placeholder">Backups stored locally on your device for privacy</string>
-    <string name="external_services_desc">Toggle which integrations Rhythm uses for lyrics, artist images, and animated album art. Disable the ones you don\'t need to reduce data usage.</string>
+    <string name="external_services_desc">Toggle which integrations Infinity Playback uses for lyrics, artist images, and dynamic covers.</string>
     <string name="lyrics_source_priority_title">Lyrics Source Priority</string>
     <string name="queue_action_title">Adding a song</string>
     <string name="queue_action_choose">What should happen to the current queue?</string>
@@ -761,7 +761,7 @@
 <string name="updates_disabled_message">App updates have been disabled in settings</string>
     <string name="updates_auto_disabled">Automatic update checking is disabled. You can still check manually.</string>
     <string name="updates_up_to_date_message">You are up to date!</string>
-    <string name="updates_check_frequency">How often should Rhythm check for updates?</string>
+    <string name="updates_check_frequency">How often should Infinity Playback check for updates?</string>
     <string name="updates_experimental_coming">More experimental features coming soon in future updates</string>
     <string name="settings_interval_every_48_hours">Every 48 hours</string>
     <string name="settings_interval_every_72_hours">Every 72 hours</string>
@@ -910,7 +910,7 @@
     <string name="updates_enable_auto_check">Auto-check</string>
     <string name="updates_channel_title">Update Channel</string>
     <string name="updates_source_title">Update Source</string>
-    <string name="updates_source_desc">Choose which release family Rhythm should use for OTA updates.</string>
+    <string name="updates_source_desc">Choose which release channel Infinity Playback uses for updates.</string>
     <string name="updates_source_installed">Match Installed Build</string>
     <string name="updates_source_installed_label">Installed Build</string>
     <string name="updates_source_github_label">GitHub Builds</string>
@@ -945,7 +945,7 @@
     <string name="cd_no_song_playing">No song playing</string>
     <string name="cd_search">Search</string>
     <string name="cd_view_all">View all</string>
-    <string name="cd_rhythm_splash">Rhythm</string>
+    <string name="cd_rhythm_splash">Infinity Playback</string>
     <string name="cd_remove_from_playlist">Remove from playlist</string>
     <string name="cd_change_language">Change Language</string>
     <string name="cd_open_settings">Open</string>
@@ -994,14 +994,14 @@
     <string name="bottomsheet_irreversible">Irreversible Changes</string>
     <string name="bottomsheet_proceed">Proceed</string>
 
-<string name="service_app_updates">Rhythm Updater</string>
-    <string name="service_update_status">Rhythm Updater Status</string>
-    <string name="service_rhythm_pulse">Rhythm Tips</string>
-    <string name="service_rhythm_guard_alerts">Rhythm Guard Alerts</string>
-    <string name="service_rhythm_guard_timers">Rhythm Guard Timers</string>
-    <string name="service_rhythm_music">Rhythm Music</string>
+<string name="service_app_updates">Infinity Updater</string>
+    <string name="service_update_status">Infinity Updater Status</string>
+    <string name="service_rhythm_pulse">Listening Tips</string>
+    <string name="service_rhythm_guard_alerts">Hearing Safety Alerts</string>
+    <string name="service_rhythm_guard_timers">Hearing Safety Timers</string>
+    <string name="service_rhythm_music">Infinity Playback</string>
     <string name="service_update_status_desc">Status results for background update checks</string>
-    <string name="service_rhythm_pulse_desc">Friendly listening reminders and tips from Rhythm</string>
+    <string name="service_rhythm_pulse_desc">Optional listening reminders and tips</string>
     <string name="service_rhythm_guard_alerts_desc">Safety alerts from Rhythm Guard</string>
     <string name="service_rhythm_guard_timers_desc">Rhythm Guard break and timeout reminders</string>
     <string name="service_ready">Rhythm is ready.</string>
@@ -2547,10 +2547,10 @@
     <string name="player_artwork_color_ignore_theme">Adaptive Artwork Colors</string>
     <string name="player_artwork_color_ignore_theme_desc">Use album artwork colors while keeping Light or Dark mode</string>
     <string name="player_background_style">Player Background</string>
-    <string name="player_background_style_desc">Choose how the expressive player background is drawn</string>
+    <string name="player_background_style_desc">Choose how the player backdrop is drawn</string>
     <string name="player_material_background_style_desc">Choose clean surface or blurred album backdrop</string>
     <string name="player_background_style_default">Default</string>
-    <string name="player_background_style_ambient_rhythm_title">Rhythm Player Background</string>
+    <string name="player_background_style_ambient_rhythm_title">Player Background</string>
     <string name="player_background_style_accent">Accent</string>
     <string name="player_background_style_ambient">Ambient</string>
     <string name="player_merge_controls">Merge Lyrics &amp; Favorite into Bottom Bar</string>

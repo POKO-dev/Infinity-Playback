@@ -224,28 +224,22 @@ fun TunerSettingRow(item: SettingItem) {
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Icon container with expressive design
+        // Infinity Rebound smoked-glass icon tile (replaces pastel Material You circles)
         item.icon?.let { icon ->
-            Surface(
-                modifier = Modifier.size(40.dp),
-                shape = RoundedCornerShape(34.dp),
-                color = iconBackgroundColor,
-                tonalElevation = if (item.toggleState == true) 2.dp else 0.dp
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = item.title,
-                        modifier = Modifier.size(24.dp),
-                        tint = iconTintColor
-                    )
-                }
-            }
+            val infPalette = InfinityTokens.palette()
+            chromahub.rhythm.app.shared.presentation.infinity.InfinityIconBadge(
+                icon = icon,
+                contentDescription = item.title,
+                size = 38.dp,
+                iconSize = 20.dp,
+                tint = when {
+                    !item.enabled -> infPalette.mutedForeground.copy(alpha = 0.45f)
+                    item.toggleState == true -> infPalette.accent
+                    else -> infPalette.foreground
+                },
+            )
             
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.width(14.dp))
         }
         Column(
             modifier = Modifier.weight(1f)

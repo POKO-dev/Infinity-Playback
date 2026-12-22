@@ -77,7 +77,7 @@ object InfinityMotion {
     const val DUR_TRAVEL = 380
     const val DUR_CHROME = 340
     const val PRESS_SCALE = 0.972f
-    const val SCRUB_LIFT_SCALE = 1.032f
+    const val SCRUB_LIFT_SCALE = 1.045f
 
     val EaseStandard = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
     val EaseExit = CubicBezierEasing(0.4f, 0f, 1f, 1f)

@@ -430,7 +430,7 @@ fun InfinityMiniPlayer(
             Alignment.BottomCenter
         },
     ) {
-        val cardShape = RoundedCornerShape(20.dp)
+        val cardShape = RoundedCornerShape(18.dp)
         InfinitySurface(
             modifier = cardModifier,
             variant = InfinitySurfaceVariant.BAR,
@@ -441,7 +441,7 @@ fun InfinityMiniPlayer(
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(start = 8.dp, end = 8.dp),
+                        .padding(start = 10.dp, end = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (miniPlayerShowArtwork) {
@@ -454,7 +454,7 @@ fun InfinityMiniPlayer(
                                 song = song,
                                 direction = trackDirection,
                                 isExpressive = true,
-                                cornerRadius = miniPlayerCornerRadius.coerceIn(10, 14),
+                                cornerRadius = 10,
                                 size = InfinityTokens.MiniPlayerArtSize,
                             )
                         }
@@ -473,48 +473,58 @@ fun InfinityMiniPlayer(
                         )
                     }
 
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
 
+                    // Pure Mochy borderless transport glyphs (swipe mini-player left/right for prev/next)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        InfinityIconPill(
-                            icon = RhythmIcons.SkipPrevious,
-                            contentDescription = stringResource(R.string.animatedplaybackcontrols_previous),
-                            onClick = {
-                                isUserInteracting = true
-                                HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                                handleSkipPrevious()
-                                isUserInteracting = false
-                            },
-                            size = 32.dp,
-                            iconSize = 16.dp,
-                        )
+                        val playSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .clickable(
+                                    interactionSource = playSrc,
+                                    indication = null,
+                                ) {
+                                    HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
+                                    onPlayPause()
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            chromahub.rhythm.app.shared.presentation.components.icons.Icon(
+                                imageVector = if (isPlaying) RhythmIcons.Pause else RhythmIcons.Play,
+                                contentDescription = if (isPlaying) "Pause" else "Play",
+                                tint = palette.foreground,
+                                modifier = Modifier.size(28.dp),
+                            )
+                        }
 
-                        MorphingPlayPauseButton(
-                            isPlaying = isPlaying,
-                            onClick = {
-                                HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
-                                onPlayPause()
-                            },
-                            size = 38.dp,
-                            isMediaLoading = isMediaLoading,
-                            isExpressive = true,
-                        )
-
-                        InfinityIconPill(
-                            icon = RhythmIcons.SkipNext,
-                            contentDescription = stringResource(R.string.onboarding_next),
-                            onClick = {
-                                isUserInteracting = true
-                                HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                                handleSkipNext()
-                                isUserInteracting = false
-                            },
-                            size = 32.dp,
-                            iconSize = 16.dp,
-                        )
+                        val nextSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .clickable(
+                                    interactionSource = nextSrc,
+                                    indication = null,
+                                ) {
+                                    isUserInteracting = true
+                                    HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                    handleSkipNext()
+                                    isUserInteracting = false
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            chromahub.rhythm.app.shared.presentation.components.icons.Icon(
+                                imageVector = RhythmIcons.SkipNext,
+                                contentDescription = stringResource(R.string.onboarding_next),
+                                tint = palette.foreground.copy(alpha = 0.90f),
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
                     }
                 }
 

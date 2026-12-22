@@ -270,12 +270,12 @@ class MainActivity : AppCompatActivity() {
                 extractedAlbumColorsJson = extractedAlbumColors,
                 expressiveColors = expressiveColors,
                 themeIntensity = themeIntensity,
-                enableDynamicEventTheme = true,
-                enableThemeEffects = true,
-                dynamicThemeMode = rhythmThemesMode,
-                dynamicThemeSelectedId = rhythmThemesSelectedId,
+                enableDynamicEventTheme = false,
+                enableThemeEffects = false,
+                dynamicThemeMode = "OFF",
+                dynamicThemeSelectedId = "",
                 dynamicThemeBlendMode = rhythmThemesBlendMode,
-                dynamicThemeEffectsEnabled = rhythmThemesEffectsEnabled && !batterySaverEnabled
+                dynamicThemeEffectsEnabled = false
             ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -807,10 +807,7 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
 
-                        RhythmThemeEffectOverlay(
-                            batterySaverEnabled = batterySaverEnabled,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        // Rhythm seasonal/glitch overlays permanently disabled for pure Infinity UI
                     }
                 }
             }
