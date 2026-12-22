@@ -381,8 +381,9 @@ fun UniversalSearchScreen(
 
     val statusBarsTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navigationBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val searchBarHeightPadding = 88.dp + (if (showFilters) 48.dp else 0.dp)
-    val totalBottomPadding = searchBarHeightPadding + navigationBarsBottom + 16.dp
+    val searchBarHeightPadding = 82.dp + (if (showFilters) 52.dp else 0.dp)
+    val totalTopPadding = statusBarsTop + searchBarHeightPadding
+    val totalBottomPadding = navigationBarsBottom + LocalMiniPlayerPadding.current.calculateBottomPadding() + 24.dp
 
     Box(
         modifier = Modifier
@@ -416,7 +417,7 @@ fun UniversalSearchScreen(
                                 .weight(1f)
                                 .fillMaxHeight(),
                             contentPadding = PaddingValues(
-                                top = statusBarsTop + 16.dp,
+                                top = totalTopPadding,
                                 bottom = totalBottomPadding
                             ),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -497,7 +498,7 @@ fun UniversalSearchScreen(
                                 .weight(1.2f)
                                 .fillMaxHeight(),
                             contentPadding = PaddingValues(
-                                top = statusBarsTop + 16.dp,
+                                top = totalTopPadding,
                                 bottom = totalBottomPadding
                             ),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -521,7 +522,7 @@ fun UniversalSearchScreen(
                             .fillMaxSize()
                             .padding(horizontal = horizontalPadding),
                         contentPadding = PaddingValues(
-                            top = statusBarsTop + 16.dp,
+                            top = totalTopPadding,
                             bottom = totalBottomPadding
                         ),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -704,7 +705,7 @@ fun UniversalSearchScreen(
                             .fillMaxSize()
                             .padding(horizontal = horizontalPadding),
                         contentPadding = PaddingValues(
-                            top = statusBarsTop + 16.dp,
+                            top = totalTopPadding,
                             bottom = totalBottomPadding
                         ),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -738,7 +739,7 @@ fun UniversalSearchScreen(
                                 .weight(1.1f)
                                 .fillMaxHeight(),
                             contentPadding = PaddingValues(
-                                top = statusBarsTop + 16.dp,
+                                top = totalTopPadding,
                                 bottom = totalBottomPadding
                             ),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -893,7 +894,7 @@ fun UniversalSearchScreen(
                                 .weight(0.9f)
                                 .fillMaxHeight(),
                             contentPadding = PaddingValues(
-                                top = statusBarsTop + 16.dp,
+                                top = totalTopPadding,
                                 bottom = totalBottomPadding
                             ),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -984,7 +985,7 @@ fun UniversalSearchScreen(
                             .fillMaxSize()
                             .padding(horizontal = horizontalPadding),
                         contentPadding = PaddingValues(
-                            top = statusBarsTop + 16.dp,
+                            top = totalTopPadding,
                             bottom = totalBottomPadding
                         ),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -1217,36 +1218,35 @@ fun UniversalSearchScreen(
             }
         }
 
-        // Bottom Search Bar & Controls Area
+        // Top Floating Search Bar & Controls Area (zero overlap over Browse by Genre cards)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .align(Alignment.BottomCenter)
+                .align(Alignment.TopCenter)
                 .background(
                     brush = Brush.verticalGradient(
                         colorStops = arrayOf(
-                            0f to Color.Transparent,
-                            0.18f to MaterialTheme.colorScheme.background.copy(alpha = 0.93f),
-                            1f to MaterialTheme.colorScheme.background
+                            0f to MaterialTheme.colorScheme.background,
+                            0.78f to MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
+                            1f to Color.Transparent
                         )
                     )
                 )
-                .navigationBarsPadding()
-                .imePadding()
+                .statusBarsPadding()
         ) {
         Column(
             modifier = Modifier
                 .then(
                     if (isTablet) {
-                        Modifier.widthIn(max = 680.dp).align(Alignment.BottomCenter)
+                        Modifier.widthIn(max = 680.dp).align(Alignment.TopCenter)
                     } else {
                         Modifier.fillMaxWidth()
                     }
                 )
                 .padding(horizontal = horizontalPadding)
-                .padding(top = 16.dp, bottom = 12.dp)
+                .padding(top = 10.dp, bottom = 14.dp)
                 .animateContentSize(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium))
-                .align(Alignment.BottomCenter)
+                .align(Alignment.TopCenter)
         ) {
             val palette = InfinityTokens.palette()
             Row(
@@ -1265,7 +1265,7 @@ fun UniversalSearchScreen(
                 InfinitySurface(
                     variant = InfinitySurfaceVariant.PILL,
                     shape = CircleShape,
-                    strongBorder = true,
+                    borderWidth = 0.5.dp,
                     modifier = Modifier.weight(1f).height(52.dp),
                 ) {
                     Row(

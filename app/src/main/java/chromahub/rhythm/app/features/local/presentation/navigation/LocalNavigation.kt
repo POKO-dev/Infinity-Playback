@@ -298,6 +298,8 @@ sealed class Screen(val route: String) {
     object TunerMediaScan : Screen("tuner_media_scan_settings")
     object TunerPlaylists : Screen("tuner_playlist_settings")
     object TunerApiManagement : Screen("tuner_api_management_settings")
+    object TunerOfflineDownloads : Screen(SettingsRoutes.OFFLINE_DOWNLOADS)
+    object TunerHyperOs : Screen(SettingsRoutes.HYPEROS_SYSTEM)
     object TunerCacheManagement : Screen("tuner_cache_management_settings")
     object TunerBackupRestore : Screen("tuner_backup_restore_settings")
     object TunerThemeCustomization : Screen("tuner_theme_customization_settings")
@@ -2311,6 +2313,14 @@ private fun LocalNavigationContent(
                     ApiManagementSettingsScreen(onBackClick = navigateBackOrToSettings)
                 }
 
+                composable(Screen.TunerOfflineDownloads.route) {
+                    OfflineDownloadsSettingsScreen(onBackClick = navigateBackOrToSettings)
+                }
+
+                composable(Screen.TunerHyperOs.route) {
+                    HyperOsSettingsScreen(onBackClick = navigateBackOrToSettings)
+                }
+
                 composable(Screen.TunerCacheManagement.route) {
                     CacheManagementSettingsScreen(onBackClick = navigateBackOrToSettings)
                 }
@@ -2471,7 +2481,14 @@ private fun LocalNavigationContent(
                 }
 
                 composable(Screen.TunerPlayerCustomization.route) {
-                    PlayerCustomizationSettingsScreen(onBackClick = navigateBackOrToSettings)
+                    PlayerCustomizationSettingsScreen(
+                        onBackClick = navigateBackOrToSettings,
+                        onNavigateToOfflineDownloads = {
+                            navController.navigate(Screen.TunerOfflineDownloads.route) {
+                                launchSingleTop = true
+                            }
+                        }
+                    )
                 }
 
                 composable(Screen.TunerMiniPlayerCustomization.route) {

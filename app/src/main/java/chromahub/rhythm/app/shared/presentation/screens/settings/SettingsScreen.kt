@@ -134,6 +134,11 @@ import chromahub.rhythm.app.R
 import chromahub.rhythm.app.BuildConfig
 import chromahub.rhythm.app.shared.presentation.components.common.CollapsibleHeaderScreen
 import chromahub.rhythm.app.ui.utils.LazyListStateSaver
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityHapticKind
+import chromahub.rhythm.app.shared.presentation.infinity.performInfinityHaptic
 import chromahub.rhythm.app.ui.LocalMiniPlayerPadding
 import chromahub.rhythm.app.shared.data.model.AppSettings
 import chromahub.rhythm.app.features.local.presentation.components.settings.LanguageSwitcherBottomSheet
@@ -490,7 +495,11 @@ fun SettingsScreen(
             )
         } else {
             // Main settings list
-            Box(modifier = modifier.fillMaxSize()) {
+            Box(
+                modifier = modifier
+                    .fillMaxSize()
+                    .background(InfinityTokens.palette().background)
+            ) {
                 LazyColumn(
                     state = lazyListState,
                     contentPadding = PaddingValues(
@@ -1047,7 +1056,10 @@ fun SettingsScreenWrapper(
                             onBackClick = handleBack,
                             onNavigateToRhythmThemes = { }
                         )
-                        SettingsRoutes.PLAYER_CUSTOMIZATION -> PlayerCustomizationSettingsScreen(onBackClick = handleBack)
+                        SettingsRoutes.PLAYER_CUSTOMIZATION -> PlayerCustomizationSettingsScreen(
+                            onBackClick = handleBack,
+                            onNavigateToOfflineDownloads = { onNavigateToSubsetting(SettingsRoutes.OFFLINE_DOWNLOADS) }
+                        )
                         SettingsRoutes.MINIPLAYER_CUSTOMIZATION -> MiniPlayerCustomizationSettingsScreen(onBackClick = handleBack)
                         SettingsRoutes.EXTERNAL_PLAYER_CUSTOMIZATION -> ExternalPlayerCustomizationSettingsScreen(onBackClick = handleBack)
                         SettingsRoutes.CRASH_LOG_HISTORY -> CrashLogHistorySettingsScreen(onBackClick = handleBack, appSettings = appSettings)
@@ -1211,7 +1223,10 @@ fun SettingsScreenWrapper(
                     onBackClick = handleBack,
                     onNavigateToRhythmThemes = { }
                 )
-                SettingsRoutes.PLAYER_CUSTOMIZATION -> PlayerCustomizationSettingsScreen(onBackClick = handleBack)
+                SettingsRoutes.PLAYER_CUSTOMIZATION -> PlayerCustomizationSettingsScreen(
+                    onBackClick = handleBack,
+                    onNavigateToOfflineDownloads = { onNavigateToSubsetting(SettingsRoutes.OFFLINE_DOWNLOADS) }
+                )
                 SettingsRoutes.MINIPLAYER_CUSTOMIZATION -> MiniPlayerCustomizationSettingsScreen(onBackClick = handleBack)
                 SettingsRoutes.EXTERNAL_PLAYER_CUSTOMIZATION -> ExternalPlayerCustomizationSettingsScreen(onBackClick = handleBack)
                 SettingsRoutes.CRASH_LOG_HISTORY -> CrashLogHistorySettingsScreen(onBackClick = handleBack, appSettings = appSettings)
@@ -1455,12 +1470,7 @@ fun SettingsTipsRow(
             }
 
             val playerSummary = when (playerThemeId) {
-                "INFINITY" -> "Infinity UI player with translucent frosted surfaces"
-                "MATERIAL" -> {
-                    val posLabel = if (materialMoveControlsUp) "top" else "bottom"
-                    "Rhythm player active with bar controls at $posLabel"
-                }
-                else -> {
+                "EXPRESSIVE" -> {
                     val styleLabel = if (playerAmbientBackdropEnabled) {
                         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU && agslFluidBackdropEnabled) {
                             "Reactive ambient"
@@ -1472,6 +1482,7 @@ fun SettingsTipsRow(
                     }
                     "Expressive player active with $styleLabel backdrop"
                 }
+                else -> "Infinity player active with living ambient backdrop"
             }
             add(
                 SettingsTipData(
@@ -1535,146 +1546,156 @@ fun SettingsTipsCarousel(
 ) {
     if (tips.isEmpty()) return
 
-    val itemsCount = tips.size
-    val pagerState = rememberPagerState { itemsCount }
-    LaunchedEffect(itemsCount) {
-        if (pagerState.currentPage >= itemsCount && itemsCount > 0) {
-            pagerState.scrollToPage(itemsCount - 1)
-        }
-    }
+    val pagerState = rememberPagerState { tips.size }
+    val palette = InfinityTokens.palette()
+    val view = androidx.compose.ui.platform.LocalView.current
     val coroutineScope = rememberCoroutineScope()
-    val density = LocalDensity.current
-    val spacing = 4.dp
-
-    val carouselAnimationSpec = remember {
-        spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow)
-    }
-
-    val interactionSources = remember(itemsCount) { List(itemsCount) { MutableInteractionSource() } }
-
-    val expressiveSpring = spring<Float>(
-        dampingRatio = Spring.DampingRatioLowBouncy,
-        stiffness = Spring.StiffnessLow
-    )
-
-    val visualProgress by remember {
-        derivedStateOf { pagerState.currentPage + pagerState.currentPageOffsetFraction }
-    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp)
-        ) {
-            val totalWidthPx = constraints.maxWidth.toFloat()
-            val spacingPx = with(density) { spacing.toPx() }
-
-            Row(
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxWidth(),
+            pageSpacing = 12.dp,
+        ) { page ->
+            val tip = tips[page]
+            val indicatorColor = when (tip.riskLevel) {
+                RhythmGuardRiskLevel.LOW -> Color(0xFF4CAF50)
+                RhythmGuardRiskLevel.MODERATE -> Color(0xFFFF9800)
+                RhythmGuardRiskLevel.HIGH -> Color(0xFFFF5722)
+                RhythmGuardRiskLevel.SEVERE -> MaterialTheme.colorScheme.error
+                null -> palette.accent
+            }
+            InfinitySurface(
+                variant = InfinitySurfaceVariant.CARD,
+                shape = RoundedCornerShape(InfinityTokens.RadiusCard),
+                customTint = if (tip.isPrimary) {
+                    indicatorColor.copy(alpha = if (palette.isDark) 0.14f else 0.10f)
+                } else {
+                    palette.fillCard
+                },
+                borderWidth = 0.5.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(160.dp),
-                horizontalArrangement = Arrangement.spacedBy(spacing)
+                    .clickable {
+                        performInfinityHaptic(view, InfinityHapticKind.TICK)
+                        onTipClick(tip)
+                    },
             ) {
-                for (i in 0 until itemsCount) {
-                    val dist = (visualProgress - i).absoluteValue
-                    val currentWeight = when {
-                        dist < 1.0f -> {
-                            val maxW = if (i == 0 || i == itemsCount - 1) 0.9f else 0.82f
-                            lerp(maxW, 0.1f, dist)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(indicatorColor.copy(alpha = 0.18f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = tip.icon,
+                                contentDescription = null,
+                                tint = indicatorColor,
+                                modifier = Modifier.size(22.dp),
+                            )
                         }
-                        dist < 2.0f -> lerp(0.1f, 0.0f, dist - 1.0f)
-                        else -> 0.0f
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = tip.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.foreground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = tip.text,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.mutedForeground,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                lineHeight = 16.sp,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (palette.isDark) Color.White.copy(alpha = 0.08f)
+                                    else Color(0xFF101218).copy(alpha = 0.06f)
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = MaterialSymbolIcon("chevron_right"),
+                                contentDescription = null,
+                                tint = palette.foreground.copy(alpha = 0.72f),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
 
-                    if (currentWeight > 0.005f) {
-                        val currentCornerRadius = if (dist < 1.0f) lerp(24f, 16f, dist) else 16f
-                        val currentAlpha = when {
-                            dist < 1.0f -> lerp(1f, 0.4f, dist)
-                            dist < 2.0f -> lerp(0.4f, 0f, dist - 1.0f)
-                            else -> 0f
+                    if (tip.fillProgress != null) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (palette.isDark) Color.White.copy(alpha = 0.10f)
+                                    else Color(0xFF101218).copy(alpha = 0.08f)
+                                ),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(tip.fillProgress.coerceIn(0.04f, 1f))
+                                    .clip(CircleShape)
+                                    .background(indicatorColor),
+                            )
                         }
-
-                        val baseColor = if (tips[i].isPrimary) {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.84f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHighest
-                        }
-
-                        SettingsTipCard(
-                            tip = tips[i],
-                            dist = dist,
-                            isToTheLeft = i < visualProgress,
-                            interactionSource = interactionSources[i],
-                            modifier = Modifier.weight(currentWeight),
-                            containerColor = baseColor.copy(alpha = currentAlpha),
-                            cornerRadius = currentCornerRadius.dp,
-                            motionSpec = expressiveSpring,
-                            onClick = { onTipClick(tips[i]) }
-                        )
                     }
                 }
             }
-
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(160.dp)
-                    .alpha(0f)
-                    .pointerInput(itemsCount) {
-                        detectTapGestures { offset ->
-                            val tapX = offset.x
-                            var currentX = 0f
-                            val currentProgress = pagerState.currentPage + pagerState.currentPageOffsetFraction
-
-                            val renderedWeights = (0 until itemsCount).map { i ->
-                                val dist = (currentProgress - i).absoluteValue
-                                when {
-                                    dist < 1.0f -> lerp(if (i == 0 || i == itemsCount - 1) 0.9f else 0.82f, 0.1f, dist)
-                                    dist < 2.0f -> lerp(0.1f, 0.0f, dist - 1.0f)
-                                    else -> 0.0f
-                                }
-                            }
-
-                            val visibleIndices = renderedWeights.indices.filter { renderedWeights[it] > 0.005f }
-                            val totalGaps = (visibleIndices.size - 1).coerceAtLeast(0)
-                            val availableWidthForCards = totalWidthPx - (spacingPx * totalGaps)
-
-                            for (i in visibleIndices) {
-                                val weight = renderedWeights[i]
-                                val cardWidth = weight * availableWidthForCards
-
-                                if (tapX >= currentX && tapX <= currentX + cardWidth) {
-                                    coroutineScope.launch {
-                                        val press = PressInteraction.Press(offset)
-                                        interactionSources[i].emit(press)
-                                        delay(150)
-                                        interactionSources[i].emit(PressInteraction.Release(press))
-
-                                        if (pagerState.currentPage == i) {
-                                            tips[i].let(onTipClick)
-                                        } else {
-                                            pagerState.animateScrollToPage(
-                                                page = i,
-                                                animationSpec = carouselAnimationSpec
-                                            )
-                                        }
-                                    }
-                                    break
-                                }
-                                currentX += cardWidth + spacingPx
-                            }
-                        }
-                    }
-            ) {
-                Box(Modifier.fillMaxSize())
-            }
         }
 
+        if (tips.size > 1) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                repeat(tips.size) { index ->
+                    val active = pagerState.currentPage == index
+                    Box(
+                        modifier = Modifier
+                            .height(5.dp)
+                            .width(if (active) 18.dp else 5.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (active) palette.primary else palette.foreground.copy(alpha = 0.22f)
+                            )
+                            .clickable {
+                                coroutineScope.launch { pagerState.animateScrollToPage(index) }
+                            },
+                    )
+                }
+            }
+        }
     }
 }
 

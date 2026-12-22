@@ -313,8 +313,12 @@ fun OfflineDownloadsSettingsScreen(onBackClick: () -> Unit) {
                     OfflineCategoryCard(
                         icon = MaterialSymbolIcon("motion_photos_on", filled = true),
                         title = "Dynamic Covers",
-                        subtitle = "Apple Music animated cover loops played offline first",
-                        stats = "${state.canvasCount} cached  ${formatStorageSize(state.canvasBytes)}",
+                        subtitle = "Scans your entire library and links looping covers to albums & tracks offline",
+                        stats = if (state.totalAlbums > 0) {
+                            "${state.canvasCount}/${state.totalAlbums} albums cached · ${formatStorageSize(state.canvasBytes)}"
+                        } else {
+                            "${state.canvasCount} cached · ${formatStorageSize(state.canvasBytes)}"
+                        },
                         busy = state.isRunning,
                         active = state.activeCategory == OfflineCategory.DYNAMIC_COVERS,
                         onDownload = {
@@ -457,8 +461,7 @@ private fun OfflineCategoryCard(
                     modifier = Modifier
                         .height(36.dp)
                         .clip(CircleShape)
-                        .background(palette.foreground.copy(alpha = 0.06f), CircleShape)
-                        .border(BorderStroke(0.75.dp, palette.borderSubtle), CircleShape)
+                        .background(palette.foreground.copy(alpha = 0.08f), CircleShape)
                         .clickable(enabled = !busy, onClick = onClear)
                         .padding(horizontal = 16.dp),
                     contentAlignment = Alignment.Center,

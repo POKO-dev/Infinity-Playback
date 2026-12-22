@@ -189,12 +189,12 @@ object InfinityTokens {
             fallbackCard = fallbackCard,
             fallbackBar = fallbackBar,
             fallbackSheet = fallbackSheet,
-            borderSubtle = if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFF101218).copy(alpha = 0.07f),
-            borderStrong = if (isDark) Color.White.copy(alpha = 0.14f) else Color(0xFF101218).copy(alpha = 0.12f),
-            topHighlight = if (isDark) Color.White.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.78f),
-            topHighlightStrong = if (isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.90f),
+            borderSubtle = if (isDark) Color.White.copy(alpha = 0.055f) else Color(0xFF101218).copy(alpha = 0.05f),
+            borderStrong = if (isDark) Color.White.copy(alpha = 0.085f) else Color(0xFF101218).copy(alpha = 0.075f),
+            topHighlight = if (isDark) Color.White.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.55f),
+            topHighlightStrong = if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.72f),
             dockPuckFill = if (isDark) Color.White.copy(alpha = 0.13f) else primaryCol.copy(alpha = 0.11f),
-            dockPuckBorder = if (isDark) Color.White.copy(alpha = 0.18f) else primaryCol.copy(alpha = 0.18f),
+            dockPuckBorder = if (isDark) Color.White.copy(alpha = 0.08f) else primaryCol.copy(alpha = 0.10f),
             dividerHairline = if (isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF101218).copy(alpha = 0.06f),
         )
     }

@@ -7,9 +7,13 @@
 
 package chromahub.rhythm.app.features.local.presentation.screens
 
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityAmbientHeaderGlow
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityHapticKind
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+import chromahub.rhythm.app.shared.presentation.infinity.performInfinityHaptic
+import chromahub.rhythm.app.shared.presentation.infinity.rememberLivingAmbientPalette
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
@@ -56,6 +60,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -588,6 +593,140 @@ fun HomeScreen(
                 appSettings = AppSettings.getInstance(context)
             )
         }
+    }
+
+    if (!isStreamingMode) {
+        val homePalette = InfinityTokens.palette()
+        val homeAmbient = rememberLivingAmbientPalette(currentSong?.artworkUri)
+        val homeView = androidx.compose.ui.platform.LocalView.current
+        val greeting = remember {
+            when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) {
+                in 5..11 -> "Good morning"
+                in 12..17 -> "Good afternoon"
+                in 18..22 -> "Good evening"
+                else -> "Late night"
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(homePalette.background)
+        ) {
+            InfinityAmbientHeaderGlow(
+                modifier = Modifier.fillMaxWidth(),
+                leftColor = if (currentSong?.artworkUri != null) homeAmbient.seamLeft else null,
+                rightColor = if (currentSong?.artworkUri != null) homeAmbient.accent else null,
+                depth = 280.dp,
+                peakAlpha = 0.28f,
+            )
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.rhythm_logo),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(8.dp)),
+                    )
+                    Text(
+                        text = greeting,
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.5).sp,
+                        ),
+                        color = homePalette.foreground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (!isLandscapeTablet) {
+                        InfinitySurface(
+                            variant = InfinitySurfaceVariant.PILL,
+                            shape = CircleShape,
+                            borderWidth = 0.5.dp,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clickable {
+                                    performInfinityHaptic(homeView, InfinityHapticKind.TICK)
+                                    showHomeSectionOrderSheet = true
+                                },
+                        ) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = RhythmIcons.Edit,
+                                    contentDescription = context.getString(R.string.cd_reorder_home_sections),
+                                    tint = homePalette.foreground,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                    if (!isTablet && floatingNavigationBar) {
+                        InfinitySurface(
+                            variant = InfinitySurfaceVariant.PILL,
+                            shape = CircleShape,
+                            borderWidth = 0.5.dp,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clickable {
+                                    performInfinityHaptic(homeView, InfinityHapticKind.TICK)
+                                    onSettingsClick()
+                                },
+                        ) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = RhythmIcons.Settings,
+                                    contentDescription = context.getString(R.string.home_settings_cd),
+                                    tint = homePalette.foreground,
+                                    modifier = Modifier.size(19.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+                ModernScrollableContent(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    featuredContent = featuredContent,
+                    albums = albums,
+                    topArtists = topArtists,
+                    newReleases = currentYearReleases,
+                    recentlyAddedSongs = recentlyAddedSongs,
+                    recentlyAddedAlbums = recentlyAddedAlbums,
+                    recentlyPlayed = recentlyPlayed,
+                    songs = songs,
+                    onSongClick = onSongClick,
+                    onAlbumClick = onAlbumClick,
+                    onArtistClick = { artist: Artist ->
+                        onNavigateToArtist(artist)
+                    },
+                    onViewAllSongs = onViewAllSongs,
+                    onViewAllAlbums = onViewAllAlbums,
+                    onViewAllArtists = onViewAllArtists,
+                    onSearchClick = onSearchClick,
+                    onSettingsClick = onSettingsClick,
+                    onNavigateToLibrary = onNavigateToLibrary,
+                    onNavigateToPlaylist = onNavigateToPlaylist,
+                    onNavigateToStats = onNavigateToStats,
+                    onNavigateToRhythmGuard = onNavigateToRhythmGuard,
+                    musicViewModel = musicViewModel,
+                    coroutineScope = coroutineScope,
+                    isRefreshing = isLibraryRefreshing,
+                    onRefresh = {
+                        musicViewModel.refreshLibrary(showMediaScanLoader = false)
+                    }
+                )
+            }
+        }
+        return
     }
 
     CollapsibleHeaderScreen(
@@ -1583,7 +1722,7 @@ private fun ModernScrollableContent(
 
     Surface(
         modifier = modifier,
-        color = MaterialTheme.colorScheme.background
+        color = Color.Transparent
     ) {
         val pullToRefreshState = rememberPullToRefreshState()
         val isListAtTop by remember { derivedStateOf { lazyListState.firstVisibleItemIndex == 0 && lazyListState.firstVisibleItemScrollOffset == 0 } }
@@ -1604,8 +1743,11 @@ private fun ModernScrollableContent(
         LazyColumn(
             state = lazyListState,
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(sectionSpacing),
-            contentPadding = PaddingValues(bottom = 24.dp + LocalMiniPlayerPadding.current.calculateBottomPadding())
+            verticalArrangement = Arrangement.spacedBy(26.dp),
+            contentPadding = PaddingValues(
+                top = 6.dp,
+                bottom = 32.dp + LocalMiniPlayerPadding.current.calculateBottomPadding(),
+            )
         ) {
         @Composable
         fun RenderLocalSection(sectionId: String) {
@@ -1768,52 +1910,7 @@ private fun ModernScrollableContent(
                     }
                 }
                 "RECOMMENDED" -> {
-                    if (showRecommended) {
-                        val favoriteSongsState = musicViewModel.favoriteSongs.collectAsState()
-                        val recommendedSongs by rememberOffMain(emptyList<Song>(), recentlyPlayed, songs, recommendedCount, favoriteSongsState.value) {
-                            val favoriteIds = favoriteSongsState.value
-                            val favoriteSongsList = songs.filter { it.id in favoriteIds }
-
-                            var result = if (recentlyPlayed.isNotEmpty()) {
-                                val playedArtists = recentlyPlayed.map { it.artist }.distinct()
-                                val playedAlbums = recentlyPlayed.map { it.album }.distinct()
-
-                                songs.filter { song ->
-                                    (song.artist in playedArtists || song.album in playedAlbums) &&
-                                            !recentlyPlayed.contains(song)
-                                }.shuffled()
-                            } else {
-                                emptyList()
-                            }
-
-                            if (result.isEmpty() && recentlyPlayed.isNotEmpty()) {
-                                val playedArtists = recentlyPlayed.map { it.artist }.distinct()
-                                val playedAlbums = recentlyPlayed.map { it.album }.distinct()
-                                result = songs.filter { song ->
-                                    song.artist in playedArtists || song.album in playedAlbums
-                                }.shuffled()
-                            }
-
-                            if (result.isEmpty()) {
-                                result = favoriteSongsList.shuffled()
-                            }
-
-                            if (result.isEmpty()) {
-                                result = songs.shuffled()
-                            }
-
-                            result.take(recommendedCount)
-                        }
-
-                        ModernRecommendedSection(
-                            recommendedSongs = recommendedSongs,
-                            artists = availableArtists,
-                            onSongClick = onSongClick,
-                            onPlayClick = { songsToPlay ->
-                                musicViewModel.playSongs(songsToPlay)
-                            }
-                        )
-                    }
+                    // Intentionally omitted on local Home (replaced by sleek quick-pick grid & editorial shelves)
                 }
                 "RHYTHM_GUARD" -> {
                     if (showRhythmGuardWidget && rhythmGuardMode != AppSettings.RHYTHM_GUARD_MODE_OFF) {
@@ -1849,7 +1946,7 @@ private fun ModernScrollableContent(
             "ARTISTS" -> showArtists
             "NEW_RELEASES" -> showNewReleases
             "RECENTLY_ADDED" -> showRecentlyAdded
-            "RECOMMENDED" -> showRecommended
+            "RECOMMENDED" -> false
             "RHYTHM_GUARD" -> showRhythmGuardWidget && rhythmGuardMode != AppSettings.RHYTHM_GUARD_MODE_OFF
             "STATS" -> showListeningStats
             else -> false
@@ -2032,28 +2129,67 @@ private fun ModernRecentlyPlayedSection(
                     }
                 }
             } else {
-                // Horizontal scroll for phones
-                val recentlyPlayedListState = rememberLazyListState()
-                LazyRow(
-                    state = recentlyPlayedListState,
-                    modifier = Modifier.horizontalEdgeBlend(
-                        lazyListState = recentlyPlayedListState,
-                        fadeWidth = 16.dp
-                    ),
-                    contentPadding = PaddingValues(horizontal = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    items(
-                        items = recentlyPlayed,
-                        key = { "recentplay_${it.id}" },
-                        contentType = { "song" }
-                    ) { song ->
-                        ModernRecentSongCard(
-                            song = song,
-                            onClick = { onSongClick(song) },
-                            widthSizeClass = widthSizeClass,
-                            heightSizeClass = heightSizeClass
-                        )
+                // Mochy 2-column readable horizontal quick-pick glass grid
+                val quickPicks = recentlyPlayed.take(6)
+                val rows = quickPicks.chunked(2)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    rows.forEach { rowSongs ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            rowSongs.forEach { song ->
+                                val palette = InfinityTokens.palette()
+                                InfinitySurface(
+                                    variant = InfinitySurfaceVariant.CARD,
+                                    shape = RoundedCornerShape(16.dp),
+                                    borderWidth = 0.5.dp,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(60.dp)
+                                        .clickable { onSongClick(song) },
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(horizontal = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        M3ImageUtils.TrackImage(
+                                            imageUrl = song.artworkUri,
+                                            trackName = song.title,
+                                            shape = RoundedCornerShape(10.dp),
+                                            applyExpressiveShape = false,
+                                            modifier = Modifier.size(44.dp),
+                                        )
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(1.dp),
+                                        ) {
+                                            Text(
+                                                text = song.title,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = palette.foreground,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Text(
+                                                text = song.artist,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = palette.mutedForeground,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            if (rowSongs.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
                     }
                 }
             }
@@ -2209,38 +2345,66 @@ private fun ModernSectionTitle(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (onPlayAll != null || onShufflePlay != null) {
-                RhythmGroupedButton(
-                    size = RhythmButtonSize.Small,
-                    isFillMaxWidth = false,
-                    modifier = Modifier.widthIn(max = 120.dp)
+                val palette = InfinityTokens.palette()
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val playAction = onPlayAll
-                    val shuffleAction = onShufflePlay
-                    if (playAction != null) {
-                        RhythmButtonWeighted(
-                            onClick = {
-                                HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
-                                playAction()
-                            },
-                            weight = 1f,
-                            isFirst = true,
-                            isLast = shuffleAction == null,
-                            text = context.getString(R.string.action_play)
-                        )
+                    if (onPlayAll != null) {
+                        InfinitySurface(
+                            variant = InfinitySurfaceVariant.PILL,
+                            shape = CircleShape,
+                            customTint = palette.fillCard,
+                            borderWidth = 0.5.dp,
+                            modifier = Modifier
+                                .height(32.dp)
+                                .clickable {
+                                    HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
+                                    onPlayAll()
+                                },
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = RhythmIcons.Play,
+                                    contentDescription = context.getString(R.string.action_play),
+                                    tint = palette.foreground,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = context.getString(R.string.action_play),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.foreground,
+                                )
+                            }
+                        }
                     }
-
-                    if (shuffleAction != null) {
-                        RhythmButtonWeighted(
-                            onClick = {
-                                HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
-                                shuffleAction()
-                            },
-                            weight = 1f,
-                            isFirst = playAction == null,
-                            isLast = true,
-                            icon = RhythmIcons.Shuffle,
-                            text = if (playAction == null) context.getString(R.string.cd_shuffle) else null
-                        )
+                    if (onShufflePlay != null) {
+                        InfinitySurface(
+                            variant = InfinitySurfaceVariant.PILL,
+                            shape = CircleShape,
+                            customTint = palette.fillCard,
+                            borderWidth = 0.5.dp,
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clickable {
+                                    HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
+                                    onShufflePlay()
+                                },
+                        ) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = RhythmIcons.Shuffle,
+                                    contentDescription = context.getString(R.string.cd_shuffle),
+                                    tint = palette.foreground,
+                                    modifier = Modifier.size(15.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -2439,8 +2603,8 @@ private fun ModernFeaturedSection(
                                             contentColor = Color.White
                                         ),
                                         border = androidx.compose.foundation.BorderStroke(
-                                            1.dp,
-                                            Color.White.copy(alpha = 0.34f)
+                                            0.5.dp,
+                                            Color.White.copy(alpha = 0.14f)
                                         ),
                                         contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
                                         modifier = Modifier.height(44.dp)
@@ -2479,78 +2643,68 @@ private fun ModernFeaturedSection(
             }
         }
     } else {
-        val carouselState = rememberCarouselState { albums.size }
-
-        DisposableEffect(lifecycleOwner) {
-            val observer = LifecycleEventObserver { _, event ->
-                if (event == Lifecycle.Event.ON_RESUME) {
-                    if (albums.isNotEmpty() && !carouselState.isScrollInProgress) {
-                        coroutineScope.launch {
-                            carouselState.scrollToItem(carouselState.currentItem.coerceIn(0, albums.lastIndex))
-                        }
-                    }
-                }
-            }
-            lifecycleOwner.lifecycle.addObserver(observer)
-            onDispose {
-                lifecycleOwner.lifecycle.removeObserver(observer)
-            }
+        // Floating 28dp rounded editorial Spotlight Carousel (no square banner, no navy pill, no giant year)
+        val pagerState = rememberPagerState { albums.size }
+        val cardHeight = when (heightSizeClass) {
+            WindowHeightSizeClass.Compact -> 240.dp
+            else -> 320.dp
         }
+        val palette = InfinityTokens.palette()
 
         LaunchedEffect(albums.size, lifecycleOwner) {
             if (albums.size > 1) {
                 lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                    if (!carouselState.isScrollInProgress) {
-                        carouselState.scrollToItem(carouselState.currentItem.coerceIn(0, albums.lastIndex))
-                    }
                     while (true) {
-                        delay(4500)
-                        if (!carouselState.isScrollInProgress) {
-                            val currentItem = carouselState.currentItem
-                            val nextItem = (currentItem + 1) % albums.size
-                            carouselState.animateScrollToItem(
-                                nextItem,
-                                animationSpec = tween(durationMillis = 900)
-                            )
+                        delay(5200)
+                        if (!pagerState.isScrollInProgress) {
+                            val next = (pagerState.currentPage + 1) % albums.size
+                            pagerState.animateScrollToPage(next, animationSpec = tween(durationMillis = 720))
                         }
                     }
                 }
             }
         }
-        val headerHeight = when (heightSizeClass) {
-            WindowHeightSizeClass.Compact -> 280.dp
-            else -> screenWidth
-        }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(headerHeight)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            HorizontalUncontainedCarousel(
-                state = carouselState,
-                itemWidth = screenWidth,
-                itemSpacing = 0.dp,
-                contentPadding = PaddingValues(0.dp),
-                flingBehavior = CarouselDefaults.singleAdvanceFlingBehavior(state = carouselState),
-                modifier = Modifier.fillMaxSize()
+            HorizontalPager(
+                state = pagerState,
+                contentPadding = PaddingValues(horizontal = 18.dp),
+                pageSpacing = 12.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(cardHeight),
             ) { page ->
-                val album = albums.getOrNull(page) ?: return@HorizontalUncontainedCarousel
+                val album = albums[page]
+                val cardShape = RoundedCornerShape(28.dp)
+                val firstSong = album.songs.firstOrNull()
+                val compactMeta = buildString {
+                    if (showYear && album.year > 0) append(album.year)
+                    val codec = firstSong?.codec?.uppercase()?.takeIf { it.isNotBlank() && it.length <= 6 }
+                    if (codec != null) {
+                        if (isNotEmpty()) append(" · ")
+                        append(codec)
+                    }
+                }
 
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(RectangleShape)
+                        .clip(cardShape)
+                        .background(palette.surfaceBase)
                         .clickable {
                             HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
                             onAlbumClick(album)
-                        }
+                        },
                 ) {
                     M3ImageUtils.AlbumArt(
                         imageUrl = album.artworkUri,
                         albumName = album.title,
                         modifier = Modifier.fillMaxSize(),
-                        applyExpressiveShape = false
+                        applyExpressiveShape = false,
                     )
 
                     if (showGradient) {
@@ -2559,99 +2713,163 @@ private fun ModernFeaturedSection(
                                 .fillMaxSize()
                                 .background(
                                     Brush.verticalGradient(
-                                        colors = listOf(
-                                            MaterialTheme.colorScheme.background,
-                                            MaterialTheme.colorScheme.background.copy(alpha = 0.6f),
-                                            Color.Transparent,
-                                            Color.Transparent,
-                                            MaterialTheme.colorScheme.background.copy(alpha = 0.6f),
-                                            MaterialTheme.colorScheme.background.copy(alpha = 0.95f),
-                                            MaterialTheme.colorScheme.background
-                                        ),
-                                        startY = 0f,
-                                        endY = Float.POSITIVE_INFINITY
+                                        0.0f to Color.Transparent,
+                                        0.40f to Color.Black.copy(alpha = 0.14f),
+                                        0.72f to Color.Black.copy(alpha = 0.62f),
+                                        1.0f to Color.Black.copy(alpha = 0.88f),
                                     )
-                                )
+                                ),
                         )
+                    }
+
+                    if (compactMeta.isNotEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(14.dp)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.42f))
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = compactMeta,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 0.4.sp,
+                                ),
+                                color = Color.White.copy(alpha = 0.92f),
+                                maxLines = 1,
+                            )
+                        }
                     }
 
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
                             .fillMaxWidth()
-                            .padding(24.dp)
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        if (showAlbumName) {
-                            Text(
-                                text = album.title,
-                                style = MaterialTheme.typography.displaySmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onBackground,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-
-                        if (showArtistName) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = album.artist,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(24.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (showPlayButton) {
-                                Button(
-                                    onClick = {
-                                        HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
-                                        if (onPlayAlbum != null) onPlayAlbum(album) else viewModel.playAlbum(album)
-                                    },
-                                    shape = RoundedCornerShape(percent = 50),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            if (showAlbumName) {
+                                Text(
+                                    text = album.title,
+                                    style = MaterialTheme.typography.headlineSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = (-0.4).sp,
                                     ),
-                                    contentPadding = PaddingValues(horizontal = 32.dp, vertical = 16.dp),
-                                    modifier = Modifier.height(56.dp)
-                                ) {
-                                    Text(
-                                        text = context.getString(R.string.action_play),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                }
-                            } else {
-                                Spacer(modifier = Modifier.width(8.dp))
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
+                            if (showArtistName) {
+                                Text(
+                                    text = album.artist,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Color.White.copy(alpha = 0.80f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
 
+                        if (showPlayButton) {
                             Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                if (showYear && album.year > 0) {
-                                    Text(
-                                        text = album.year.toString(),
-                                        style = MaterialTheme.typography.headlineMedium,
-                                        fontWeight = FontWeight.Black,
-                                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.35f),
-                                        modifier = Modifier.padding(end = 4.dp)
-                                    )
+                                Box(
+                                    modifier = Modifier
+                                        .height(40.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.92f))
+                                        .clickable {
+                                            HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
+                                            if (onPlayAlbum != null) onPlayAlbum(album) else viewModel.playAlbum(album)
+                                        }
+                                        .padding(horizontal = 20.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = RhythmIcons.Play,
+                                            contentDescription = context.getString(R.string.action_play),
+                                            tint = Color(0xFF101218),
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Text(
+                                            text = context.getString(R.string.action_play),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF101218),
+                                        )
+                                    }
                                 }
-                                album.songs.firstOrNull()?.let { firstSong ->
-                                    AudioQualityIcon(song = firstSong)
+
+                                Box(
+                                    modifier = Modifier
+                                        .height(40.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.18f))
+                                        .clickable {
+                                            HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
+                                            if (album.songs.isNotEmpty()) {
+                                                viewModel.playShuffled(album.songs)
+                                            } else if (onPlayAlbum != null) {
+                                                onPlayAlbum(album)
+                                            } else {
+                                                viewModel.playAlbum(album)
+                                            }
+                                        }
+                                        .padding(horizontal = 16.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = RhythmIcons.Shuffle,
+                                            contentDescription = context.getString(R.string.cd_shuffle),
+                                            tint = Color.White,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Text(
+                                            text = context.getString(R.string.cd_shuffle),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color.White,
+                                        )
+                                    }
                                 }
                             }
                         }
+                    }
+                }
+            }
+
+            if (albums.size > 1) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val dotCount = albums.size.coerceAtMost(8)
+                    val activeDot = pagerState.currentPage % dotCount
+                    repeat(dotCount) { idx ->
+                        val active = idx == activeDot
+                        Box(
+                            modifier = Modifier
+                                .height(4.dp)
+                                .width(if (active) 16.dp else 4.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (active) palette.foreground else palette.foreground.copy(alpha = 0.24f)
+                                ),
+                        )
                     }
                 }
             }
@@ -3476,7 +3694,7 @@ private fun HomeReRhythmHeaderBanner(
     InfinitySurface(
         variant = InfinitySurfaceVariant.BAR,
         shape = RoundedCornerShape(20.dp),
-        strongBorder = true,
+        borderWidth = 0.5.dp,
         contentColor = onContainer,
         modifier = Modifier
             .fillMaxWidth()

@@ -15,6 +15,12 @@ import chromahub.rhythm.app.shared.presentation.components.bottomsheets.groupedB
 
 
 
+import chromahub.rhythm.app.shared.data.model.CanvasNetworkMode
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityHapticKind
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySegmentItem
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySegmentedRail
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+import chromahub.rhythm.app.shared.presentation.infinity.performInfinityHaptic
 import chromahub.rhythm.app.ui.LocalMiniPlayerPadding
 import androidx.compose.foundation.layout.PaddingValues
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
@@ -173,14 +179,22 @@ import chromahub.rhythm.app.shared.presentation.screens.settings.SettingGroup
 
 // Player Customization Screen
 @Composable
-fun PlayerCustomizationSettingsScreen(onBackClick: () -> Unit) {
+fun PlayerCustomizationSettingsScreen(
+    onBackClick: () -> Unit,
+    onNavigateToOfflineDownloads: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
+    val view = androidx.compose.ui.platform.LocalView.current
     val appSettings = AppSettings.getInstance(context)
     val haptics = LocalHapticFeedback.current
+    val infPalette = InfinityTokens.palette()
 
     // State variables
     val playerThemeId by appSettings.playerThemeId.collectAsState()
-    val isExpressiveActive = playerThemeId != "MATERIAL"
+    val effectiveThemeId = if (playerThemeId == "EXPRESSIVE") "EXPRESSIVE" else "INFINITY"
+    val isExpressiveActive = true
+    val appleCanvasEnabled by appSettings.appleCanvasEnabled.collectAsState()
+    val appleCanvasNetworkMode by appSettings.appleCanvasNetworkMode.collectAsState()
     val playerShowSeekButtons by appSettings.playerShowSeekButtons.collectAsState()
     val playerSeekIntervalSeconds by appSettings.playerSeekIntervalSeconds.collectAsState()
     val playerTextAlignment by appSettings.playerTextAlignment.collectAsState()
@@ -212,21 +226,97 @@ fun PlayerCustomizationSettingsScreen(onBackClick: () -> Unit) {
     var showPlayerThumbStyleSheet by remember { mutableStateOf(false) }
     var showAmbientIntensitySheet by remember { mutableStateOf(false) }
 
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(infPalette.background)
+    ) {
     CollapsibleHeaderScreen(
         title = context.getString(R.string.settings_player),
         showBackButton = true,
         onBackClick = onBackClick
     ) { modifier ->
         LazyColumn(
-            contentPadding = PaddingValues(bottom = 24.dp + LocalMiniPlayerPadding.current.calculateBottomPadding()),
+            contentPadding = PaddingValues(bottom = 28.dp + LocalMiniPlayerPadding.current.calculateBottomPadding()),
             modifier = modifier
                 .fillMaxSize()
                 .padding(horizontal = 24.dp)
         ) {
 
-            // Playback Theme Selection Section
+            // Animated Covers Section (prominent top placement)
             item {
                 Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "Animated Covers",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 16.dp, bottom = 8.dp)
+                )
+                Material3SettingsGroup(
+                    items = buildList {
+                        add(
+                            toMaterial3SettingsItem(
+                                context = context,
+                                hapticFeedback = haptics,
+                                item = SettingItem(
+                                    icon = MaterialSymbolIcon("motion_photos_on", filled = appleCanvasEnabled),
+                                    title = "Animated Covers",
+                                    description = "Show Apple Music looping motion artwork on Now Playing and albums",
+                                    toggleState = appleCanvasEnabled,
+                                    onToggleChange = { appSettings.setAppleCanvasEnabled(it) }
+                                )
+                            )
+                        )
+                        add(
+                            Material3SettingsItem(
+                                icon = MaterialSymbolIcon("wifi"),
+                                title = { Text("Streaming Network") },
+                                description = {
+                                    Column {
+                                        Text(
+                                            text = "Offline downloaded covers always play even without internet",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                        InfinitySegmentedRail(
+                                            items = listOf(
+                                                InfinitySegmentItem(CanvasNetworkMode.BOTH, "Always"),
+                                                InfinitySegmentItem(CanvasNetworkMode.WIFI_ONLY, "Wi-Fi Only"),
+                                            ),
+                                            selected = appleCanvasNetworkMode,
+                                            onSelect = { mode ->
+                                                performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
+                                                appSettings.setAppleCanvasNetworkMode(mode)
+                                            },
+                                            compact = true,
+                                            fullWidth = true,
+                                        )
+                                    }
+                                }
+                            )
+                        )
+                        if (onNavigateToOfflineDownloads != null) {
+                            add(
+                                toMaterial3SettingsItem(
+                                    context = context,
+                                    hapticFeedback = haptics,
+                                    item = SettingItem(
+                                        icon = MaterialSymbolIcon("download_for_offline", filled = true),
+                                        title = "Offline & Downloads",
+                                        description = "Download animated covers, artwork, and lyrics for your entire library",
+                                        onClick = onNavigateToOfflineDownloads
+                                    )
+                                )
+                            )
+                        }
+                    },
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                )
+            }
+
+            // Playback Theme Selection Section (Infinity vs Expressive only — no Rhythm)
+            item {
+                Spacer(modifier = Modifier.height(24.dp))
                 Text(
                     text = stringResource(R.string.playercustomizationsettingsscreen_player_theme),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
@@ -240,30 +330,19 @@ fun PlayerCustomizationSettingsScreen(onBackClick: () -> Unit) {
                             title = { Text(stringResource(R.string.playercustomizationsettingsscreen_playback_theme)) },
                             description = {
                                 Column {
-                                    Text(stringResource(R.string.miniplayercustomizationsettingsscreen_choose_between_rhythm_default))
+                                    Text("Choose between Infinity ambient glass or Expressive player layout")
                                     Spacer(modifier = Modifier.height(12.dp))
-                                    ExpressiveButtonGroup(
+                                    InfinitySegmentedRail(
                                         items = listOf(
-                                            "Infinity",
-                                            "Rhythm",
-                                            "Expressive"
+                                            InfinitySegmentItem("INFINITY", "Infinity"),
+                                            InfinitySegmentItem("EXPRESSIVE", "Expressive"),
                                         ),
-                                        selectedIndex = when (playerThemeId) {
-                                            "INFINITY" -> 0
-                                            "MATERIAL" -> 1
-                                            else -> 2
+                                        selected = effectiveThemeId,
+                                        onSelect = { id ->
+                                            performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
+                                            appSettings.setPlayerThemeId(id)
                                         },
-                                        onItemClick = { index ->
-                                            HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-                                            appSettings.setPlayerThemeId(
-                                                when (index) {
-                                                    0 -> "INFINITY"
-                                                    1 -> "MATERIAL"
-                                                    else -> "EXPRESSIVE"
-                                                }
-                                            )
-                                        },
-                                        modifier = Modifier.fillMaxWidth()
+                                        fullWidth = true,
                                     )
                                 }
                             }
@@ -996,6 +1075,7 @@ fun PlayerCustomizationSettingsScreen(onBackClick: () -> Unit) {
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
+    }
     }
 }
 

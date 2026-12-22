@@ -40,10 +40,7 @@ fun MiniPlayerArtwork(
     size: Dp = 48.dp,
     customShape: Shape? = null
 ) {
-    val artShape = customShape ?: rememberExpressiveShapeFor(
-        target = ExpressiveShapeTarget.MINI_PLAYER,
-        fallbackShape = RoundedCornerShape(cornerRadius.dp)
-    )
+    val artShape = customShape ?: RoundedCornerShape(12.dp)
 
     Surface(
         modifier = modifier.size(size),

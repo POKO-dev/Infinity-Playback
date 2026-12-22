@@ -195,9 +195,8 @@ fun PlayerScreen(
     val lyricsTimeOffset by musicViewModel.lyricsTimeOffset.collectAsState()
     var showLyricsEditorDialog by remember { mutableStateOf(false) }
 
-    val integrationsEnabled by appSettings.integrationsEnabled.collectAsState()
     val appleCanvasEnabled by appSettings.appleCanvasEnabled.collectAsState()
-    val appleCanvasActive = appleCanvasEnabled && integrationsEnabled
+    val appleCanvasActive = appleCanvasEnabled
     val appleCanvasNetworkMode by appSettings.appleCanvasNetworkMode.collectAsState()
     var canvasArtwork by remember(song?.id) { mutableStateOf<CanvasArtwork?>(null) }
     var canvasLoading by remember(song?.id) { mutableStateOf(false) }
@@ -208,6 +207,7 @@ fun PlayerScreen(
         canvasLoading = false
 
         if (song != null && appleCanvasActive) {
+            AppleMusicCanvasProvider.init(context)
             val offlineCanvas = withContext(Dispatchers.IO) {
                 runCatching {
                     chromahub.rhythm.app.infrastructure.offline.OfflineMediaDownloadManager
@@ -216,6 +216,7 @@ fun PlayerScreen(
                             artist = song.artist,
                             title = song.title,
                             album = song.album,
+                            songId = song.id,
                         )
                 }.getOrNull()
             }

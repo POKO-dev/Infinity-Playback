@@ -30,8 +30,8 @@ import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
 
 /**
- * Core translucent Infinity UI surface modifier with calibrated Haze blur,
- * smoked obsidian / frosted porcelain tint, hairline border, and specular top rim.
+ * Core borderless translucent Infinity UI surface modifier with calibrated Haze blur
+ * and smoked obsidian / frosted porcelain tonal elevation (Mochy liquid glass philosophy).
  */
 @Composable
 fun Modifier.infinitySurfaceModifier(
@@ -41,10 +41,8 @@ fun Modifier.infinitySurfaceModifier(
     blurEnabled: Boolean = LocalInfinityBlurEnabled.current,
     clarity: Float = LocalInfinityClarity.current,
     customTint: Color? = null,
-    borderWidth: Dp = 1.dp,
-    strongBorder: Boolean = variant == InfinitySurfaceVariant.BAR ||
-        variant == InfinitySurfaceVariant.PILL ||
-        variant == InfinitySurfaceVariant.SHEET,
+    borderWidth: Dp = 0.5.dp,
+    strongBorder: Boolean = false,
 ): Modifier {
     val palette = InfinityTokens.palette(clarity = clarity)
     val fillTint = customTint ?: when (variant) {
@@ -94,27 +92,10 @@ fun Modifier.infinitySurfaceModifier(
                 Modifier
             }
         )
-        .drawWithContent {
-            drawContent()
-            // Subtle tapered specular top rim (CSS `inset 0 1px 0`).
-            val rimBrush = Brush.horizontalGradient(
-                0f to Color.Transparent,
-                0.18f to topEdgeColor,
-                0.5f to topEdgeColor.copy(alpha = (topEdgeColor.alpha * 1.15f).coerceAtMost(1f)),
-                0.82f to topEdgeColor,
-                1f to Color.Transparent,
-            )
-            drawLine(
-                brush = rimBrush,
-                start = Offset(x = size.width * 0.04f, y = 0.5.dp.toPx()),
-                end = Offset(x = size.width * 0.96f, y = 0.5.dp.toPx()),
-                strokeWidth = 0.85.dp.toPx(),
-            )
-        }
 }
 
 /**
- * Primary translucent container primitive matching `infinity-ui/src/components/Surface.tsx`.
+ * Primary borderless translucent container primitive matching the Mochy × Infinity design system.
  */
 @Composable
 fun InfinitySurface(
@@ -126,10 +107,8 @@ fun InfinitySurface(
     clarity: Float = LocalInfinityClarity.current,
     customTint: Color? = null,
     contentColor: Color? = null,
-    borderWidth: Dp = 1.dp,
-    strongBorder: Boolean = variant == InfinitySurfaceVariant.BAR ||
-        variant == InfinitySurfaceVariant.PILL ||
-        variant == InfinitySurfaceVariant.SHEET,
+    borderWidth: Dp = 0.5.dp,
+    strongBorder: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val palette = InfinityTokens.palette(clarity = clarity)

@@ -2,8 +2,8 @@
  * SPDX-FileCopyrightText: 2026 POKO-dev
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
- * Sculptural 2026 Now Playing screen fusing Expressive's exact Ambient Blur mode
- * with Mochy Music eye candy and Infinity Rebound frosted liquid glass.
+ * Sculptural 2026 Now Playing screen fusing a living 4x4 AGSL ambient shader
+ * (adapted from Mochy Music, GPL-3.0) with Expressive softness and Infinity UI glass.
  */
 
 package chromahub.rhythm.app.shared.presentation.screens.player
@@ -20,9 +20,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -59,19 +57,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -96,12 +96,10 @@ import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolI
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.components.lyrics.MochyInfinityLyricsView
 import chromahub.rhythm.app.shared.presentation.components.lyrics.MochyMiniLyricsTicker
-import chromahub.rhythm.app.shared.presentation.components.player.AmbientBackdrop
 import chromahub.rhythm.app.shared.presentation.components.player.CanvasArtworkPlayer
-import chromahub.rhythm.app.shared.presentation.components.player.PlayerArtworkColorPolicy
-import chromahub.rhythm.app.shared.presentation.infinity.InfinityColors
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityHapticKind
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityIconBadge
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityLivingAmbientBackdrop
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
@@ -109,17 +107,17 @@ import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.presentation.infinity.LocalInfinityHazeState
 import chromahub.rhythm.app.shared.presentation.infinity.infinityPress
 import chromahub.rhythm.app.shared.presentation.infinity.performInfinityHaptic
+import chromahub.rhythm.app.shared.presentation.infinity.rememberLivingAmbientPalette
 import chromahub.rhythm.app.shared.presentation.screens.settings.AudioRoutingDialog
-import chromahub.rhythm.app.util.ImageUtils
 import chromahub.rhythm.app.util.LyricsParser
 import chromahub.rhythm.app.util.M3ImageUtils
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
-import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
 
 @SuppressLint("RestrictedApi")
 @Composable
@@ -187,16 +185,15 @@ fun InfinityPlayerScreen(
     val haptic = LocalHapticFeedback.current
     val view = LocalView.current
     val density = LocalDensity.current
-    val palette = InfinityTokens.palette()
     val playerHazeState = rememberHazeState()
 
-    val playerAmbientBackdropIntensity by appSettings.playerAmbientBackdropIntensity.collectAsState()
     val playerShowAudioQualityBadges by appSettings.playerShowAudioQualityBadges.collectAsState()
     val playerLyricsTextSize by appSettings.playerLyricsTextSize.collectAsState()
     val showLyricsTranslation by appSettings.showLyricsTranslation.collectAsState()
     val showLyricsRomanization by appSettings.showLyricsRomanization.collectAsState()
     val playerLyricsAlignment by appSettings.playerLyricsAlignment.collectAsState()
     val gesturePlayerSwipeTracks by appSettings.gesturePlayerSwipeTracks.collectAsState()
+    val appleCanvasEnabled by appSettings.appleCanvasEnabled.collectAsState()
     val currentPlaybackQuality by (musicViewModel?.currentPlaybackQuality ?: MediaPlaybackService.currentPlaybackQuality).collectAsState()
     val reverbConfig by appSettings.infinityReverbConfig.collectAsState()
     val playbackSpeed by appSettings.playbackSpeed.collectAsState()
@@ -215,24 +212,21 @@ fun InfinityPlayerScreen(
         onVisibleBottomButtonsChange(setOf("LYRICS", "SPEED", "QUEUE", "DEVICE", "FAVORITE"))
     }
 
-    val artworkColor by produceState<Color?>(null, song?.artworkUri) {
-        val artworkUri = song?.artworkUri ?: return@produceState
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                val bitmap = ImageUtils.loadArtworkBitmap(context, artworkUri, 48)
-                    ?: return@runCatching null
-                PlayerArtworkColorPolicy.computeAverageColor(bitmap).first
-            }.getOrNull()
-        }
-    }
-
-    val ambientBase = remember(artworkColor) {
-        if (artworkColor != null) {
-            lerp(InfinityColors.ObsidianBg, artworkColor!!, 0.34f)
-        } else {
-            InfinityColors.ObsidianBg
-        }
-    }
+    val ambientPalette = rememberLivingAmbientPalette(song?.artworkUri)
+    val animatedDeep by animateColorAsState(
+        targetValue = ambientPalette.deep,
+        animationSpec = InfinityMotion.baseTween(),
+        label = "np_ambient_deep",
+    )
+    val animatedAccent by animateColorAsState(
+        targetValue = ambientPalette.accent,
+        animationSpec = InfinityMotion.baseTween(),
+        label = "np_ambient_accent",
+    )
+    // Bright-cover adaptive chrome tint so white album covers never lose legibility
+    val glare = ambientPalette.topGlare
+    val topChromeFill = lerp(Color.White.copy(alpha = 0.14f), Color.Black.copy(alpha = 0.42f), glare)
+    val topChromeIconTint = Color.White
 
     val progressValue = progress().coerceIn(0f, 1f)
     val resolvedDurationMs = musicViewModel?.duration?.collectAsState()?.value ?: 0L
@@ -294,7 +288,7 @@ fun InfinityPlayerScreen(
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .background(ambientBase)
+                .background(animatedDeep)
                 .then(
                     if (swipeToDismissEnabled && !showQuickActions && !lyricsVisible) {
                         Modifier.pointerInput(Unit) {
@@ -318,61 +312,39 @@ fun InfinityPlayerScreen(
                     } else Modifier
                 ),
         ) {
-            // === Layer 1: Exact Live Ambient Blur Backdrop (rich, breathing album art glow) ===
+            // === Layer 1: Full-screen Living 4x4 AGSL Ambient Shader ===
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .hazeSource(state = playerHazeState),
             ) {
-                AmbientBackdrop(
-                    artworkUri = song?.artworkUri,
-                    accentColor = artworkColor ?: palette.accent,
-                    intensity = playerAmbientBackdropIntensity.coerceIn(0.76f, 0.96f),
-                    baseColor = ambientBase,
-                    blurAlpha = 1f,
-                    animateMotion = isPlaying,
+                InfinityLivingAmbientBackdrop(
+                    palette = ambientPalette,
+                    running = isPlaying || lyricsVisible,
                     modifier = Modifier.fillMaxSize(),
                 )
-                if (song?.artworkUri != null) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(context)
-                            .data(song.artworkUri)
-                            .crossfade(360)
-                            .build(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .blur(if (lyricsVisible) 90.dp else 72.dp)
-                            .graphicsLayer {
-                                alpha = if (lyricsVisible) 0.56f else 0.50f
-                                scaleX = 1.38f
-                                scaleY = 1.38f
-                            },
-                    )
-                }
-                // Balanced translucent scrim so ambient blur glows vividly right behind the liquid glass deck
+                // Gentle depth scrim keeping colors rich & saturated all the way to the bottom edge
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                0f to Color.Black.copy(alpha = 0.22f),
-                                0.50f to ambientBase.copy(alpha = 0.34f),
-                                1f to Color.Black.copy(alpha = 0.58f),
+                                0f to Color.Black.copy(alpha = 0.08f),
+                                0.55f to Color.Black.copy(alpha = if (lyricsVisible) 0.28f else 0.14f),
+                                1f to Color.Black.copy(alpha = 0.34f),
                             )
                         ),
                 )
             }
 
-            // === Layer 2: Full-Bleed Melting Cover / Offline-First Dynamic Cover ===
+            // === Layer 2: Full-Bleed Artwork / Animated Cover with Seamless DstIn Dissolve ===
             AnimatedVisibility(
                 visible = !lyricsVisible,
                 enter = fadeIn(InfinityMotion.baseTween()),
                 exit = fadeOut(InfinityMotion.fastTween()),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .fillMaxHeight(0.60f),
+                    .fillMaxHeight(0.66f),
             ) {
                 Box(
                     modifier = Modifier
@@ -402,7 +374,24 @@ fun InfinityPlayerScreen(
                                     )
                                 }
                             } else Modifier
-                        ),
+                        )
+                        .graphicsLayer {
+                            compositingStrategy = CompositingStrategy.Offscreen
+                        }
+                        .drawWithContent {
+                            drawContent()
+                            // Alpha-mask the cover itself so there is ZERO horizontal cutoff seam
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    0.0f to Color.Black,
+                                    0.54f to Color.Black,
+                                    0.74f to Color.Black.copy(alpha = 0.56f),
+                                    0.90f to Color.Black.copy(alpha = 0.16f),
+                                    1.0f to Color.Transparent,
+                                ),
+                                blendMode = BlendMode.DstIn,
+                            )
+                        },
                 ) {
                     Box(
                         modifier = Modifier
@@ -440,38 +429,22 @@ fun InfinityPlayerScreen(
                         }
                     }
 
-                    // Soft top vignette for status bar & top glass pill readability
+                    // Adaptive top scrim (stronger only when the upper cover edge is bright white)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(120.dp)
+                            .height(110.dp)
                             .background(
                                 Brush.verticalGradient(
-                                    0f to Color.Black.copy(alpha = 0.44f),
+                                    0f to Color.Black.copy(alpha = 0.18f + glare * 0.34f),
                                     1f to Color.Transparent,
-                                )
-                            ),
-                    )
-
-                    // Seamless organic melt into the live blurred ambient backdrop (NO dead black wall!)
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .fillMaxHeight(0.62f)
-                            .background(
-                                Brush.verticalGradient(
-                                    0f to Color.Transparent,
-                                    0.45f to ambientBase.copy(alpha = 0.26f),
-                                    0.80f to ambientBase.copy(alpha = 0.68f),
-                                    1f to ambientBase.copy(alpha = 0.88f),
                                 )
                             ),
                     )
                 }
             }
 
-            // === Layer 3: Foreground Sculptural UI ===
+            // === Layer 3: Foreground Sculptural Expressive × Mochy × Infinity UI ===
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -479,7 +452,6 @@ fun InfinityPlayerScreen(
                     .navigationBarsPadding(),
             ) {
                 if (lyricsVisible) {
-                    // Compact Lyrics Mode Floating Header
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -489,12 +461,8 @@ fun InfinityPlayerScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(46.dp)
                                 .clip(RoundedCornerShape(InfinityTokens.RadiusArtSm))
-                                .border(
-                                    BorderStroke(0.75.dp, Color.White.copy(alpha = 0.20f)),
-                                    RoundedCornerShape(InfinityTokens.RadiusArtSm),
-                                )
                                 .clickable {
                                     performInfinityHaptic(view, InfinityHapticKind.TICK)
                                     onToggleLyrics()
@@ -527,27 +495,28 @@ fun InfinityPlayerScreen(
                             Text(
                                 text = song?.artist ?: stringResource(R.string.unknown_artist),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.72f),
+                                color = Color.White.copy(alpha = 0.74f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        TopUtilityGlassPill(
-                            isFavorite = isFavorite,
-                            spaceActive = spaceEffectsActive,
-                            deviceIcon = deviceIcon,
-                            onFavorite = onToggleFavorite,
-                            onSpaceDsp = onPlaybackSpeed,
-                            onDevice = onDeviceClick,
-                            onQueue = onQueueClick,
-                            onMore = { showQuickActions = !showQuickActions },
-                            compact = true,
+                        GlassCircleButton(
+                            icon = RhythmIcons.More,
+                            contentDescription = "More",
+                            size = 38.dp,
+                            iconSize = 19.dp,
+                            fillColor = Color.White.copy(alpha = 0.14f),
+                            onClick = {
+                                performInfinityHaptic(view, InfinityHapticKind.TICK)
+                                showQuickActions = !showQuickActions
+                            },
                         )
                         GlassCircleButton(
                             icon = RhythmIcons.Navigation.KeyboardArrowDown,
                             contentDescription = "Back to cover",
                             size = 38.dp,
                             iconSize = 20.dp,
+                            fillColor = Color.White.copy(alpha = 0.14f),
                             onClick = {
                                 performInfinityHaptic(view, InfinityHapticKind.TICK)
                                 onToggleLyrics()
@@ -555,7 +524,6 @@ fun InfinityPlayerScreen(
                         )
                     }
 
-                    // Full-stage Mochy Progressive-Blur Lyrics
                     MochyInfinityLyricsView(
                         lyrics = lyrics,
                         isLoadingLyrics = isLoadingLyrics,
@@ -575,7 +543,7 @@ fun InfinityPlayerScreen(
                             .fillMaxWidth(),
                     )
                 } else {
-                    // Top Floating Bar: Left Dismiss + Right Compact Liquid-Glass Utility Pill
+                    // Clean, adaptive-contrast top chrome (never stamps across bright artwork faces)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -586,133 +554,276 @@ fun InfinityPlayerScreen(
                         GlassCircleButton(
                             icon = RhythmIcons.Navigation.KeyboardArrowDown,
                             contentDescription = stringResource(R.string.cd_back),
-                            size = 42.dp,
+                            size = 40.dp,
                             iconSize = 22.dp,
+                            fillColor = topChromeFill,
+                            tint = topChromeIconTint,
                             onClick = {
                                 performInfinityHaptic(view, InfinityHapticKind.TICK)
                                 onBack()
                             },
                         )
 
-                        TopUtilityGlassPill(
-                            isFavorite = isFavorite,
-                            spaceActive = spaceEffectsActive,
-                            deviceIcon = deviceIcon,
-                            onFavorite = onToggleFavorite,
-                            onSpaceDsp = onPlaybackSpeed,
-                            onDevice = onDeviceClick,
-                            onQueue = onQueueClick,
-                            onMore = { showQuickActions = !showQuickActions },
-                            compact = false,
-                        )
-                    }
-
-                    // Let the full-bleed cover shine unobstructed
-                    Spacer(modifier = Modifier.weight(1f))
-
-                    // Editorial Centered Track Header + Lossless Glass Pill
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp)
-                            .padding(bottom = 18.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        AutoScrollingTextOnDemand(
-                            text = song?.title ?: stringResource(R.string.unknown_track),
-                            gradientEdgeColor = ambientBase,
-                            style = MaterialTheme.typography.headlineSmall.copy(
-                                fontSize = 26.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                letterSpacing = (-0.5).sp,
-                                textAlign = TextAlign.Center,
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    performInfinityHaptic(view, InfinityHapticKind.TICK)
-                                    onSongInfoClick()
-                                },
-                        )
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = song?.artist ?: stringResource(R.string.unknown_artist),
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontSize = 15.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                ),
-                                color = Color.White.copy(alpha = 0.78f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.clickable {
-                                    performInfinityHaptic(view, InfinityHapticKind.TICK)
-                                    onShowArtist()
-                                },
-                            )
-                            if (playerShowAudioQualityBadges && qualityBadgeText != null) {
+                        if (!song?.album.isNullOrBlank() && !song!!.album.equals("<unknown>", ignoreCase = true)) {
+                            InfinitySurface(
+                                variant = InfinitySurfaceVariant.PILL,
+                                shape = CircleShape,
+                                customTint = topChromeFill,
+                                borderWidth = 0.5.dp,
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .padding(horizontal = 12.dp)
+                                    .height(34.dp)
+                                    .clickable {
+                                        performInfinityHaptic(view, InfinityHapticKind.TICK)
+                                        onShowAlbumBottomSheet()
+                                    },
+                            ) {
                                 Box(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.14f), CircleShape)
-                                        .border(
-                                            BorderStroke(0.75.dp, Color.White.copy(alpha = 0.28f)),
-                                            CircleShape,
-                                        )
-                                        .clickable {
-                                            performInfinityHaptic(view, InfinityHapticKind.TICK)
-                                            showPlaybackQualitySheet = true
-                                        }
-                                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                                    modifier = Modifier.padding(horizontal = 14.dp),
+                                    contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
-                                        text = qualityBadgeText,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 0.5.sp,
-                                        ),
-                                        color = Color.White.copy(alpha = 0.94f),
+                                        text = song.album,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color.White.copy(alpha = 0.92f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
+                        } else {
+                            Spacer(modifier = Modifier.weight(1f))
                         }
+
+                        GlassCircleButton(
+                            icon = RhythmIcons.More,
+                            contentDescription = "More",
+                            size = 40.dp,
+                            iconSize = 20.dp,
+                            fillColor = topChromeFill,
+                            tint = topChromeIconTint,
+                            onClick = {
+                                performInfinityHaptic(view, InfinityHapticKind.TICK)
+                                showQuickActions = !showQuickActions
+                            },
+                        )
+                    }
+
+                    // Let the artwork / animated cover breathe seamlessly
+                    Spacer(modifier = Modifier.weight(1f))
+
+                    // Editorial Track Header + Favorite + Lossless pill
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp)
+                            .padding(bottom = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            AutoScrollingTextOnDemand(
+                                text = song?.title ?: stringResource(R.string.unknown_track),
+                                gradientEdgeColor = Color.Transparent,
+                                style = MaterialTheme.typography.headlineSmall.copy(
+                                    fontSize = 26.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    letterSpacing = (-0.5).sp,
+                                    textAlign = TextAlign.Start,
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        performInfinityHaptic(view, InfinityHapticKind.TICK)
+                                        onSongInfoClick()
+                                    },
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = song?.artist ?: stringResource(R.string.unknown_artist),
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontSize = 15.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                    ),
+                                    color = Color.White.copy(alpha = 0.80f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1f, fill = false)
+                                        .clickable {
+                                            performInfinityHaptic(view, InfinityHapticKind.TICK)
+                                            onShowArtist()
+                                        },
+                                )
+                                if (playerShowAudioQualityBadges && qualityBadgeText != null) {
+                                    InfinitySurface(
+                                        variant = InfinitySurfaceVariant.PILL,
+                                        shape = CircleShape,
+                                        customTint = Color.White.copy(alpha = 0.14f),
+                                        borderWidth = 0.5.dp,
+                                        modifier = Modifier.clickable {
+                                            performInfinityHaptic(view, InfinityHapticKind.TICK)
+                                            showPlaybackQualitySheet = true
+                                        },
+                                    ) {
+                                        Text(
+                                            text = qualityBadgeText,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                letterSpacing = 0.5.sp,
+                                            ),
+                                            color = Color.White.copy(alpha = 0.94f),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        GlassCircleButton(
+                            icon = MaterialSymbolIcon("favorite", filled = isFavorite, defaultWeight = 500),
+                            contentDescription = "Favorite",
+                            size = 44.dp,
+                            iconSize = 21.dp,
+                            fillColor = if (isFavorite) Color(0xFFFF4F74).copy(alpha = 0.24f) else Color.White.copy(alpha = 0.12f),
+                            tint = if (isFavorite) Color(0xFFFF6D8C) else Color.White.copy(alpha = 0.92f),
+                            onClick = {
+                                performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
+                                onToggleFavorite()
+                            },
+                        )
                     }
                 }
 
-                // === Sculptural Asymmetrical Liquid-Glass Transport Deck ===
+                // === Expressive × Mochy × Infinity Sculptural Transport Deck ===
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                        .padding(horizontal = 22.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    // Row 1: Wide focal Play/Pause liquid-glass pill + bold Next liquid-glass pill
+                    // Thick knob-less 8dp -> 14dp capsule seek bar + tabular timestamps
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        InfinityCapsuleSeekBar(
+                            progress = if (isScrubbing) scrubProgress else progressValue,
+                            enabled = totalTimeMs > 0L,
+                            onScrub = { next ->
+                                isScrubbing = true
+                                scrubProgress = next
+                            },
+                            onScrubFinished = {
+                                onSeek(scrubProgress)
+                                isScrubbing = false
+                            },
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = currentTimeStr,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 12.sp,
+                                    fontFeatureSettings = "tnum",
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = Color.White.copy(alpha = 0.78f),
+                            )
+                            Text(
+                                text = totalTimeStr,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 12.sp,
+                                    fontFeatureSettings = "tnum",
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = Color.White.copy(alpha = 0.78f),
+                                modifier = Modifier.clickable {
+                                    performInfinityHaptic(view, InfinityHapticKind.TICK)
+                                    onTotalTimeClick()
+                                },
+                            )
+                        }
+                    }
+
+                    // Sculptural centered transport cluster with spring-morphing 72dp Play/Pause pill
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        LiquidGlassPillButton(
+                        GlassCircleButton(
+                            icon = RhythmIcons.Player.Shuffle,
+                            contentDescription = "Shuffle",
+                            size = 44.dp,
+                            iconSize = 20.dp,
+                            active = isShuffleEnabled,
+                            fillColor = if (isShuffleEnabled) Color.White.copy(alpha = 0.24f) else Color.Transparent,
+                            tint = if (isShuffleEnabled) Color.White else Color.White.copy(alpha = 0.68f),
                             onClick = {
-                                performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
-                                onPlayPause()
+                                performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
+                                onToggleShuffle()
                             },
+                        )
+
+                        GlassCircleButton(
+                            icon = RhythmIcons.Player.SkipPrevious,
+                            contentDescription = stringResource(R.string.animatedplaybackcontrols_previous),
+                            size = 56.dp,
+                            iconSize = 30.dp,
+                            fillColor = Color.White.copy(alpha = 0.12f),
+                            tint = Color.White,
+                            onClick = {
+                                performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
+                                onSkipPrevious()
+                            },
+                        )
+
+                        // Focal Play/Pause squircle/capsule morphing with playback state
+                        val playCorner by animateDpAsState(
+                            targetValue = if (isPlaying) 24.dp else 36.dp,
+                            animationSpec = spring(dampingRatio = 0.68f, stiffness = 420f),
+                            label = "np_play_corner",
+                        )
+                        val playSrc = remember { MutableInteractionSource() }
+                        val playPressed by playSrc.collectIsPressedAsState()
+                        val playScale by animateFloatAsState(
+                            targetValue = if (playPressed) 0.92f else 1f,
+                            animationSpec = spring(dampingRatio = 0.62f, stiffness = 500f),
+                            label = "np_play_scale",
+                        )
+                        val playFill = lerp(Color.White.copy(alpha = 0.92f), animatedAccent, 0.18f)
+                        Box(
                             modifier = Modifier
-                                .weight(1f)
-                                .height(66.dp),
-                            highlighted = true,
+                                .size(74.dp)
+                                .graphicsLayer {
+                                    scaleX = playScale
+                                    scaleY = playScale
+                                }
+                                .clip(RoundedCornerShape(playCorner))
+                                .background(playFill, RoundedCornerShape(playCorner))
+                                .clickable(interactionSource = playSrc, indication = null) {
+                                    performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
+                                    onPlayPause()
+                                },
+                            contentAlignment = Alignment.Center,
                         ) {
                             if (isMediaLoading && !isSeeking) {
                                 InfinitySpinner(
-                                    modifier = Modifier.size(24.dp),
-                                    color = Color.White,
-                                    trackColor = Color.White.copy(alpha = 0.22f),
+                                    modifier = Modifier.size(26.dp),
+                                    color = Color(0xFF101218),
+                                    trackColor = Color(0xFF101218).copy(alpha = 0.2f),
                                 )
                             } else {
                                 Icon(
@@ -720,126 +831,106 @@ fun InfinityPlayerScreen(
                                     contentDescription = stringResource(
                                         if (isPlaying) R.string.cd_pause else R.string.cd_play
                                     ),
-                                    tint = Color.White,
-                                    modifier = Modifier.size(28.dp),
-                                )
-                                Text(
-                                    text = stringResource(if (isPlaying) R.string.cd_pause else R.string.cd_play),
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = (-0.2).sp,
-                                    ),
-                                    color = Color.White,
+                                    tint = Color(0xFF101218),
+                                    modifier = Modifier.size(34.dp),
                                 )
                             }
                         }
 
-                        LiquidGlassPillButton(
+                        GlassCircleButton(
+                            icon = RhythmIcons.Player.SkipNext,
+                            contentDescription = stringResource(R.string.onboarding_next),
+                            size = 56.dp,
+                            iconSize = 30.dp,
+                            fillColor = Color.White.copy(alpha = 0.12f),
+                            tint = Color.White,
                             onClick = {
                                 performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
                                 onSkipNext()
                             },
-                            modifier = Modifier
-                                .width(86.dp)
-                                .height(66.dp),
-                            highlighted = false,
-                        ) {
-                            Icon(
-                                imageVector = RhythmIcons.Player.SkipNext,
-                                contentDescription = stringResource(R.string.onboarding_next),
-                                tint = Color.White,
-                                modifier = Modifier.size(28.dp),
-                            )
-                        }
-                    }
+                        )
 
-                    // Row 2: Bold Previous liquid-glass pill + Mochy thick knob-less capsule seek bar
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        LiquidGlassPillButton(
+                        GlassCircleButton(
+                            icon = if (repeatMode == Player.REPEAT_MODE_ONE) {
+                                RhythmIcons.Player.RepeatOne
+                            } else {
+                                RhythmIcons.Player.Repeat
+                            },
+                            contentDescription = "Repeat",
+                            size = 44.dp,
+                            iconSize = 20.dp,
+                            active = repeatMode != 0,
+                            fillColor = if (repeatMode != 0) Color.White.copy(alpha = 0.24f) else Color.Transparent,
+                            tint = if (repeatMode != 0) Color.White else Color.White.copy(alpha = 0.68f),
                             onClick = {
                                 performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
-                                onSkipPrevious()
+                                onToggleRepeat()
                             },
-                            modifier = Modifier
-                                .width(74.dp)
-                                .height(58.dp),
-                            highlighted = false,
-                        ) {
-                            Icon(
-                                imageVector = RhythmIcons.Player.SkipPrevious,
-                                contentDescription = stringResource(R.string.animatedplaybackcontrols_previous),
-                                tint = Color.White,
-                                modifier = Modifier.size(26.dp),
-                            )
-                        }
+                        )
+                    }
 
-                        Column(
+                    // Compact utility action pills (Lyrics / Speed & Space / Output / Queue)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CompactDeckPill(
+                            icon = RhythmIcons.Player.Lyrics,
+                            label = "Lyrics",
+                            active = lyricsVisible,
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            InfinityCapsuleSeekBar(
-                                progress = if (isScrubbing) scrubProgress else progressValue,
-                                enabled = totalTimeMs > 0L,
-                                onScrub = { next ->
-                                    isScrubbing = true
-                                    scrubProgress = next
-                                },
-                                onScrubFinished = {
-                                    onSeek(scrubProgress)
-                                    isScrubbing = false
-                                },
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 2.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text(
-                                    text = currentTimeStr,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 11.5.sp,
-                                        fontFeatureSettings = "tnum",
-                                        fontWeight = FontWeight.Medium,
-                                    ),
-                                    color = Color.White.copy(alpha = 0.76f),
-                                )
-                                Text(
-                                    text = totalTimeStr,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 11.5.sp,
-                                        fontFeatureSettings = "tnum",
-                                        fontWeight = FontWeight.Medium,
-                                    ),
-                                    color = Color.White.copy(alpha = 0.76f),
-                                    modifier = Modifier.clickable {
-                                        performInfinityHaptic(view, InfinityHapticKind.TICK)
-                                        onTotalTimeClick()
-                                    },
-                                )
-                            }
-                        }
+                            onClick = {
+                                performInfinityHaptic(view, InfinityHapticKind.TICK)
+                                onToggleLyrics()
+                            },
+                        )
+                        CompactDeckPill(
+                            icon = MaterialSymbolIcon("speed", filled = spaceEffectsActive),
+                            label = if (spaceEffectsActive) "FX On" else "Space",
+                            active = spaceEffectsActive,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                performInfinityHaptic(view, InfinityHapticKind.TICK)
+                                onPlaybackSpeed()
+                            },
+                        )
+                        CompactDeckPill(
+                            icon = deviceIcon,
+                            label = "Output",
+                            active = false,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                performInfinityHaptic(view, InfinityHapticKind.TICK)
+                                onDeviceClick()
+                            },
+                        )
+                        CompactDeckPill(
+                            icon = RhythmIcons.Queue,
+                            label = "Queue",
+                            active = false,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                performInfinityHaptic(view, InfinityHapticKind.TICK)
+                                onQueueClick()
+                            },
+                        )
                     }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Bottom Peeking Frosted Live-Lyric Capsule (tap opens Mochy full-stage lyrics)
+                // Peeking live-lyric frosted capsule at bottom edge
                 InfinitySurface(
                     variant = InfinitySurfaceVariant.PILL,
                     shape = CircleShape,
                     customTint = Color.White.copy(alpha = 0.11f),
-                    strongBorder = true,
+                    borderWidth = 0.5.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp)
+                        .padding(horizontal = 22.dp)
                         .padding(bottom = 12.dp)
-                        .height(48.dp)
+                        .height(46.dp)
                         .clickable {
                             performInfinityHaptic(view, InfinityHapticKind.TICK)
                             if (lyricsVisible || !showLyrics) {
@@ -852,7 +943,7 @@ fun InfinityPlayerScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 18.dp),
+                            .padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
@@ -876,11 +967,11 @@ fun InfinityPlayerScreen(
                             Icon(
                                 imageVector = RhythmIcons.Player.Lyrics,
                                 contentDescription = null,
-                                tint = if (activePeekLyric != null) Color.White else Color.White.copy(alpha = 0.68f),
+                                tint = if (activePeekLyric != null) Color.White else Color.White.copy(alpha = 0.72f),
                                 modifier = Modifier.size(18.dp),
                             )
                             MochyMiniLyricsTicker(
-                                text = activePeekLyric ?: if (lyrics?.hasLyrics() == true) "Tap to open lyrics" else "Lyrics",
+                                text = activePeekLyric ?: if (lyrics?.hasLyrics() == true) "Tap for synced lyrics" else "Lyrics",
                                 isActiveLyric = activePeekLyric != null,
                                 modifier = Modifier.weight(1f),
                             )
@@ -888,14 +979,14 @@ fun InfinityPlayerScreen(
                         Icon(
                             imageVector = MaterialSymbolIcon("expand_less"),
                             contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.56f),
+                            tint = Color.White.copy(alpha = 0.60f),
                             modifier = Modifier.size(18.dp),
                         )
                     }
                 }
             }
 
-            // === Layer 4: Very-Rounded 32dp Frosted Quick Actions Sheet ===
+            // === Layer 4: 32dp Frosted Quick Actions Sheet (with direct Animated Covers toggle!) ===
             AnimatedVisibility(
                 visible = showQuickActions,
                 enter = fadeIn(InfinityMotion.fastTween()),
@@ -929,7 +1020,7 @@ fun InfinityPlayerScreen(
                     variant = InfinitySurfaceVariant.SHEET,
                     shape = RoundedCornerShape(InfinityTokens.RadiusSheet),
                     customTint = Color(0xFF141722).copy(alpha = 0.90f),
-                    strongBorder = true,
+                    borderWidth = 0.5.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -943,27 +1034,13 @@ fun InfinityPlayerScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             QuickActionTile(
-                                icon = RhythmIcons.Player.Shuffle,
-                                label = "Shuffle",
-                                active = isShuffleEnabled,
+                                icon = MaterialSymbolIcon("motion_photos_on", filled = appleCanvasEnabled),
+                                label = "Motion",
+                                active = appleCanvasEnabled,
                                 modifier = Modifier.weight(1f),
                                 onClick = {
-                                    performInfinityHaptic(view, InfinityHapticKind.TICK)
-                                    onToggleShuffle()
-                                },
-                            )
-                            QuickActionTile(
-                                icon = if (repeatMode == Player.REPEAT_MODE_ONE) {
-                                    RhythmIcons.Player.RepeatOne
-                                } else {
-                                    RhythmIcons.Player.Repeat
-                                },
-                                label = "Repeat",
-                                active = repeatMode != 0,
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    performInfinityHaptic(view, InfinityHapticKind.TICK)
-                                    onToggleRepeat()
+                                    performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
+                                    appSettings.setAppleCanvasEnabled(!appleCanvasEnabled)
                                 },
                             )
                             QuickActionTile(
@@ -984,6 +1061,15 @@ fun InfinityPlayerScreen(
                                     onSleepTimer()
                                 },
                             )
+                            QuickActionTile(
+                                icon = MaterialSymbolIcon("playlist_add"),
+                                label = "Playlist",
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    showQuickActions = false
+                                    onAddToPlaylist()
+                                },
+                            )
                         }
 
                         Row(
@@ -1001,12 +1087,12 @@ fun InfinityPlayerScreen(
                                 },
                             )
                             QuickActionTile(
-                                icon = MaterialSymbolIcon("playlist_add"),
-                                label = "Playlist",
+                                icon = MaterialSymbolIcon("tune"),
+                                label = "Pitch",
                                 modifier = Modifier.weight(1f),
                                 onClick = {
                                     showQuickActions = false
-                                    onAddToPlaylist()
+                                    onPlaybackPitch()
                                 },
                             )
                             QuickActionTile(
@@ -1061,182 +1147,49 @@ fun InfinityPlayerScreen(
 }
 
 @Composable
-private fun TopUtilityGlassPill(
-    isFavorite: Boolean,
-    spaceActive: Boolean,
-    deviceIcon: MaterialSymbolIcon,
-    onFavorite: () -> Unit,
-    onSpaceDsp: () -> Unit,
-    onDevice: () -> Unit,
-    onQueue: () -> Unit,
-    onMore: () -> Unit,
-    compact: Boolean,
+private fun CompactDeckPill(
+    icon: MaterialSymbolIcon,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val view = LocalView.current
-    val pillHeight = if (compact) 38.dp else 42.dp
-    val btnSize = if (compact) 32.dp else 36.dp
-    val iconSize = if (compact) 17.dp else 19.dp
-
+    val src = remember { MutableInteractionSource() }
     InfinitySurface(
         variant = InfinitySurfaceVariant.PILL,
         shape = CircleShape,
-        customTint = Color.White.copy(alpha = 0.13f),
-        strongBorder = true,
-        modifier = Modifier.height(pillHeight),
+        customTint = if (active) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.10f),
+        borderWidth = 0.5.dp,
+        modifier = modifier
+            .height(38.dp)
+            .infinityPress(src, pressedScale = 0.94f)
+            .clickable(interactionSource = src, indication = null, onClick = onClick),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = if (compact) 4.dp else 6.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 1.dp else 2.dp),
         ) {
-            PillUtilityIcon(
-                icon = MaterialSymbolIcon("favorite", filled = isFavorite, defaultWeight = 500),
-                tint = if (isFavorite) Color(0xFFFF5E7E) else Color.White,
-                size = btnSize,
-                iconSize = iconSize,
-                contentDescription = "Favorite",
-                onClick = {
-                    performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
-                    onFavorite()
-                },
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (active) Color.White else Color.White.copy(alpha = 0.86f),
+                modifier = Modifier.size(16.dp),
             )
-            if (!compact) {
-                Box(contentAlignment = Alignment.TopEnd) {
-                    PillUtilityIcon(
-                        icon = MaterialSymbolIcon("speed", filled = spaceActive),
-                        tint = if (spaceActive) Color(0xFF9EA8FF) else Color.White,
-                        size = btnSize,
-                        iconSize = iconSize,
-                        contentDescription = "Speed and Space",
-                        onClick = {
-                            performInfinityHaptic(view, InfinityHapticKind.TICK)
-                            onSpaceDsp()
-                        },
-                    )
-                    if (spaceActive) {
-                        Box(
-                            modifier = Modifier
-                                .padding(top = 6.dp, end = 6.dp)
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF9EA8FF)),
-                        )
-                    }
-                }
-                PillUtilityIcon(
-                    icon = deviceIcon,
-                    tint = Color.White,
-                    size = btnSize,
-                    iconSize = iconSize,
-                    contentDescription = "Audio output",
-                    onClick = {
-                        performInfinityHaptic(view, InfinityHapticKind.TICK)
-                        onDevice()
-                    },
-                )
-            }
-            PillUtilityIcon(
-                icon = RhythmIcons.Queue,
-                tint = Color.White,
-                size = btnSize,
-                iconSize = iconSize,
-                contentDescription = "Queue",
-                onClick = {
-                    performInfinityHaptic(view, InfinityHapticKind.TICK)
-                    onQueue()
-                },
-            )
-            PillUtilityIcon(
-                icon = RhythmIcons.More,
-                tint = Color.White,
-                size = btnSize,
-                iconSize = iconSize,
-                contentDescription = "More",
-                onClick = {
-                    performInfinityHaptic(view, InfinityHapticKind.TICK)
-                    onMore()
-                },
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                color = if (active) Color.White else Color.White.copy(alpha = 0.86f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
 }
 
-@Composable
-private fun PillUtilityIcon(
-    icon: MaterialSymbolIcon,
-    tint: Color,
-    size: Dp,
-    iconSize: Dp,
-    contentDescription: String,
-    onClick: () -> Unit,
-) {
-    val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.84f else 1f,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = 540f),
-        label = "pill_util_scale",
-    )
-    Box(
-        modifier = Modifier
-            .size(size)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(CircleShape)
-            .clickable(interactionSource = src, indication = null, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = tint,
-            modifier = Modifier.size(iconSize),
-        )
-    }
-}
-
-@Composable
-private fun LiquidGlassPillButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    highlighted: Boolean = false,
-    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
-) {
-    val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.94f else 1f,
-        animationSpec = spring(dampingRatio = 0.66f, stiffness = 480f),
-        label = "liquid_pill_press",
-    )
-
-    InfinitySurface(
-        variant = InfinitySurfaceVariant.PILL,
-        shape = CircleShape,
-        customTint = if (highlighted) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.14f),
-        strongBorder = true,
-        modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clickable(interactionSource = src, indication = null, onClick = onClick),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-            content = content,
-        )
-    }
-}
-
-/**
- * Mochy-style thick rounded capsule seek bar — zero circular thumb dot, zero wavy squiggle.
- * Smoothly expands from `8.dp` resting height to `14.dp` while scrubbing.
- */
 @Composable
 private fun InfinityCapsuleSeekBar(
     progress: Float,
@@ -1257,7 +1210,7 @@ private fun InfinityCapsuleSeekBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(30.dp)
+            .height(28.dp)
             .onSizeChanged { barWidthPx = it.width.toFloat().coerceAtLeast(1f) }
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
@@ -1297,7 +1250,7 @@ private fun InfinityCapsuleSeekBar(
                 .fillMaxWidth()
                 .height(height)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.24f)),
+                .background(Color.White.copy(alpha = 0.22f)),
         ) {
             Box(
                 modifier = Modifier
@@ -1319,12 +1272,12 @@ private fun GlassCircleButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     active: Boolean = false,
+    fillColor: Color = Color.White.copy(alpha = 0.14f),
     tint: Color = Color.White,
 ) {
-    val palette = InfinityTokens.palette()
     val src = remember { MutableInteractionSource() }
     val bg by animateColorAsState(
-        targetValue = if (active) palette.accent.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.14f),
+        targetValue = fillColor,
         animationSpec = InfinityMotion.fastTween(),
         label = "glass_btn_bg",
     )
@@ -1334,20 +1287,13 @@ private fun GlassCircleButton(
             .infinityPress(src)
             .clip(CircleShape)
             .background(bg, CircleShape)
-            .border(
-                BorderStroke(
-                    0.75.dp,
-                    if (active) palette.accent.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.22f),
-                ),
-                CircleShape,
-            )
             .clickable(interactionSource = src, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = if (active && tint == Color.White) palette.accent else tint,
+            tint = tint,
             modifier = Modifier.size(iconSize),
         )
     }
@@ -1369,14 +1315,7 @@ private fun QuickActionTile(
             .infinityPress(src)
             .clip(tileShape)
             .background(
-                if (active) palette.accent.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.08f),
-                tileShape,
-            )
-            .border(
-                BorderStroke(
-                    0.75.dp,
-                    if (active) palette.accent.copy(alpha = 0.50f) else Color.White.copy(alpha = 0.12f),
-                ),
+                if (active) palette.accent.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.08f),
                 tileShape,
             )
             .clickable(interactionSource = src, indication = null, onClick = onClick)

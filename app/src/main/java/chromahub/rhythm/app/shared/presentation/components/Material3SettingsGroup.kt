@@ -388,7 +388,7 @@ fun Material3SettingsGroup(
                     shape = shape,
                     customTint = resolvedContainerColor,
                     strongBorder = isSearchHighlighted,
-                    borderWidth = if (isSearchHighlighted) 1.5.dp else 1.dp,
+                    borderWidth = if (isSearchHighlighted) 1.25.dp else 0.5.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .bringIntoViewRequester(bringIntoViewRequester)

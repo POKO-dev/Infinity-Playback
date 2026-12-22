@@ -68,7 +68,7 @@ fun MiniPlayerContent(
                             color = textColor
                         ),
                         modifier = Modifier.fillMaxWidth(),
-                        gradientEdgeColor = MaterialTheme.colorScheme.surfaceContainer,
+                        gradientEdgeColor = if (isExpressive) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
                         enabled = true,
                         textAlign = TextAlign.Start,
                         respectGlobalSetting = true
@@ -87,7 +87,7 @@ fun MiniPlayerContent(
                                 color = subtextColor
                             ),
                             modifier = if (showTime && currentSong.duration > 0) Modifier.weight(1f) else Modifier.fillMaxWidth(),
-                            gradientEdgeColor = MaterialTheme.colorScheme.surfaceContainer,
+                            gradientEdgeColor = if (isExpressive) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
                             enabled = true,
                             textAlign = TextAlign.Start,
                             respectGlobalSetting = true

@@ -8,16 +8,17 @@ package chromahub.rhythm.app.infrastructure.offline
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import chromahub.rhythm.app.core.utils.NetworkUtils
 import chromahub.rhythm.app.features.local.data.repository.LyricsRepositoryDelegate
 import chromahub.rhythm.app.features.local.data.repository.MusicRepository
 import chromahub.rhythm.app.network.AppleMusicCanvasProvider
 import chromahub.rhythm.app.network.CanvasArtwork
 import chromahub.rhythm.app.shared.data.model.AppSettings
 import chromahub.rhythm.app.shared.data.model.Song
-import chromahub.rhythm.app.core.utils.NetworkUtils
 import coil.Coil
 import coil.request.CachePolicy
 import coil.request.ImageRequest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -33,8 +34,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.net.URI
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -63,16 +66,22 @@ data class OfflineDownloadState(
     val lyricsCount: Int = 0,
     val metadataReadyCount: Int = 0,
     val totalLibrarySongs: Int = 0,
+    val scannedAlbums: Int = 0,
+    val totalAlbums: Int = 0,
+    val downloadedCovers: Int = 0,
+    val skippedCovers: Int = 0,
 ) {
     val totalBytes: Long get() = canvasBytes + artworkBytes + lyricsBytes
 }
 
 /**
- * Coordinates offline caching for Dynamic Covers (Apple Music Canvas loops),
+ * Coordinates full-library offline caching for Dynamic Covers (Apple Music Canvas loops),
  * high-resolution track artwork, word-synced lyrics, and extracted audio metadata.
  *
- * Serves cached Dynamic Covers offline-first so playback keeps moving covers
- * even without network connectivity.
+ * Dynamic Covers are deduplicated per album using real 2-level HLS stitching
+ * (master .m3u8 -> highest-quality video variant .m3u8 -> #EXT-X-MAP init + fMP4 segments)
+ * and indexed by BOTH album key AND every song ID in that album so Now Playing and Album Detail
+ * play offline-first without hitting the network.
  */
 class OfflineMediaDownloadManager private constructor(context: Context) {
 
@@ -81,6 +90,8 @@ class OfflineMediaDownloadManager private constructor(context: Context) {
         private const val CANVAS_DIR_NAME = "offline_canvas"
         private const val ARTWORK_DIR_NAME = "offline_artwork"
         private const val LYRICS_DIR_NAME = "lyrics"
+        private const val CANVAS_INDEX_FILE = "canvas_index.json"
+        private const val MIN_VIDEO_BYTES = 16L * 1024L
 
         @Volatile
         private var instance: OfflineMediaDownloadManager? = null
@@ -92,11 +103,22 @@ class OfflineMediaDownloadManager private constructor(context: Context) {
                 }
             }
 
-        private fun hashKey(artist: String?, title: String?): String {
-            val raw = "${artist.orEmpty().trim().lowercase(Locale.ROOT)}_${title.orEmpty().trim().lowercase(Locale.ROOT)}"
-            val digest = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
+        private fun hashKey(raw: String): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+                .digest(raw.trim().lowercase(Locale.ROOT).toByteArray(Charsets.UTF_8))
             return digest.take(16).joinToString("") { "%02x".format(it) }
         }
+
+        private fun albumCanonicalKey(album: String?, artist: String?): String {
+            val cleanArtist = AppleMusicCanvasProvider.normalizeCanvasArtistName(artist.orEmpty())
+                .lowercase(Locale.ROOT)
+            val cleanAlbum = AppleMusicCanvasProvider.normalizeCanvasAlbumTitle(album.orEmpty())
+                .lowercase(Locale.ROOT)
+            return "alb|$cleanArtist|$cleanAlbum"
+        }
+
+        private fun songLegacyHash(artist: String?, title: String?): String =
+            hashKey("${artist.orEmpty().trim()}_${title.orEmpty().trim()}")
     }
 
     private val appContext = context.applicationContext
@@ -107,11 +129,17 @@ class OfflineMediaDownloadManager private constructor(context: Context) {
     private val canvasDir = File(appContext.filesDir, CANVAS_DIR_NAME).apply { mkdirs() }
     private val artworkDir = File(appContext.filesDir, ARTWORK_DIR_NAME).apply { mkdirs() }
     private val lyricsDir = File(appContext.filesDir, LYRICS_DIR_NAME).apply { mkdirs() }
+    private val indexFile = File(canvasDir, CANVAS_INDEX_FILE)
+    private val indexLock = Any()
+
+    // Maps songId -> filename, and albumCanonicalKey -> filename
+    private val songCanvasMap = HashMap<String, String>()
+    private val albumCanvasMap = HashMap<String, String>()
 
     private val httpClient by lazy {
         OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(25, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
             .followRedirects(true)
             .build()
     }
@@ -124,17 +152,110 @@ class OfflineMediaDownloadManager private constructor(context: Context) {
     private var activeJob: Job? = null
 
     init {
+        AppleMusicCanvasProvider.init(appContext)
+        loadCanvasIndex()
         scope.launch { refreshStats() }
     }
 
-    fun resolveLocalCanvasFile(artist: String?, title: String?, album: String? = null): File? {
-        if (artist.isNullOrBlank() && title.isNullOrBlank()) return null
-        val candidate = File(canvasDir, "${hashKey(artist, title)}.mp4")
-        return candidate.takeIf { it.exists() && it.length() > 1024L }
+    private fun loadCanvasIndex() {
+        synchronized(indexLock) {
+            songCanvasMap.clear()
+            albumCanvasMap.clear()
+            if (!indexFile.exists()) return
+            runCatching {
+                val root = JSONObject(indexFile.readText(Charsets.UTF_8))
+                root.optJSONObject("songs")?.let { songsObj ->
+                    val keys = songsObj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        val v = songsObj.optString(k)
+                        if (v.isNotBlank()) songCanvasMap[k] = v
+                    }
+                }
+                root.optJSONObject("albums")?.let { albumsObj ->
+                    val keys = albumsObj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        val v = albumsObj.optString(k)
+                        if (v.isNotBlank()) albumCanvasMap[k] = v
+                    }
+                }
+            }.onFailure { e ->
+                Log.w(TAG, "Failed to read canvas index: ${e.message}")
+            }
+        }
     }
 
-    fun buildOfflineCanvasArtwork(artist: String?, title: String?, album: String? = null): CanvasArtwork? {
-        val localFile = resolveLocalCanvasFile(artist, title, album) ?: return null
+    private fun saveCanvasIndex() {
+        synchronized(indexLock) {
+            runCatching {
+                val root = JSONObject()
+                val songsObj = JSONObject()
+                songCanvasMap.forEach { (k, v) -> songsObj.put(k, v) }
+                val albumsObj = JSONObject()
+                albumCanvasMap.forEach { (k, v) -> albumsObj.put(k, v) }
+                root.put("songs", songsObj)
+                root.put("albums", albumsObj)
+                val tmp = File(canvasDir, "$CANVAS_INDEX_FILE.tmp")
+                tmp.writeText(root.toString(), Charsets.UTF_8)
+                if (!tmp.renameTo(indexFile)) {
+                    tmp.copyTo(indexFile, overwrite = true)
+                    tmp.delete()
+                }
+            }.onFailure { e ->
+                Log.w(TAG, "Failed to save canvas index: ${e.message}")
+            }
+        }
+    }
+
+    private fun existingCanvasFile(fileName: String?): File? {
+        if (fileName.isNullOrBlank()) return null
+        val f = File(canvasDir, fileName)
+        return f.takeIf { it.exists() && it.length() >= MIN_VIDEO_BYTES }
+    }
+
+    fun resolveLocalCanvasFile(
+        artist: String?,
+        title: String?,
+        album: String? = null,
+        songId: String? = null,
+    ): File? {
+        synchronized(indexLock) {
+            if (!songId.isNullOrBlank()) {
+                existingCanvasFile(songCanvasMap[songId])?.let { return it }
+            }
+            if (!album.isNullOrBlank() && !artist.isNullOrBlank()) {
+                existingCanvasFile(albumCanvasMap[albumCanonicalKey(album, artist)])?.let { return it }
+            }
+        }
+        if (!artist.isNullOrBlank() || !title.isNullOrBlank()) {
+            val legacy = File(canvasDir, "${songLegacyHash(artist, title)}.mp4")
+            if (legacy.exists() && legacy.length() >= 1024L) return legacy
+        }
+        if (!album.isNullOrBlank() && !artist.isNullOrBlank()) {
+            val albumFile = File(canvasDir, "${hashKey(albumCanonicalKey(album, artist))}.mp4")
+            if (albumFile.exists() && albumFile.length() >= MIN_VIDEO_BYTES) return albumFile
+        }
+        return null
+    }
+
+    fun resolveLocalCanvasFileForAlbum(album: String?, artist: String?): File? {
+        if (album.isNullOrBlank() || artist.isNullOrBlank()) return null
+        val key = albumCanonicalKey(album, artist)
+        synchronized(indexLock) {
+            existingCanvasFile(albumCanvasMap[key])?.let { return it }
+        }
+        val albumFile = File(canvasDir, "${hashKey(key)}.mp4")
+        return albumFile.takeIf { it.exists() && it.length() >= MIN_VIDEO_BYTES }
+    }
+
+    fun buildOfflineCanvasArtwork(
+        artist: String?,
+        title: String?,
+        album: String? = null,
+        songId: String? = null,
+    ): CanvasArtwork? {
+        val localFile = resolveLocalCanvasFile(artist, title, album, songId) ?: return null
         return CanvasArtwork(
             name = title,
             artist = artist,
@@ -144,16 +265,29 @@ class OfflineMediaDownloadManager private constructor(context: Context) {
         )
     }
 
+    fun buildOfflineCanvasArtworkForAlbum(album: String?, artist: String?): CanvasArtwork? {
+        val localFile = resolveLocalCanvasFileForAlbum(album, artist) ?: return null
+        return CanvasArtwork(
+            name = album,
+            artist = artist,
+            albumName = album,
+            animated = null,
+            videoUrl = Uri.fromFile(localFile).toString(),
+        )
+    }
+
     fun refreshStats() {
         scope.launch {
-            val canvasFiles = canvasDir.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(".mp4") }
-            val lyricsFiles = lyricsDir.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(".json") }
+            val canvasFiles = canvasDir.listFiles().orEmpty()
+                .filter { it.isFile && it.name.endsWith(".mp4") && it.length() >= MIN_VIDEO_BYTES }
+            val lyricsFiles = lyricsDir.listFiles().orEmpty()
+                .filter { it.isFile && it.name.endsWith(".json") }
             val artworkFiles = artworkDir.listFiles().orEmpty().filter { it.isFile }
             val songs = runCatching { repository.loadSongs(forceRefresh = false) }.getOrDefault(emptyList())
             val metadataReady = songs.count {
                 it.bitrate != null && it.sampleRate != null && it.channels != null && !it.codec.isNullOrBlank()
             }
-
+            val uniqueAlbums = songs.groupBy { albumGroupKey(it) }.size
             val coilBytes = runCatching {
                 Coil.imageLoader(appContext).diskCache?.size ?: 0L
             }.getOrDefault(0L)
@@ -168,6 +302,7 @@ class OfflineMediaDownloadManager private constructor(context: Context) {
                     lyricsCount = lyricsFiles.size,
                     metadataReadyCount = metadataReady,
                     totalLibrarySongs = songs.size,
+                    totalAlbums = uniqueAlbums,
                 )
             }
         }
@@ -206,6 +341,10 @@ class OfflineMediaDownloadManager private constructor(context: Context) {
             when (category) {
                 OfflineCategory.DYNAMIC_COVERS -> {
                     canvasDir.listFiles()?.forEach { it.delete() }
+                    synchronized(indexLock) {
+                        songCanvasMap.clear()
+                        albumCanvasMap.clear()
+                    }
                 }
                 OfflineCategory.ARTWORK -> {
                     artworkDir.listFiles()?.forEach { it.delete() }
@@ -214,17 +353,26 @@ class OfflineMediaDownloadManager private constructor(context: Context) {
                 OfflineCategory.WORD_SYNCED_LYRICS -> {
                     lyricsDir.listFiles()?.forEach { it.delete() }
                 }
-                OfflineCategory.METADATA -> {
-                    // Metadata lives inside library Room records; keep songs intact.
-                }
+                OfflineCategory.METADATA -> Unit
                 OfflineCategory.ALL -> {
                     canvasDir.listFiles()?.forEach { it.delete() }
                     artworkDir.listFiles()?.forEach { it.delete() }
                     lyricsDir.listFiles()?.forEach { it.delete() }
+                    synchronized(indexLock) {
+                        songCanvasMap.clear()
+                        albumCanvasMap.clear()
+                    }
                     runCatching { Coil.imageLoader(appContext).diskCache?.clear() }
                 }
             }
-            _state.update { it.copy(statusMessage = "Cleared ${category.displayName}") }
+            _state.update {
+                it.copy(
+                    scannedAlbums = 0,
+                    downloadedCovers = 0,
+                    skippedCovers = 0,
+                    statusMessage = "Cleared ${category.displayName}",
+                )
+            }
             refreshStats()
         }
     }
@@ -250,6 +398,7 @@ class OfflineMediaDownloadManager private constructor(context: Context) {
                     return@launch
                 }
 
+                // Always scan the ENTIRE local library
                 val songs = repository.loadSongs(forceRefresh = false)
                 if (songs.isEmpty()) {
                     _state.update {
@@ -262,6 +411,7 @@ class OfflineMediaDownloadManager private constructor(context: Context) {
                     return@launch
                 }
 
+                val uniqueAlbums = songs.groupBy { albumGroupKey(it) }.size
                 _state.update {
                     it.copy(
                         isRunning = true,
@@ -270,7 +420,11 @@ class OfflineMediaDownloadManager private constructor(context: Context) {
                         completedCount = 0,
                         totalCount = songs.size,
                         totalLibrarySongs = songs.size,
-                        statusMessage = "Preparing ${category.displayName}...",
+                        scannedAlbums = 0,
+                        totalAlbums = uniqueAlbums,
+                        downloadedCovers = 0,
+                        skippedCovers = 0,
+                        statusMessage = "Scanning ${songs.size} songs across $uniqueAlbums albums...",
                     )
                 }
 
@@ -280,26 +434,32 @@ class OfflineMediaDownloadManager private constructor(context: Context) {
                     OfflineCategory.WORD_SYNCED_LYRICS -> downloadLyrics(songs)
                     OfflineCategory.METADATA -> extractMetadata(songs)
                     OfflineCategory.ALL -> {
-                        val grandTotal = songs.size * 4
+                        val grandTotal = uniqueAlbums + songs.size * 3
                         _state.update { it.copy(totalCount = grandTotal, completedCount = 0) }
                         downloadDynamicCovers(songs, offset = 0, grandTotal = grandTotal)
-                        downloadArtwork(songs, offset = songs.size, grandTotal = grandTotal)
-                        downloadLyrics(songs, offset = songs.size * 2, grandTotal = grandTotal)
-                        extractMetadata(songs, offset = songs.size * 3, grandTotal = grandTotal)
+                        downloadArtwork(songs, offset = uniqueAlbums, grandTotal = grandTotal)
+                        downloadLyrics(songs, offset = uniqueAlbums + songs.size, grandTotal = grandTotal)
+                        extractMetadata(songs, offset = uniqueAlbums + songs.size * 2, grandTotal = grandTotal)
                     }
                 }
 
+                val finalState = _state.value
+                val finalMsg = if (category == OfflineCategory.DYNAMIC_COVERS || category == OfflineCategory.ALL) {
+                    "Scanned ${finalState.scannedAlbums}/${finalState.totalAlbums} albums · ${finalState.downloadedCovers} saved · ${finalState.skippedCovers} unavailable"
+                } else {
+                    "${category.displayName} synced for offline use"
+                }
                 _state.update {
                     it.copy(
                         isRunning = false,
                         isPaused = false,
                         activeCategory = null,
                         currentTrackLabel = "",
-                        statusMessage = "${category.displayName} synced for offline use",
+                        statusMessage = finalMsg,
                     )
                 }
             }.onFailure { err ->
-                if (err is kotlinx.coroutines.CancellationException) return@onFailure
+                if (err is CancellationException) return@onFailure
                 Log.w(TAG, "Offline download failed for $category", err)
                 _state.update {
                     it.copy(
@@ -314,13 +474,21 @@ class OfflineMediaDownloadManager private constructor(context: Context) {
         }
     }
 
-    private fun canUseNetwork(): Boolean {
-        return if (appSettings.offlineDownloadsWifiOnly.value) {
+    private fun albumGroupKey(song: Song): String {
+        val album = song.album.takeIf { it.isNotBlank() && !it.equals("<unknown>", ignoreCase = true) }
+        return if (album != null) {
+            albumCanonicalKey(album, song.artist)
+        } else {
+            "single|${AppleMusicCanvasProvider.normalizeCanvasArtistName(song.artist).lowercase(Locale.ROOT)}|${AppleMusicCanvasProvider.normalizeCanvasSongTitle(song.title).lowercase(Locale.ROOT)}"
+        }
+    }
+
+    private fun canUseNetwork(): Boolean =
+        if (appSettings.offlineDownloadsWifiOnly.value) {
             NetworkUtils.isWifiConnected(appContext)
         } else {
             NetworkUtils.isNetworkAvailable(appContext)
         }
-    }
 
     private suspend fun awaitIfPaused() {
         while (paused) {
@@ -332,105 +500,307 @@ class OfflineMediaDownloadManager private constructor(context: Context) {
     private suspend fun downloadDynamicCovers(
         songs: List<Song>,
         offset: Int = 0,
-        grandTotal: Int = songs.size,
+        grandTotal: Int? = null,
     ) {
         canvasDir.mkdirs()
+        val groups = songs.groupBy { albumGroupKey(it) }.entries.toList()
+        val effectiveTotal = grandTotal ?: groups.size
         var saved = 0
-        songs.forEachIndexed { idx, song ->
+        var skipped = 0
+
+        groups.forEachIndexed { idx, (groupKey, groupSongs) ->
             currentCoroutineContext().ensureActive()
             awaitIfPaused()
+            val sample = groupSongs.first()
+            val displayAlbum = sample.album.takeIf { it.isNotBlank() && !it.equals("<unknown>", ignoreCase = true) }
+                ?: sample.title
+
             _state.update {
                 it.copy(
                     completedCount = offset + idx,
-                    totalCount = grandTotal,
-                    currentTrackLabel = "${song.artist} — ${song.title}",
-                    statusMessage = "Dynamic Covers (${idx + 1}/${songs.size})",
+                    totalCount = effectiveTotal,
+                    scannedAlbums = idx + 1,
+                    totalAlbums = groups.size,
+                    downloadedCovers = saved,
+                    skippedCovers = skipped,
+                    currentTrackLabel = "${sample.artist} — $displayAlbum (${groupSongs.size} tracks)",
+                    statusMessage = "Dynamic Covers · ${idx + 1}/${groups.size} albums ($saved saved)",
                 )
             }
-            val target = File(canvasDir, "${hashKey(song.artist, song.title)}.mp4")
-            if (target.exists() && target.length() > 1024L) {
+
+            val fileName = "${hashKey(groupKey)}.mp4"
+            val target = File(canvasDir, fileName)
+            if (target.exists() && target.length() >= MIN_VIDEO_BYTES) {
+                linkGroupToFile(groupKey, groupSongs, fileName)
                 saved++
                 return@forEachIndexed
             }
-            if (!canUseNetwork()) return@forEachIndexed
 
+            if (!canUseNetwork()) {
+                skipped++
+                return@forEachIndexed
+            }
+
+            var success = false
             runCatching {
-                val canvas = AppleMusicCanvasProvider.getBySongArtist(
-                    song = song.title,
-                    artist = song.artist,
-                    album = song.album,
-                ) ?: return@runCatching
-                val sourceUrl = resolveDirectMp4Url(canvas) ?: return@runCatching
-                if (downloadFileAtomically(sourceUrl, target)) {
-                    saved++
+                val canvas = if (groupKey.startsWith("alb|")) {
+                    AppleMusicCanvasProvider.getByAlbumArtist(
+                        album = displayAlbum,
+                        artist = sample.artist,
+                    ) ?: AppleMusicCanvasProvider.getBySongArtist(
+                        song = sample.title,
+                        artist = sample.artist,
+                        album = displayAlbum,
+                    )
+                } else {
+                    AppleMusicCanvasProvider.getBySongArtist(
+                        song = sample.title,
+                        artist = sample.artist,
+                        album = sample.album.takeIf { it.isNotBlank() },
+                    )
+                } ?: return@runCatching
+
+                success = downloadCanvasToMp4(canvas, target)
+                if (success) {
+                    linkGroupToFile(groupKey, groupSongs, fileName)
                 }
             }.onFailure { e ->
-                Log.v(TAG, "Dynamic cover skip for ${song.title}: ${e.message}")
+                Log.v(TAG, "Dynamic cover skip for $displayAlbum: ${e.message}")
+            }
+
+            if (success) {
+                saved++
+            } else {
+                skipped++
             }
         }
+
+        saveCanvasIndex()
+        if (saved > 0) {
+            appSettings.setAppleCanvasEnabled(true)
+        }
+
         _state.update {
             it.copy(
-                completedCount = offset + songs.size,
-                statusMessage = "Cached $saved dynamic covers",
+                completedCount = offset + groups.size,
+                scannedAlbums = groups.size,
+                totalAlbums = groups.size,
+                downloadedCovers = saved,
+                skippedCovers = skipped,
+                statusMessage = "Cached $saved animated album covers ($skipped unavailable)",
             )
         }
     }
 
-    private suspend fun resolveDirectMp4Url(canvas: CanvasArtwork): String? = withContext(Dispatchers.IO) {
-        val direct = canvas.videoUrl?.takeIf { it.isNotBlank() && !it.contains(".m3u8", ignoreCase = true) }
-        if (direct != null) return@withContext direct
-        val playlistUrl = canvas.animated?.takeIf { it.isNotBlank() } ?: canvas.videoUrl?.takeIf { it.isNotBlank() }
-            ?: return@withContext null
-        if (!playlistUrl.contains(".m3u8", ignoreCase = true)) {
-            return@withContext playlistUrl
-        }
-        // Parse HLS playlist for direct MP4 / variant URL
-        val req = Request.Builder().url(playlistUrl).build()
-        val body = httpClient.newCall(req).execute().use { res ->
-            if (!res.isSuccessful) return@withContext null
-            res.body.string()
-        }
-        val baseUrl = playlistUrl.substringBeforeLast("/") + "/"
-        val lines = body.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        // Check master playlist for highest-bandwidth variant referencing mp4
-        val mp4Line = lines.firstOrNull { !it.startsWith("#") && it.contains(".mp4", ignoreCase = true) }
-        if (mp4Line != null) {
-            return@withContext if (mp4Line.startsWith("http")) mp4Line else baseUrl + mp4Line
-        }
-        val initUri = lines.firstOrNull { it.startsWith("#EXT-X-MAP:URI=") }
-            ?.substringAfter("URI=\"")
-            ?.substringBefore("\"")
-        if (!initUri.isNullOrBlank()) {
-            return@withContext if (initUri.startsWith("http")) initUri else baseUrl + initUri
-        }
-        null
-    }
-
-    private fun downloadFileAtomically(url: String, target: File): Boolean {
-        val tmp = File(target.parentFile, "${target.name}.tmp")
-        val req = Request.Builder().url(url).build()
-        httpClient.newCall(req).execute().use { res ->
-            if (!res.isSuccessful) return false
-            val body = res.body
-            body.byteStream().use { input ->
-                FileOutputStream(tmp).use { output ->
-                    val buf = ByteArray(16 * 1024)
-                    var read: Int
-                    while (input.read(buf).also { read = it } != -1) {
-                        output.write(buf, 0, read)
-                    }
-                    output.flush()
+    private fun linkGroupToFile(groupKey: String, songs: List<Song>, fileName: String) {
+        synchronized(indexLock) {
+            albumCanvasMap[groupKey] = fileName
+            songs.forEach { song ->
+                songCanvasMap[song.id] = fileName
+                if (song.album.isNotBlank() && !song.album.equals("<unknown>", ignoreCase = true)) {
+                    albumCanvasMap[albumCanonicalKey(song.album, song.artist)] = fileName
                 }
             }
         }
-        if (tmp.length() < 1024L) {
+    }
+
+    /**
+     * Downloads an animated cover as a real playable standalone `.mp4`:
+     * - Direct `.mp4` URL -> atomic download.
+     * - Apple Music 2-level HLS (`master.m3u8` -> highest-quality video variant `.m3u8` ->
+     *   `#EXT-X-MAP` init fMP4 segment + all media segments stitched sequentially).
+     */
+    private suspend fun downloadCanvasToMp4(canvas: CanvasArtwork, target: File): Boolean =
+        withContext(Dispatchers.IO) {
+            val direct = canvas.videoUrl?.takeIf {
+                it.isNotBlank() && !it.contains(".m3u8", ignoreCase = true)
+            }
+            if (direct != null) {
+                return@withContext downloadFileAtomically(direct, target)
+            }
+
+            val playlistUrl = canvas.animated?.takeIf { it.isNotBlank() }
+                ?: canvas.videoUrl?.takeIf { it.isNotBlank() }
+                ?: return@withContext false
+
+            if (!playlistUrl.contains(".m3u8", ignoreCase = true)) {
+                return@withContext downloadFileAtomically(playlistUrl, target)
+            }
+
+            val masterBody = fetchText(playlistUrl) ?: return@withContext false
+            val masterLines = masterBody.lines().map { it.trim() }.filter { it.isNotEmpty() }
+
+            // Check if this is already a media playlist (contains #EXTINF or #EXT-X-MAP)
+            val isMediaPlaylist = masterLines.any {
+                it.startsWith("#EXTINF") || it.startsWith("#EXT-X-MAP")
+            }
+
+            val variantUrl: String
+            val variantLines: List<String>
+            if (isMediaPlaylist) {
+                variantUrl = playlistUrl
+                variantLines = masterLines
+            } else {
+                val chosen = pickBestVideoVariantUrl(playlistUrl, masterLines) ?: return@withContext false
+                variantUrl = chosen
+                val body = fetchText(variantUrl) ?: return@withContext false
+                variantLines = body.lines().map { it.trim() }.filter { it.isNotEmpty() }
+            }
+
+            // Collect init segment (#EXT-X-MAP:URI="...") + all media segment URIs
+            val initUri = variantLines
+                .firstOrNull { it.startsWith("#EXT-X-MAP:", ignoreCase = true) && it.contains("URI=") }
+                ?.substringAfter("URI=\"")
+                ?.substringBefore("\"")
+                ?.takeIf { it.isNotBlank() }
+                ?.let { resolveRelativeUrl(variantUrl, it) }
+
+            val segmentUrls = variantLines
+                .filter { !it.startsWith("#") }
+                .map { resolveRelativeUrl(variantUrl, it) }
+
+            if (initUri == null && segmentUrls.isEmpty()) {
+                return@withContext false
+            }
+
+            val tmp = File(target.parentFile, "${target.name}.tmp")
+            val success = runCatching {
+                FileOutputStream(tmp).use { output ->
+                    if (initUri != null) {
+                        if (!streamUrlInto(initUri, output)) {
+                            throw IllegalStateException("Init segment download failed")
+                        }
+                    }
+                    for (segUrl in segmentUrls) {
+                        currentCoroutineContext().ensureActive()
+                        if (!streamUrlInto(segUrl, output)) {
+                            throw IllegalStateException("Media segment download failed")
+                        }
+                    }
+                    output.flush()
+                }
+                tmp.length() >= MIN_VIDEO_BYTES
+            }.getOrDefault(false)
+
+            if (!success) {
+                tmp.delete()
+                return@withContext false
+            }
+
+            if (tmp.renameTo(target)) true else {
+                tmp.copyTo(target, overwrite = true)
+                tmp.delete()
+                target.exists() && target.length() >= MIN_VIDEO_BYTES
+            }
+        }
+
+    private data class HlsVariant(
+        val url: String,
+        val bandwidth: Long,
+        val codecs: String,
+        val isAvc: Boolean,
+        val isVideo: Boolean,
+    )
+
+    private fun pickBestVideoVariantUrl(masterUrl: String, lines: List<String>): String? {
+        val variants = mutableListOf<HlsVariant>()
+        var i = 0
+        while (i < lines.size) {
+            val line = lines[i]
+            if (line.startsWith("#EXT-X-STREAM-INF:", ignoreCase = true)) {
+                val attrs = line.substringAfter(":")
+                val bandwidth = Regex("BANDWIDTH=(\\d+)").find(attrs)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+                val codecs = Regex("CODECS=\"([^\"]+)\"").find(attrs)?.groupValues?.get(1).orEmpty()
+                val lowerCodecs = codecs.lowercase(Locale.ROOT)
+                val isAudioOnly = lowerCodecs.isNotEmpty() &&
+                    lowerCodecs.contains("mp4a") &&
+                    !lowerCodecs.contains("avc") &&
+                    !lowerCodecs.contains("hvc") &&
+                    !lowerCodecs.contains("hev")
+                val hasResolution = attrs.contains("RESOLUTION=", ignoreCase = true)
+                val isAvc = lowerCodecs.contains("avc1") || lowerCodecs.contains("avc")
+                var j = i + 1
+                while (j < lines.size && lines[j].startsWith("#")) j++
+                if (j < lines.size) {
+                    val uri = resolveRelativeUrl(masterUrl, lines[j])
+                    variants.add(
+                        HlsVariant(
+                            url = uri,
+                            bandwidth = bandwidth,
+                            codecs = codecs,
+                            isAvc = isAvc,
+                            isVideo = !isAudioOnly || hasResolution,
+                        )
+                    )
+                }
+                i = j + 1
+            } else {
+                i++
+            }
+        }
+        val videoVariants = variants.filter { it.isVideo }
+        if (videoVariants.isEmpty()) return null
+        // Prefer H.264/AVC for universal hardware MediaCodec decoding, highest bitrate first.
+        val avc = videoVariants.filter { it.isAvc }
+        val pool = if (avc.isNotEmpty()) avc else videoVariants
+        return pool.maxByOrNull { it.bandwidth }?.url
+    }
+
+    private fun resolveRelativeUrl(baseUrl: String, relativeOrAbs: String): String {
+        if (relativeOrAbs.startsWith("http://", ignoreCase = true) ||
+            relativeOrAbs.startsWith("https://", ignoreCase = true)
+        ) {
+            return relativeOrAbs
+        }
+        return runCatching {
+            URI(baseUrl).resolve(relativeOrAbs).toString()
+        }.getOrElse {
+            baseUrl.substringBeforeLast("/") + "/" + relativeOrAbs.trimStart('/')
+        }
+    }
+
+    private fun appleRequestBuilder(url: String): Request.Builder =
+        Request.Builder()
+            .url(url)
+            .header("Origin", AppleMusicCanvasProvider.APPLE_ORIGIN)
+            .header("Referer", AppleMusicCanvasProvider.APPLE_REFERER)
+            .header("User-Agent", AppleMusicCanvasProvider.APPLE_USER_AGENT)
+
+    private fun fetchText(url: String): String? = runCatching {
+        httpClient.newCall(appleRequestBuilder(url).build()).execute().use { res ->
+            if (!res.isSuccessful) return@use null
+            res.body.string()
+        }
+    }.getOrNull()
+
+    private fun streamUrlInto(url: String, output: FileOutputStream): Boolean =
+        httpClient.newCall(appleRequestBuilder(url).build()).execute().use { res ->
+            if (!res.isSuccessful) return@use false
+            res.body.byteStream().use { input ->
+                val buf = ByteArray(16 * 1024)
+                var read: Int
+                while (input.read(buf).also { read = it } != -1) {
+                    output.write(buf, 0, read)
+                }
+            }
+            true
+        }
+
+    private fun downloadFileAtomically(url: String, target: File): Boolean {
+        val tmp = File(target.parentFile, "${target.name}.tmp")
+        val ok = runCatching {
+            FileOutputStream(tmp).use { output ->
+                streamUrlInto(url, output).also { if (it) output.flush() }
+            }
+        }.getOrDefault(false)
+        if (!ok || tmp.length() < MIN_VIDEO_BYTES) {
             tmp.delete()
             return false
         }
         return if (tmp.renameTo(target)) true else {
             tmp.copyTo(target, overwrite = true)
             tmp.delete()
-            target.exists() && target.length() >= 1024L
+            target.exists() && target.length() >= MIN_VIDEO_BYTES
         }
     }
 

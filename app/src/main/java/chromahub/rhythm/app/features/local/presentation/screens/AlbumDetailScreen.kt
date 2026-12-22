@@ -328,7 +328,7 @@ fun AlbumDetailScreen(
     val wikipediaApiEnabled by appSettings.wikipediaApiEnabled.collectAsState()
     val wikipediaApiActive = wikipediaApiEnabled && integrationsEnabled
     val appleCanvasEnabled by appSettings.appleCanvasEnabled.collectAsState()
-    val appleCanvasActive = appleCanvasEnabled && integrationsEnabled
+    val appleCanvasActive = appleCanvasEnabled
     var description by remember(albumId) { mutableStateOf<String?>(null) }
     var isDescriptionLoading by remember(albumId) { mutableStateOf(false) }
 
@@ -365,6 +365,21 @@ fun AlbumDetailScreen(
 
         val artistName = album?.artist ?: allDisplaySongs.firstOrNull()?.artist
         if (albumName.isNotBlank() && artistName != null && appleCanvasActive) {
+            AppleMusicCanvasProvider.init(context)
+            val offlineCanvas = withContext(Dispatchers.IO) {
+                runCatching {
+                    chromahub.rhythm.app.infrastructure.offline.OfflineMediaDownloadManager
+                        .getInstance(context)
+                        .buildOfflineCanvasArtworkForAlbum(
+                            album = albumName,
+                            artist = artistName,
+                        )
+                }.getOrNull()
+            }
+            if (offlineCanvas != null) {
+                canvasArtwork = offlineCanvas
+                return@LaunchedEffect
+            }
             val hasNetwork = if (appleCanvasNetworkMode == CanvasNetworkMode.WIFI_ONLY) {
                 NetworkUtils.isWifiConnected(context)
             } else {
@@ -809,19 +824,20 @@ fun AlbumDetailScreen(
                             )
                         }
 
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = listOf(
-                                            Color.Transparent,
-                                            backgroundColor.copy(alpha = 0.6f),
-                                            backgroundColor
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(
+                                                Color.Black.copy(alpha = 0.28f),
+                                                Color.Transparent,
+                                                backgroundColor.copy(alpha = 0.55f),
+                                                backgroundColor
+                                            )
                                         )
                                     )
-                                )
-                        )
+                            )
                     }
 
                     // Album info — bottom aligned, slides up with collapse

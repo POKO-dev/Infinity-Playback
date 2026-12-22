@@ -105,7 +105,7 @@ private fun getDefaultShapeForTarget(target: ExpressiveShapeTarget): Shape {
         ExpressiveShapeTarget.PLAYLIST_ART -> RoundedCornerShape(18.dp)
         ExpressiveShapeTarget.ARTIST_ART -> CircleShape
         ExpressiveShapeTarget.PLAYER_CONTROLS -> RoundedCornerShape(18.dp)
-        ExpressiveShapeTarget.MINI_PLAYER -> RoundedCornerShape(26.dp)
+        ExpressiveShapeTarget.MINI_PLAYER -> RoundedCornerShape(12.dp)
     }
 }
 

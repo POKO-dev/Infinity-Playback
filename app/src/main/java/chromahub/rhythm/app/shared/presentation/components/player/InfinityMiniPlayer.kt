@@ -50,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -436,7 +437,7 @@ fun InfinityMiniPlayer(
             modifier = cardModifier,
             variant = InfinitySurfaceVariant.BAR,
             shape = cardShape,
-            strongBorder = true,
+            borderWidth = 0.5.dp,
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 Row(
@@ -455,7 +456,7 @@ fun InfinityMiniPlayer(
                                 song = song,
                                 direction = trackDirection,
                                 isExpressive = true,
-                                cornerRadius = 14,
+                                cornerRadius = 12,
                                 size = InfinityTokens.MiniPlayerArtSize,
                             )
                         }
@@ -463,13 +464,36 @@ fun InfinityMiniPlayer(
                         Spacer(modifier = Modifier.width(8.dp))
                     }
 
-                    Box(modifier = Modifier.weight(1f).clip(RoundedCornerShape(6.dp))) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .graphicsLayer {
+                                compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                            }
+                            .drawWithContent {
+                                drawContent()
+                                val fadePx = 10.dp.toPx()
+                                val w = size.width.coerceAtLeast(1f)
+                                val rightFrac = (1f - fadePx / w).coerceIn(0.8f, 1f)
+                                drawRect(
+                                    brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                        0f to androidx.compose.ui.graphics.Color.Black,
+                                        rightFrac to androidx.compose.ui.graphics.Color.Black,
+                                        1f to androidx.compose.ui.graphics.Color.Transparent,
+                                    ),
+                                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                                )
+                            }
+                            .padding(end = 4.dp),
+                    ) {
                         MiniPlayerContent(
                             song = song,
                             direction = trackDirection,
                             isExpressive = true,
                             titleFontSize = if (useTabletLayout) 13 else 14,
                             artistFontSize = if (useTabletLayout) 11 else 12,
+                            textColor = palette.foreground,
+                            subtextColor = palette.mutedForeground,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }

@@ -40,8 +40,8 @@ android {
         
         val overrideVersionCode = project.findProperty("versionCodeOverride")?.toString()?.toIntOrNull()
         val overrideVersionName = project.findProperty("versionNameOverride")?.toString()
-        versionCode = overrideVersionCode ?: 20000
-        versionName = overrideVersionName ?: "2.0.0"
+        versionCode = overrideVersionCode ?: 20100
+        versionName = overrideVersionName ?: "2.1.0"
 
         val overrideReleaseDate = project.findProperty("releaseDateOverride")?.toString()
         buildConfigField("String", "RELEASE_DATE", "\"${overrideReleaseDate ?: "2026-12-22"}\"")

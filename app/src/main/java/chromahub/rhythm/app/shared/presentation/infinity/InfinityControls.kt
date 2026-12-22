@@ -58,6 +58,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -371,7 +372,7 @@ fun <K> InfinityFloatingDock(
         InfinitySurface(
             variant = InfinitySurfaceVariant.BAR,
             shape = CircleShape,
-            strongBorder = true,
+            borderWidth = 0.5.dp,
             modifier = Modifier
                 .weight(1f, fill = false)
                 .widthIn(max = if (compact) 216.dp else InfinityTokens.BottomDockMaxWidth)
@@ -420,23 +421,24 @@ fun <K> InfinityFloatingDock(
                     .fillMaxHeight()
                     .padding(4.dp),
             ) {
-                val slotWidth = maxWidth / items.size
-                val lensOffsetX by animateDpAsState(
-                    targetValue = slotWidth * targetIdx.coerceAtLeast(0),
+                val innerWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+                val slotWidthPx = innerWidthPx / items.size
+                val slotWidth = with(density) { slotWidthPx.toDp() }
+                val lensOffsetPx by animateFloatAsState(
+                    targetValue = slotWidthPx * targetIdx.coerceAtLeast(0),
                     animationSpec = InfinityMotion.lensSpring(),
                     label = "inf_dock_lens_x",
                 )
 
-                // Luminous frosted lens puck behind active item (hidden when Search pill is active)
+                // Borderless luminous frosted lens puck behind active item (hidden when Search pill is active)
                 if (targetIdx in items.indices) {
                     Box(
                         modifier = Modifier
-                            .offset { IntOffset(with(density) { lensOffsetX.roundToPx() }, 0) }
+                            .offset { IntOffset(lensOffsetPx.roundToInt(), 0) }
                             .width(slotWidth)
                             .fillMaxHeight()
                             .clip(CircleShape)
-                            .background(palette.dockPuckFill, CircleShape)
-                            .border(BorderStroke(0.85.dp, palette.dockPuckBorder), CircleShape),
+                            .background(palette.dockPuckFill, CircleShape),
                     )
                 }
 
@@ -533,8 +535,7 @@ private fun InfinityDockActionPill(
     InfinitySurface(
         variant = InfinitySurfaceVariant.BAR,
         shape = CircleShape,
-        strongBorder = true,
-        borderWidth = if (selected) 1.25.dp else 1.dp,
+        borderWidth = 0.5.dp,
         modifier = Modifier
             .size(size)
             .infinityPress(interactionSource)
@@ -553,11 +554,7 @@ private fun InfinityDockActionPill(
                 .fillMaxHeight()
                 .padding(4.dp)
                 .clip(CircleShape)
-                .background(activeBg, CircleShape)
-                .then(
-                    if (selected) Modifier.border(BorderStroke(0.75.dp, palette.dockPuckBorder), CircleShape)
-                    else Modifier
-                ),
+                .background(activeBg, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             InfinityGlyph(
@@ -643,7 +640,7 @@ fun <K> InfinitySegmentedRail(
     InfinitySurface(
         variant = InfinitySurfaceVariant.BAR,
         shape = CircleShape,
-        strongBorder = true,
+        borderWidth = 0.5.dp,
         modifier = modifier
             .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)
             .height(pillHeight + 8.dp)
@@ -721,9 +718,38 @@ fun <K> InfinitySegmentedRail(
             modifier = Modifier
                 .then(
                     if (fullWidth) Modifier.fillMaxWidth()
-                    else Modifier.horizontalScroll(scrollState, enabled = !isScrubbing)
+                    else Modifier
+                        .graphicsLayer {
+                            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                        }
+                        .drawWithContent {
+                            drawContent()
+                            val showEndFade = scrollState.value < scrollState.maxValue
+                            val showStartFade = scrollState.value > 0
+                            if (showStartFade || showEndFade) {
+                                val fadePx = 22.dp.toPx()
+                                val w = size.width.coerceAtLeast(1f)
+                                val startFrac = (fadePx / w).coerceIn(0f, 0.25f)
+                                val endFrac = (1f - fadePx / w).coerceIn(0.75f, 1f)
+                                drawRect(
+                                    brush = Brush.horizontalGradient(
+                                        0f to if (showStartFade) Color.Transparent else Color.Black,
+                                        startFrac to Color.Black,
+                                        endFrac to Color.Black,
+                                        1f to if (showEndFade) Color.Transparent else Color.Black,
+                                    ),
+                                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                                )
+                            }
+                        }
+                        .horizontalScroll(scrollState, enabled = !isScrubbing)
                 )
-                .padding(4.dp),
+                .padding(
+                    start = 4.dp,
+                    top = 4.dp,
+                    bottom = 4.dp,
+                    end = if (fullWidth) 4.dp else 16.dp,
+                ),
         ) {
             if (activeBounds != null) {
                 val targetX by animateFloatAsState(
@@ -744,14 +770,6 @@ fun <K> InfinitySegmentedRail(
                         .clip(CircleShape)
                         .background(
                             if (palette.isDark) Color.White.copy(alpha = 0.16f) else Color.White,
-                            CircleShape,
-                        )
-                        .border(
-                            BorderStroke(
-                                0.75.dp,
-                                if (palette.isDark) Color.White.copy(alpha = 0.24f)
-                                else Color(0xFF101218).copy(alpha = 0.12f),
-                            ),
                             CircleShape,
                         ),
                 )
@@ -872,13 +890,12 @@ fun <K> InfinitySubSegmentedRail(
                 else Color(0xFF101218).copy(alpha = 0.055f),
                 CircleShape,
             )
-            .border(BorderStroke(0.75.dp, palette.borderSubtle), CircleShape)
             .onSizeChanged { viewportWidthPx = it.width },
     ) {
         Box(
             modifier = Modifier
                 .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier.horizontalScroll(scrollState))
-                .padding(3.dp),
+                .padding(start = 3.dp, top = 3.dp, bottom = 3.dp, end = if (fullWidth) 3.dp else 12.dp),
         ) {
             if (activeBounds != null) {
                 val lensX by animateFloatAsState(
@@ -900,14 +917,6 @@ fun <K> InfinitySubSegmentedRail(
                         .background(
                             if (palette.isDark) Color.White.copy(alpha = 0.16f)
                             else Color.White,
-                            CircleShape,
-                        )
-                        .border(
-                            BorderStroke(
-                                0.75.dp,
-                                if (palette.isDark) Color.White.copy(alpha = 0.22f)
-                                else Color(0xFF101218).copy(alpha = 0.10f),
-                            ),
                             CircleShape,
                         ),
                 )
@@ -1080,13 +1089,6 @@ fun InfinitySwitch(
             .graphicsLayer { alpha = if (enabled) 1f else 0.42f }
             .clip(CircleShape)
             .background(trackColor, CircleShape)
-            .border(
-                BorderStroke(
-                    width = 0.85.dp,
-                    color = if (checked) Color.White.copy(alpha = 0.24f) else palette.borderStrong,
-                ),
-                shape = CircleShape,
-            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -1221,14 +1223,7 @@ fun InfinitySlider(
                     .size(thumbSize)
                     .shadow(elevation = if (isDragging) 8.dp else 3.dp, shape = CircleShape)
                     .clip(CircleShape)
-                    .background(Color.White, CircleShape)
-                    .border(
-                        BorderStroke(
-                            width = if (isDragging) 2.dp else 0.75.dp,
-                            color = if (isDragging) palette.accent else Color.Black.copy(alpha = 0.18f),
-                        ),
-                        shape = CircleShape,
-                    ),
+                    .background(Color.White, CircleShape),
             )
         }
     }
@@ -1363,8 +1358,7 @@ fun InfinityIconBadge(
                 containerColor ?: if (palette.isDark) Color.White.copy(alpha = 0.08f)
                 else Color(0xFF101218).copy(alpha = 0.06f),
                 RoundedCornerShape(12.dp),
-            )
-            .border(BorderStroke(0.75.dp, palette.borderSubtle), RoundedCornerShape(12.dp)),
+            ),
         contentAlignment = Alignment.Center,
     ) {
         InfinityGlyph(

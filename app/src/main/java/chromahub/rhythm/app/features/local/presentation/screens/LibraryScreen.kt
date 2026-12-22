@@ -10,7 +10,10 @@ import chromahub.rhythm.app.shared.presentation.components.bottomsheets.RhythmAd
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.SheetAdaptiveType
 import chromahub.rhythm.app.shared.presentation.components.common.dragToSelect
 
+import androidx.compose.ui.draw.blur
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityIconPill
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySegmentItem
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySegmentedRail
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySubSegmentedRail
@@ -1066,7 +1069,12 @@ fun LibraryScreen(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .matchParentSize()
-                            .graphicsLayer { alpha = if (libPalette.isDark) 0.38f else 0.18f },
+                            .blur(54.dp)
+                            .graphicsLayer {
+                                alpha = if (libPalette.isDark) 0.42f else 0.22f
+                                scaleX = 1.38f
+                                scaleY = 1.38f
+                            },
                     )
                     Box(
                         modifier = Modifier
@@ -2220,12 +2228,23 @@ fun LibraryScreen(
                                 enter = fadeIn() + scaleIn(),
                                 exit = fadeOut() + scaleOut(),
                                 modifier = Modifier
-                                    .align(Alignment.BottomStart)
-                                    .padding(start = 20.dp, bottom = fabBottomPadding)
+                                    .align(Alignment.BottomEnd)
+                                    .padding(end = 18.dp, bottom = fabBottomPadding)
                                     .zIndex(10f)
                             ) {
-                                FloatingActionButton(
-                                    onClick = {
+                                val locateIcon = if (activeTabId == "SONGS") {
+                                    MaterialSymbolIcon("my_location", filled = true)
+                                } else {
+                                    RhythmIcons.ArrowUpward
+                                }
+                                val locateDesc = if (activeTabId == "SONGS") "Locate current song" else "Scroll to top"
+                                InfinitySurface(
+                                    variant = InfinitySurfaceVariant.PILL,
+                                    shape = CircleShape,
+                                    borderWidth = 0.5.dp,
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clickable {
                                             locateScope.launch {
                                                 when (activeTabId) {
                                                     "SONGS" -> {
@@ -2255,24 +2274,20 @@ fun LibraryScreen(
                                                     }
                                                     "EXPLORER" -> explorerListState.animateScrollToItem(0)
                                                 }
-                                        }
-                                    },
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    shape = CircleShape,
-                                    modifier = Modifier.size(48.dp)
+                                            }
+                                        },
                                 ) {
-                                    val locateIcon = if (activeTabId == "SONGS") {
-                                        MaterialSymbolIcon("my_location", filled = true)
-                                    } else {
-                                        RhythmIcons.ArrowUpward
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = locateIcon,
+                                            contentDescription = locateDesc,
+                                            tint = InfinityTokens.palette().foreground,
+                                            modifier = Modifier.size(20.dp),
+                                        )
                                     }
-                                    val locateDesc = if (activeTabId == "SONGS") "Locate current song" else "Scroll to top"
-                                    Icon(
-                                        imageVector = locateIcon,
-                                        contentDescription = locateDesc,
-                                        modifier = Modifier.size(24.dp)
-                                    )
                                 }
                             }
 

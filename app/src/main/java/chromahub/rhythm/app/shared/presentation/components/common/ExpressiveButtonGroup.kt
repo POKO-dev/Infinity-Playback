@@ -68,7 +68,7 @@ fun ExpressiveButtonGroup(
     InfinitySurface(
         variant = InfinitySurfaceVariant.BAR,
         shape = CircleShape,
-        strongBorder = true,
+        borderWidth = 0.5.dp,
         customTint = if (containerColor == Color.Transparent) null else containerColor,
         modifier = modifier
             .graphicsLayer { alpha = if (enabled) 1f else 0.45f },
