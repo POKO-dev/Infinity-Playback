@@ -827,6 +827,8 @@ class PlaybackStatsRepository internal constructor(
         )
     }
 
+    fun getEventsSnapshot(): List<PlaybackEvent> = readEvents()
+
     private fun readEvents(): List<PlaybackEvent> {
         ensureLoadedFromDisk()
         return synchronized(memoryLock) {

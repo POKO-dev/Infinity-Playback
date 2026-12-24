@@ -138,7 +138,7 @@ object NetworkClient {
         extraHeaders: Map<String, String> = emptyMap()
     ) = Interceptor { chain ->
         try {
-            val userAgent = customUserAgent ?: "InfinityPlayback/${BuildConfig.VERSION_NAME} (https://github.com/POKO-dev/Infinity-Playback)"
+            val userAgent = customUserAgent ?: "Oxytocin/${BuildConfig.VERSION_NAME} (https://github.com/POKO-dev/Oxytocin)"
             val requestBuilder = chain.request().newBuilder()
                 .header("User-Agent", userAgent)
                 .header("Accept", "application/json")
@@ -179,8 +179,8 @@ object NetworkClient {
         OkHttpClient.Builder()
             .dns(Ipv4FirstDnsResolver)
             .addInterceptor(appHeadersInterceptor(
-                customUserAgent = "InfinityPlayback/${BuildConfig.VERSION_NAME} (https://github.com/POKO-dev/Infinity-Playback)",
-                extraHeaders = mapOf("Lrclib-Client" to "InfinityPlayback/${BuildConfig.VERSION_NAME} (https://github.com/POKO-dev/Infinity-Playback)")
+                customUserAgent = "Oxytocin/${BuildConfig.VERSION_NAME} (https://github.com/POKO-dev/Oxytocin)",
+                extraHeaders = mapOf("Lrclib-Client" to "Oxytocin/${BuildConfig.VERSION_NAME} (https://github.com/POKO-dev/Oxytocin)")
             ))
             .addInterceptor(loggingInterceptor)
             .addInterceptor(retryInterceptor)

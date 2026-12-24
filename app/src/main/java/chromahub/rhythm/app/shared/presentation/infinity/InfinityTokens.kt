@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 
 /**
- * Calibrated Infinity Playback Obsidian / Frost design tokens.
+ * Calibrated Oxytocin Obsidian / Frost design tokens.
  * Strict nested corner radii match Infinity Rebound so every inner element
  * nests proportionally inside its outer container.
  */

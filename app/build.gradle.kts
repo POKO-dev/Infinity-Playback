@@ -40,11 +40,11 @@ android {
         
         val overrideVersionCode = project.findProperty("versionCodeOverride")?.toString()?.toIntOrNull()
         val overrideVersionName = project.findProperty("versionNameOverride")?.toString()
-        versionCode = overrideVersionCode ?: 20100
-        versionName = overrideVersionName ?: "2.1.0"
+        versionCode = overrideVersionCode ?: 20200
+        versionName = overrideVersionName ?: "2.2.0"
 
         val overrideReleaseDate = project.findProperty("releaseDateOverride")?.toString()
-        buildConfigField("String", "RELEASE_DATE", "\"${overrideReleaseDate ?: "2026-12-22"}\"")
+        buildConfigField("String", "RELEASE_DATE", "\"${overrideReleaseDate ?: "2026-12-24"}\"")
 
         val isNightly = project.findProperty("nightly")?.toString() == "true"
         buildConfigField("boolean", "IS_NIGHTLY", isNightly.toString())
@@ -222,7 +222,7 @@ androidComponents {
                 ?: ""
 
             output.outputFileName.set(
-                "InfinityPlayback-${android.defaultConfig.versionName}-${variant.name}${abiSuffix}.apk"
+                "Oxytocin-${android.defaultConfig.versionName}-${variant.name}${abiSuffix}.apk"
             )
         }
     }

@@ -5,7 +5,7 @@
  *
  * Adapted from Mochy Music's lyrics rendering system (`LyricsGlowLine`,
  * `LyricsInterludeDots`, `LyricsSoftLight`, `MiniLyricsTicker`) for
- * Infinity Playback's live Ambient Blur player.
+ * Oxytocin's live Ambient Blur player.
  */
 
 package chromahub.rhythm.app.shared.presentation.components.lyrics
@@ -342,13 +342,27 @@ fun MochyInfinityLyricsView(
         }
     }
 
-    // Gentle auto-recenter onto active lyric line when user isn't browsing
+    // Reset browsing & scroll smoothly back to top whenever the track's lyrics change
+    var lastScrolledIndex by remember(lyrics) { mutableStateOf(-2) }
+    LaunchedEffect(lyrics) {
+        userBrowsing = false
+        lastScrolledIndex = -2
+        runCatching { listState.scrollToItem(0) }
+    }
+
+    // Gentle auto-recenter onto active lyric line when user isn't browsing (anti-jitter guard)
     LaunchedEffect(activeIndex, userBrowsing, isSynced) {
         if (!isSynced || userBrowsing || activeIndex < 0 || activeIndex >= entries.size) return@LaunchedEffect
+        if (activeIndex == lastScrolledIndex) return@LaunchedEffect
         val viewportH = listState.layoutInfo.viewportSize.height
-        val targetOffset = if (viewportH > 0) -(viewportH * 0.24f).roundToInt() else 0
+        val targetOffset = if (viewportH > 0) -(viewportH * 0.28f).roundToInt() else 0
+        lastScrolledIndex = activeIndex
         runCatching {
-            listState.animateScrollToItem(index = activeIndex, scrollOffset = targetOffset)
+            if (abs(activeIndex - listState.firstVisibleItemIndex) > 8) {
+                listState.scrollToItem(index = activeIndex, scrollOffset = targetOffset)
+            } else {
+                listState.animateScrollToItem(index = activeIndex, scrollOffset = targetOffset)
+            }
         }
     }
 
@@ -415,8 +429,8 @@ fun MochyInfinityLyricsView(
             else -> {
                 LazyColumn(
                     state = listState,
-                    contentPadding = PaddingValues(top = 64.dp, bottom = 140.dp, start = 24.dp, end = 28.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                    contentPadding = PaddingValues(top = 72.dp, bottom = 156.dp, start = 24.dp, end = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
@@ -425,8 +439,8 @@ fun MochyInfinityLyricsView(
                             drawRect(
                                 brush = Brush.verticalGradient(
                                     0f to Color.Transparent,
-                                    0.08f to Color.Black,
-                                    0.86f to Color.Black,
+                                    0.12f to Color.Black,
+                                    0.82f to Color.Black,
                                     1f to Color.Transparent,
                                 ),
                                 blendMode = BlendMode.DstIn,

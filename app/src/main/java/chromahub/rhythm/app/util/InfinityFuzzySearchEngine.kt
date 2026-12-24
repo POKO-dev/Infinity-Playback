@@ -9,7 +9,7 @@ import java.text.Normalizer
 import kotlin.math.min
 
 /**
- * Smart offline typo-tolerant fuzzy search engine for Infinity Playback.
+ * Smart offline typo-tolerant fuzzy search engine for Oxytocin.
  *
  * Combines:
  * - NFD diacritic stripping & punctuation/symbol folding (`"beyonce"` -> `"Beyoncé"`, `"1 1"` -> `"1+1"`)

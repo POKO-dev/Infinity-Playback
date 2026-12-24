@@ -2250,33 +2250,39 @@ private fun UniversalGenreBrowseItemCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = remember(index, totalItems, columnsCount) {
-        getUniversalResponsiveGridItemShape(index, totalItems, columnsCount)
+    val palette = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette()
+    val shape = RoundedCornerShape(20.dp)
+    val accentTint = when (index % 4) {
+        0 -> MaterialTheme.colorScheme.primary
+        1 -> MaterialTheme.colorScheme.tertiary
+        2 -> MaterialTheme.colorScheme.secondary
+        else -> palette.accent
     }
 
-    val colorPair = when (index % 3) {
-        0 -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
-        1 -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
-        else -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
-    }
-
-    Card(
-        onClick = onClick,
-        shape = shape,
-        colors = CardDefaults.cardColors(containerColor = colorPair.first),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        modifier = modifier.height(115.dp)
+    Box(
+        modifier = modifier
+            .height(108.dp)
+            .clip(shape)
+            .background(palette.fillCard, shape)
+            .background(
+                androidx.compose.ui.graphics.Brush.linearGradient(
+                    colors = listOf(accentTint.copy(alpha = 0.22f), androidx.compose.ui.graphics.Color.Transparent)
+                ),
+                shape,
+            )
+            .border(androidx.compose.foundation.BorderStroke(0.5.dp, palette.borderSubtle), shape)
+            .clickable(onClick = onClick)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Icon(
                 imageVector = universalGenreIconFor(genre),
                 contentDescription = null,
-                tint = colorPair.second.copy(alpha = 0.06f),
+                tint = accentTint.copy(alpha = 0.14f),
                 modifier = Modifier
-                    .size(96.dp)
+                    .size(84.dp)
                     .align(Alignment.BottomEnd)
-                    .offset(x = 24.dp, y = 24.dp)
-                    .graphicsLayer { rotationZ = -18f }
+                    .offset(x = 18.dp, y = 18.dp)
+                    .graphicsLayer { rotationZ = -16f }
             )
 
             Column(
@@ -2287,17 +2293,17 @@ private fun UniversalGenreBrowseItemCard(
             ) {
                 Text(
                     text = genre,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black,
-                    color = colorPair.second,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.foreground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = "$songCount songs",
                     style = MaterialTheme.typography.labelSmall,
-                    color = colorPair.second.copy(alpha = 0.75f),
-                    fontWeight = FontWeight.SemiBold
+                    color = palette.mutedForeground,
+                    fontWeight = FontWeight.Medium
                 )
             }
         }

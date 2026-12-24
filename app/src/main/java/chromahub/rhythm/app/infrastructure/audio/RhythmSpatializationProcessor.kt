@@ -41,6 +41,20 @@ class RhythmSpatializationProcessor : RhythmAudioProcessor() {
     private var strength: Short = 0
     @Volatile
     private var enabled: Boolean = false
+    @Volatile
+    private var localPov: ListenerPovConfig? = null
+
+    // Lightweight 1-pole distance warmth filter state (audio thread)
+    private var lpLeft = 0.0
+    private var lpRight = 0.0
+
+    fun setListenerPov(config: ListenerPovConfig) {
+        localPov = config
+        OxytocinAudioTelemetry.setListenerPov(config)
+    }
+
+    private fun activePov(): ListenerPovConfig =
+        parentProcessor?.localPov ?: localPov ?: OxytocinAudioTelemetry.currentPov
     
     /**
      * Set the parent processor for dynamic synchronization
@@ -71,10 +85,13 @@ class RhythmSpatializationProcessor : RhythmAudioProcessor() {
      */
     fun getStrength(): Short = parentProcessor?.getStrength() ?: strength
     
-    override fun isEnabled(): Boolean = parentProcessor?.isEnabled() ?: enabled
+    override fun isEnabled(): Boolean =
+        (parentProcessor?.isEnabled() ?: enabled) || activePov().enabled
 
     override fun isBypassed(): Boolean {
-        return !isEnabled() || getStrength() == 0.toShort() || channelCount != 2
+        val baseActive = (parentProcessor?.isEnabled() ?: enabled) && getStrength() != 0.toShort()
+        val povActive = activePov().enabled
+        return (!baseActive && !povActive) || channelCount != 2
     }
     
     /**
@@ -84,7 +101,7 @@ class RhythmSpatializationProcessor : RhythmAudioProcessor() {
     fun isAvailable(): Boolean = channelCount == 2
     
     override fun processSamples(samples: ShortArray, sampleCount: Int) {
-        if (!isEnabled() || getStrength() == 0.toShort() || channelCount != 2) return
+        if (isBypassed()) return
         val doubles = acquireDoubleArray(sampleCount)
         try {
             for (i in 0 until sampleCount) doubles[i] = samples[i] / 32768.0
@@ -98,26 +115,68 @@ class RhythmSpatializationProcessor : RhythmAudioProcessor() {
     }
 
     override fun processDoubleSamples(samples: DoubleArray, sampleCount: Int) {
-        val currentEnabled = isEnabled()
+        if (channelCount != 2) return
+        val baseActive = (parentProcessor?.isEnabled() ?: enabled) && getStrength() != 0.toShort()
         val currentStrength = getStrength()
-        if (!currentEnabled || currentStrength == 0.toShort() || channelCount != 2) return
+        val pov = activePov()
+        if (!baseActive && !pov.enabled) return
 
-        val width = when {
-            currentStrength == 0.toShort() -> 1.0
-            currentStrength <= 300 -> 1.0 + (currentStrength / 300.0) * 0.5
-            currentStrength <= 700 -> 1.5 + ((currentStrength - 300) / 400.0) * 0.8
-            else -> 2.3 + ((currentStrength - 700) / 300.0) * 0.7
+        val width = if (baseActive) {
+            when {
+                currentStrength == 0.toShort() -> 1.0
+                currentStrength <= 300 -> 1.0 + (currentStrength / 300.0) * 0.5
+                currentStrength <= 700 -> 1.5 + ((currentStrength - 300) / 400.0) * 0.8
+                else -> 2.3 + ((currentStrength - 700) / 300.0) * 0.7
+            }
+        } else {
+            1.0
         }
+
+        // Precompute listener POV acoustic perspective parameters (head shadow, distance, yaw, crossfeed)
+        val povActive = pov.enabled
+        val yawRad = Math.toRadians(pov.yawDeg.toDouble())
+        val povX = pov.x.toDouble()
+        val povZ = pov.z.toDouble()
+        val frontDist = (1.05 - povZ * 0.55).coerceIn(0.45, 1.65)
+        // Lateral shift + head rotation -> smooth L/R energy balance
+        val panBias = ((-povX * 0.42) + kotlin.math.sin(yawRad) * 0.36).coerceIn(-0.68, 0.68)
+        val leftGain = (1.0 - panBias * 0.48).coerceIn(0.45, 1.32)
+        val rightGain = (1.0 + panBias * 0.48).coerceIn(0.45, 1.32)
+        // Closer to stage -> wider intimacy; farther back -> warmer roll-off + gentle crossfeed
+        val povWidth = (width * (1.0 + povZ * 0.22 - absVal(povX) * 0.14)).coerceIn(0.65, 3.0)
+        val crossfeed = ((0.10 + (1.0 - povZ) * 0.09) + kotlin.math.abs(kotlin.math.sin(yawRad)) * 0.06).coerceIn(0.06, 0.28)
+        val distanceGain = (1.0 / (0.88 + frontDist * 0.18)).coerceIn(0.76, 1.08)
+        val warmthBlend = ((1.0 - povZ) * 0.18).coerceIn(0.0, 0.34)
+        val lpAlpha = (1.0 - kotlin.math.exp(-2.0 * Math.PI * 5200.0 / sampleRate.coerceAtLeast(8000)))
 
         for (i in 0 until sampleCount - 1 step 2) {
-            val left = samples[i]
-            val right = samples[i + 1]
-            val mid = (left + right) * 0.5
-            val wideSide = ((left - right) * 0.5) * width
-            samples[i] = softClip((mid + wideSide).toFloat()).toDouble()
-            samples[i + 1] = softClip((mid - wideSide).toFloat()).toDouble()
+            var left = samples[i]
+            var right = samples[i + 1]
+
+            if (baseActive || povActive) {
+                val mid = (left + right) * 0.5
+                val wideSide = ((left - right) * 0.5) * povWidth
+                left = mid + wideSide
+                right = mid - wideSide
+            }
+
+            if (povActive) {
+                val xfL = left * (1.0 - crossfeed) + right * crossfeed
+                val xfR = right * (1.0 - crossfeed) + left * crossfeed
+                lpLeft += lpAlpha * (xfL - lpLeft)
+                lpRight += lpAlpha * (xfR - lpRight)
+                val warmL = xfL * (1.0 - warmthBlend) + lpLeft * warmthBlend
+                val warmR = xfR * (1.0 - warmthBlend) + lpRight * warmthBlend
+                left = warmL * leftGain * distanceGain
+                right = warmR * rightGain * distanceGain
+            }
+
+            samples[i] = softClip(left.toFloat()).toDouble()
+            samples[i + 1] = softClip(right.toFloat()).toDouble()
         }
     }
+
+    private fun absVal(v: Double): Double = kotlin.math.abs(v)
     
     /**
      * Soft clipping using saturating math (tanh-like approximation) to prevent harsh distortion.

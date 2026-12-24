@@ -224,6 +224,7 @@ fun LabsSettingsScreen(
     val unifiedLibraryEnabled by appSettings.unifiedLibraryEnabled.collectAsState()
     val statusBarTickerEnabled by uiPrefs.statusBarTickerEnabled.collectAsState()
     val stallMonitorEnabled by appSettings.mainThreadStallMonitorEnabled.collectAsState()
+    val experimentalHdrEnabled by appSettings.experimentalHdrEnabled.collectAsState()
     val playlistSyncUri by appSettings.playlistSyncUri.collectAsState()
 
     val listenBrainzToken by streamingPrefs.listenBrainzToken.collectAsState()
@@ -274,6 +275,21 @@ fun LabsSettingsScreen(
         onBackClick = onBackClick
     ) { modifier ->
         val settingGroups = buildList {
+            add(
+                SettingGroup(
+                    title = "Display",
+                    items = listOf(
+                        SettingItem(
+                            icon = MaterialSymbolIcon("hdr_on", filled = experimentalHdrEnabled),
+                            title = "HDR Display (Experimental)",
+                            description = "Enable wide-gamut / HDR window rendering for richer artwork highlights (off by default)",
+                            toggleState = experimentalHdrEnabled,
+                            onToggleChange = { appSettings.setExperimentalHdrEnabled(it) },
+                            settingKey = "experimental_hdr_enabled"
+                        )
+                    )
+                )
+            )
             add(
                 SettingGroup(
                     title = stringResource(R.string.exp_section_audio_output),

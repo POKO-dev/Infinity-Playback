@@ -195,6 +195,44 @@ fun OfflineDownloadsSettingsScreen(onBackClick: () -> Unit) {
                             }
                         }
 
+                        if (state.totalAlbums > 0 || state.downloadedCovers > 0 || state.skippedCovers > 0) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                listOf(
+                                    "Scanned" to "${state.scannedAlbums}/${state.totalAlbums.coerceAtLeast(state.scannedAlbums)}",
+                                    "Saved" to "${state.downloadedCovers}",
+                                    "Unavailable" to "${state.skippedCovers}",
+                                ).forEach { (label, value) ->
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(palette.fillControl, RoundedCornerShape(14.dp))
+                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        Text(
+                                            text = value,
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontFeatureSettings = "tnum",
+                                                fontWeight = FontWeight.Bold,
+                                            ),
+                                            color = palette.foreground,
+                                        )
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = palette.mutedForeground,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         Spacer(modifier = Modifier.height(14.dp))
 
                         Row(

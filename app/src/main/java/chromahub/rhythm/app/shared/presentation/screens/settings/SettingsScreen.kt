@@ -5,6 +5,11 @@
 
 package chromahub.rhythm.app.shared.presentation.screens.settings
 
+import chromahub.rhythm.app.infrastructure.audio.rememberBpmGlowPulse
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityAmbientHeaderGlow
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+import chromahub.rhythm.app.shared.presentation.infinity.rememberLivingAmbientPalette
+import chromahub.rhythm.app.shared.presentation.viewmodel.rememberMusicViewModel
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.AdaptiveSheetScrollContainer
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.RhythmAdaptiveModalSheet
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.SheetAdaptiveType
@@ -256,6 +261,13 @@ fun SettingsScreen(
     val rhythmGuardMode by appSettings.rhythmGuardMode.collectAsState()
     val showSettingsSuggestions by appSettings.showSettingsSuggestions.collectAsState()
     val showKeyboardOnSearchOpen by appSettings.showKeyboardOnSearchOpen.collectAsState()
+    val cuteCatsEnabled by appSettings.cuteCatsEnabled.collectAsState()
+    val musicViewModel = rememberMusicViewModel()
+    val currentSong by musicViewModel.currentSong.collectAsState()
+    val isPlaying by musicViewModel.isPlaying.collectAsState()
+    val bpmPulse by rememberBpmGlowPulse(isPlaying = isPlaying)
+    val trackAmbient = rememberLivingAmbientPalette(currentSong?.artworkUri)
+    val settingsPalette = InfinityTokens.palette()
 
     var showDefaultScreenDialog by remember { mutableStateOf(false) }
     var showLanguageSwitcher by remember { mutableStateOf(false) }
@@ -269,8 +281,17 @@ fun SettingsScreen(
     }
     val isSearchActive = searchQuery.isNotEmpty()
 
+    Box(modifier = Modifier.fillMaxSize().background(settingsPalette.background)) {
+        InfinityAmbientHeaderGlow(
+            modifier = Modifier.fillMaxWidth(),
+            leftColor = if (currentSong?.artworkUri != null) trackAmbient.seamLeft else null,
+            rightColor = if (currentSong?.artworkUri != null) trackAmbient.accent else null,
+            depth = 270.dp,
+            peakAlpha = (0.18f + bpmPulse * 0.16f).coerceIn(0f, 0.42f),
+        )
     CollapsibleHeaderScreen(
         title = context.getString(R.string.settings_title),
+        containerColor = Color.Transparent,
         showBackButton = !isTablet,
         onBackClick = {
             if (isSearchActive) {
@@ -301,6 +322,17 @@ fun SettingsScreen(
                     add(SettingItem(RhythmIcons.MusicNote, context.getString(R.string.settings_player_customization), context.getString(R.string.settings_player_customization_desc), palette = SettingsPalettes.SkyBlue, onClick = { onNavigateTo(SettingsRoutes.PLAYER_CUSTOMIZATION) }))
                     add(SettingItem(MaterialSymbolIcon("dock_to_bottom"), context.getString(R.string.settings_miniplayer_customization), context.getString(R.string.settings_miniplayer_customization_desc), palette = SettingsPalettes.Rose, onClick = { onNavigateTo(SettingsRoutes.MINIPLAYER_CUSTOMIZATION) }))
                     add(SettingItem(MaterialSymbolIcon("open_in_new"), context.getString(R.string.settings_external_player_customization), context.getString(R.string.settings_external_player_customization_desc), palette = SettingsPalettes.Amber, onClick = { onNavigateTo(SettingsRoutes.EXTERNAL_PLAYER_CUSTOMIZATION) }))
+                    add(
+                        SettingItem(
+                            icon = MaterialSymbolIcon("pets", filled = cuteCatsEnabled),
+                            title = "Cute Cats",
+                            description = "Show cute anime cat companion on pull-to-refresh & empty states",
+                            palette = SettingsPalettes.Rose,
+                            toggleState = cuteCatsEnabled,
+                            onToggleChange = { appSettings.setCuteCatsEnabled(it) },
+                            settingKey = "oxytocin_cute_cats_enabled"
+                        )
+                    )
                 }
             ),
             // 2. Home & Widgets - only show in LOCAL mode
@@ -666,6 +698,7 @@ fun SettingsScreen(
         }
         
         // App Mode selection dialog
+    }
     }
 }
 

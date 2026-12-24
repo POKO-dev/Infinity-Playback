@@ -1,29 +1,47 @@
-# Infinity Playback
+# Oxytocin
 
-A local-first Android music player crafted by **POKO-dev**, blending fast local playback simplicity with sculptural 2026 Ambient Blur eye candy and frosted liquid-glass **Infinity Rebound** design.
+A clean, calm music player for Android built for the music files already sitting on your phone.
 
-## Highlights
+No accounts, no ads, no clutter — just your songs, hi-res audio, smooth animations, animated album art, synced lyrics, and tools that let you actually enjoy listening.
 
-- **100% Local-First Experience:** Built for local audio libraries, folders, FLAC, and Hi-Res playback — zero online-streaming clutter in your face.
-- **2026 Sculptural Ambient Blur Player:** Live breathing blurred album artwork behind edge-to-edge covers, offline-first Dynamic Covers, a compact top-right liquid-glass utility pill, asymmetrical sculptural Play/Next/Previous glass pills, and a thick knob-less capsule seek bar.
-- **Progressive-Blur Word-Synced Lyrics:** Editorial 30sp typography, active line zoom and rise-into-place, word-by-word karaoke glow sweep, quantized `TileMode.DECAL` distance blur (sharpens instantly on scroll), pulsing instrumental interlude dots, and a peeking bottom live-lyric pill.
-- **Infinity Rebound UI & Motion:** Generous nested rounded corners (`32dp` sheets, `26dp` cards, `18dp` tiles, `14dp` covers, full capsule docks & rails), smoked obsidian translucent glass, tactile spring physics, zero Material You wavy loaders, and zero cookie shapes.
-- **Smart Fuzzy Offline Search:** Typo-tolerant local search across songs, albums, artists, and playlists using Damerau-Levenshtein edit distance, diacritic & punctuation normalization, acronym/subsequence matching, consonant-skeleton phonetic fallback, and cross-field multi-token ranking.
-- **Speed, Pitch & Space DSP:** Native stereo IEEE-754 Freeverb + 12 dB/oct lo-fi low-pass filter with presets and Tape Link.
-- **Offline & Downloads Manager:** Download and cache Dynamic Covers (played offline-first), High-Res Artwork, Word-Synced Lyrics, and Track Metadata individually or all at once.
-- **HyperOS & System Polish:** Live lyric / status bar capsule hints (opt-in), background playback resilience, 120Hz hint, and a HyperOS-inspired Software Update screen backed directly by GitHub Releases.
+---
 
-## Official Releases & In-App Updates
+## How to Download & Install
 
-Every tagged release on **POKO-dev/Infinity-Playback** publishes official minified Release APKs (`arm64-v8a` and universal) directly to [GitHub Releases](https://github.com/POKO-dev/Infinity-Playback/releases). The built-in Software Update screen automatically checks GitHub Releases, prefers your device's ABI for smaller downloads, and installs updates in-place.
+New to GitHub? No problem — here is the quick version:
 
-## Lead Developer
+1. Tap **Releases** on the right side of this page (or scroll to **Latest Release** on mobile).
+2. Download the file ending in **`arm64-v8a.apk`** (works on almost every modern Android phone).
+   - If your phone says the app is incompatible, grab the universal **`githubRelease.apk`** instead.
+3. Open the downloaded file from your notifications or your **Files / Downloads** folder.
+4. If Android asks, turn on **Allow from this source** for your browser or file manager.
+5. Tap **Install**, open **Oxytocin**, pick your music folder, and press **Start Listening**.
 
-- **POKO-dev** — Design, Infinity Rebound UI/UIX, Space DSP, Fuzzy Search, Offline Media Downloads, HyperOS integration, and ongoing development.
+Updates can be checked right inside the app from **Settings → Software Update**.
 
-## Credits & License
+---
 
-Licensed under the **GNU General Public License v3.0 or later (GPL-3.0-or-later)** — see [LICENSE](LICENSE).
+## What It Does
 
-- Originally forked from **[Rhythm](https://github.com/cromaguy/Rhythm)** by Anjishnu Nandi (`cromaguy`) — GPL-3.0-or-later.
-- Lyrics rendering concepts and visual inspiration adapted from **[Mochy Music](https://github.com/realidkroo/Mochy-Music)** by `realidkroo` — GPL-3.0-or-later.
+- **Focused Now Playing screen:** Centered track info, soft rounded playback buttons, animated cover transitions, and full-screen animated album art when available.
+- **Clear audio quality badges:** Gold for hi-res tracks (`24-bit · 96 kHz`), teal for lossless (`16-bit · 44.1 kHz`), simple `Lossy` for compressed files, and proper Dolby logos for Atmos, TrueHD, Digital+, AC-4, and Digital tracks.
+- **Interactive 3D Soundstage:** See where vocals, bass, drums, and surround channels sit as the track plays, then drag yourself around the stage or turn your head angle to shift the sound in real time.
+- **Two-stage lyrics:** Pull up the bottom **Lyrics** bar for a quick three-line peek without leaving the player, or tap it to jump into full-screen synced lyrics with smooth scrolling and word highlighting.
+- **Smart queue that learns what you like:** Builds upcoming tracks from songs you finish, skips you avoid, tracks you play together, and the time of day — never stuck inside one genre.
+- **Offline media caching:** Download animated covers, high-resolution artwork, synced lyrics, and metadata for your entire library so everything keeps working on airplane mode.
+- **Clean first launch & filters:** Pick your music folders on a single screen right when you open the app, with toggles to hide WhatsApp audio, voice notes, call recordings, and lossy files.
+- **Beat-reactive touches & optional extras:** Subtle glow pulses gently with the music across the mini-player, Settings, and Software Update screens. Turn on **Cute Cats** in Settings for a cozy animated cat companion when refreshing your library, or try **HDR Display** under Labs.
+
+---
+
+## Built With Care
+
+Oxytocin is free, open-source software licensed under the **GNU General Public License v3.0 (GPL-3.0-or-later)**.
+
+---
+
+## Credits
+
+- **Main Developer:** [POKO-dev](https://github.com/POKO-dev)
+- **Original Base Project:** [Rhythm](https://github.com/cromaguy/Rhythm) by Anjishnu Nandi (`cromaguy`) — GPL-3.0
+- **Audio DSP & Lyrics Blur Reference:** [Mochy Music](https://github.com/realidkroo/Mochy-Music) by `realidkroo` — GPL-3.0

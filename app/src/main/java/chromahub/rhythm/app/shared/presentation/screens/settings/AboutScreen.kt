@@ -63,14 +63,14 @@ import coil.request.ImageRequest
 
 private const val POKO_PROFILE_URL = "https://github.com/POKO-dev"
 private const val POKO_AVATAR_URL = "https://github.com/POKO-dev.png"
-private const val INFINITY_REPO_URL = "https://github.com/POKO-dev/Infinity-Playback"
-private const val INFINITY_ISSUES_URL = "https://github.com/POKO-dev/Infinity-Playback/issues"
+private const val OXYTOCIN_REPO_URL = "https://github.com/POKO-dev/Oxytocin"
+private const val OXYTOCIN_ISSUES_URL = "https://github.com/POKO-dev/Oxytocin/issues"
 private const val RHYTHM_REPO_URL = "https://github.com/cromaguy/Rhythm"
 private const val MOCHY_REPO_URL = "https://github.com/realidkroo/Mochy-Music"
 
 /**
- * Pure Infinity UI About screen showcasing Infinity Playback, main developer POKO-dev
- * with GitHub avatar, and clean GPL-3.0 credits for original Rhythm & Mochy Music.
+ * About screen showcasing Oxytocin, main developer POKO-dev
+ * with GitHub avatar, and GPL-3.0 credits for Rhythm & Mochy Music.
  */
 @Composable
 fun AboutScreen(
@@ -118,7 +118,8 @@ fun AboutScreen(
                     InfinitySurface(
                         variant = InfinitySurfaceVariant.CARD,
                         shape = RoundedCornerShape(24.dp),
-                        strongBorder = true,
+                        strongBorder = false,
+                        borderWidth = 0.5.dp,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(
@@ -137,7 +138,7 @@ fun AboutScreen(
                             ) {
                                 Image(
                                     painter = painterResource(R.drawable.ic_launcher_foreground),
-                                    contentDescription = "Infinity Playback",
+                                    contentDescription = "Oxytocin",
                                     modifier = Modifier.size(68.dp),
                                 )
                             }
@@ -145,7 +146,7 @@ fun AboutScreen(
                             Spacer(modifier = Modifier.height(14.dp))
 
                             Text(
-                                text = "Infinity Playback",
+                                text = "Oxytocin",
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = palette.foreground,
@@ -245,7 +246,7 @@ fun AboutScreen(
                                     color = palette.foreground,
                                 )
                                 Text(
-                                    text = "Lead Developer & Creator of Infinity Playback",
+                                    text = "Lead Developer & Creator of Oxytocin",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.mutedForeground,
                                 )
@@ -267,7 +268,7 @@ fun AboutScreen(
                             InfinityPillButton(
                                 onClick = {
                                     performInfinityHaptic(view, InfinityHapticKind.TICK)
-                                    openUrl(INFINITY_REPO_URL)
+                                    openUrl(OXYTOCIN_REPO_URL)
                                 },
                                 tone = InfinityButtonTone.SURFACE,
                                 size = InfinityButtonSize.SM,
@@ -283,7 +284,7 @@ fun AboutScreen(
                             InfinityPillButton(
                                 onClick = {
                                     performInfinityHaptic(view, InfinityHapticKind.TICK)
-                                    openUrl(INFINITY_ISSUES_URL)
+                                    openUrl(OXYTOCIN_ISSUES_URL)
                                 },
                                 tone = InfinityButtonTone.SURFACE,
                                 size = InfinityButtonSize.SM,

@@ -87,6 +87,7 @@ fun CanvasArtworkPlayer(
     modifier: Modifier = Modifier,
     isPlaying: Boolean = true,
     alwaysPlay: Boolean = false,
+    onAspectRatioResolved: ((Float) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -192,8 +193,9 @@ fun CanvasArtworkPlayer(
 
             override fun onVideoSizeChanged(videoSize: VideoSize) {
                 if (videoSize.width > 0 && videoSize.height > 0) {
-                    videoAspectRatio =
-                        (videoSize.width.toFloat() * videoSize.pixelWidthHeightRatio) / videoSize.height
+                    val ratio = (videoSize.width.toFloat() * videoSize.pixelWidthHeightRatio) / videoSize.height
+                    videoAspectRatio = ratio
+                    onAspectRatioResolved?.invoke(ratio)
                 }
             }
         }

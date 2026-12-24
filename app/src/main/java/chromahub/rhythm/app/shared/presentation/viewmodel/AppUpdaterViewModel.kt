@@ -119,7 +119,7 @@ class AppUpdaterViewModel(
 
     // GitHub repository information
     private val githubOwner = "POKO-dev"
-    private val githubRepo = "Infinity-Playback"
+    private val githubRepo = "Oxytocin"
 
     // Update check interval (6 hours)
     private val updateCheckInterval = TimeUnit.HOURS.toMillis(6)
@@ -749,8 +749,8 @@ class AppUpdaterViewModel(
                             "Bug fixes and optimizations",
                         ),
                     knownIssues = emptyList(),
-                    downloadUrl = "https://github.com/POKO-dev/Infinity-Playback/releases",
-                    apkAssetName = "InfinityPlayback-release.apk",
+                    downloadUrl = "https://github.com/POKO-dev/Oxytocin/releases",
+                    apkAssetName = "Oxytocin-release.apk",
                     apkSize = 0,
                     releaseNotes = "Test update",
                     isPreRelease = false,
@@ -986,7 +986,7 @@ class AppUpdaterViewModel(
                     Request
                         .Builder()
                         .url(downloadUrl)
-                        .header("User-Agent", "InfinityPlayback/${BuildConfig.VERSION_NAME} (Android)")
+                        .header("User-Agent", "Oxytocin/${BuildConfig.VERSION_NAME} (Android)")
 
                 // Add range header if resuming
                 if (existingLength > 0 && activeDownload != null) {

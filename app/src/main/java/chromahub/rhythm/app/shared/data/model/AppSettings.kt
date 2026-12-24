@@ -200,6 +200,12 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_MINI_PLAYER_THEME_ID = "miniplayer_theme_id" // INFINITY, EXPRESSIVE, or MATERIAL
         private const val KEY_INFINITY_CLARITY = "infinity_clarity"
         private const val KEY_INFINITY_BLUR_ENABLED = "infinity_blur_enabled"
+        private const val KEY_OXYTOCIN_CUTE_CATS_ENABLED = "oxytocin_cute_cats_enabled"
+        private const val KEY_OXYTOCIN_EXPERIMENTAL_HDR_ENABLED = "oxytocin_experimental_hdr_enabled"
+        private const val KEY_OXYTOCIN_SMART_TASTE_QUEUE_ENABLED = "oxytocin_smart_taste_queue_enabled"
+        private const val KEY_OXYTOCIN_FILTER_NON_MUSIC_AUDIO = "oxytocin_filter_non_music_audio"
+        private const val KEY_OXYTOCIN_FILTER_LOSSY_AUDIO = "oxytocin_filter_lossy_audio"
+        private const val KEY_OXYTOCIN_HOME_BOTTOM_NAV_TUTORIAL_SHOWN = "oxytocin_home_bottom_nav_tutorial_shown"
         private const val KEY_USE_EXPERIMENTAL_PLAYER_UI = "use_experimental_player_ui"
         private const val KEY_ENABLE_ALBUM_EDITING = "enable_album_editing"
 
@@ -992,6 +998,24 @@ class AppSettings private constructor(context: Context) {
 
     private val _infinityBlurEnabled = MutableStateFlow(prefs.getBoolean(KEY_INFINITY_BLUR_ENABLED, true))
     val infinityBlurEnabled: StateFlow<Boolean> = _infinityBlurEnabled.asStateFlow()
+
+    private val _cuteCatsEnabled = MutableStateFlow(prefs.getBoolean(KEY_OXYTOCIN_CUTE_CATS_ENABLED, false))
+    val cuteCatsEnabled: StateFlow<Boolean> = _cuteCatsEnabled.asStateFlow()
+
+    private val _experimentalHdrEnabled = MutableStateFlow(prefs.getBoolean(KEY_OXYTOCIN_EXPERIMENTAL_HDR_ENABLED, false))
+    val experimentalHdrEnabled: StateFlow<Boolean> = _experimentalHdrEnabled.asStateFlow()
+
+    private val _smartTasteQueueEnabled = MutableStateFlow(prefs.getBoolean(KEY_OXYTOCIN_SMART_TASTE_QUEUE_ENABLED, true))
+    val smartTasteQueueEnabled: StateFlow<Boolean> = _smartTasteQueueEnabled.asStateFlow()
+
+    private val _filterNonMusicAudio = MutableStateFlow(prefs.getBoolean(KEY_OXYTOCIN_FILTER_NON_MUSIC_AUDIO, true))
+    val filterNonMusicAudio: StateFlow<Boolean> = _filterNonMusicAudio.asStateFlow()
+
+    private val _filterLossyAudio = MutableStateFlow(prefs.getBoolean(KEY_OXYTOCIN_FILTER_LOSSY_AUDIO, false))
+    val filterLossyAudio: StateFlow<Boolean> = _filterLossyAudio.asStateFlow()
+
+    private val _homeBottomNavTutorialShown = MutableStateFlow(prefs.getBoolean(KEY_OXYTOCIN_HOME_BOTTOM_NAV_TUTORIAL_SHOWN, false))
+    val homeBottomNavTutorialShown: StateFlow<Boolean> = _homeBottomNavTutorialShown.asStateFlow()
 
     private val _externalPlayerIsolatePreview = MutableStateFlow(prefs.getBoolean(KEY_EXTERNAL_PLAYER_ISOLATE_PREVIEW, true))
     val externalPlayerIsolatePreview: StateFlow<Boolean> = _externalPlayerIsolatePreview.asStateFlow()
@@ -2887,6 +2911,36 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
     fun setInfinityBlurEnabled(enabled: Boolean) {
         prefs.edit { putBoolean(KEY_INFINITY_BLUR_ENABLED, enabled) }
         _infinityBlurEnabled.value = enabled
+    }
+
+    fun setCuteCatsEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_OXYTOCIN_CUTE_CATS_ENABLED, enabled) }
+        _cuteCatsEnabled.value = enabled
+    }
+
+    fun setExperimentalHdrEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_OXYTOCIN_EXPERIMENTAL_HDR_ENABLED, enabled) }
+        _experimentalHdrEnabled.value = enabled
+    }
+
+    fun setSmartTasteQueueEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_OXYTOCIN_SMART_TASTE_QUEUE_ENABLED, enabled) }
+        _smartTasteQueueEnabled.value = enabled
+    }
+
+    fun setFilterNonMusicAudio(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_OXYTOCIN_FILTER_NON_MUSIC_AUDIO, enabled) }
+        _filterNonMusicAudio.value = enabled
+    }
+
+    fun setFilterLossyAudio(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_OXYTOCIN_FILTER_LOSSY_AUDIO, enabled) }
+        _filterLossyAudio.value = enabled
+    }
+
+    fun setHomeBottomNavTutorialShown(shown: Boolean) {
+        prefs.edit { putBoolean(KEY_OXYTOCIN_HOME_BOTTOM_NAV_TUTORIAL_SHOWN, shown) }
+        _homeBottomNavTutorialShown.value = shown
     }
 
     fun setExternalPlayerIsolatePreview(enabled: Boolean) {
@@ -6185,6 +6239,12 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
         _miniPlayerThemeId.value = prefs.getString(KEY_MINI_PLAYER_THEME_ID, "INFINITY") ?: "INFINITY"
         _infinityClarity.value = prefs.getFloat(KEY_INFINITY_CLARITY, 1.0f).coerceIn(0f, 1f)
         _infinityBlurEnabled.value = prefs.getBoolean(KEY_INFINITY_BLUR_ENABLED, true)
+        _cuteCatsEnabled.value = prefs.getBoolean(KEY_OXYTOCIN_CUTE_CATS_ENABLED, false)
+        _experimentalHdrEnabled.value = prefs.getBoolean(KEY_OXYTOCIN_EXPERIMENTAL_HDR_ENABLED, false)
+        _smartTasteQueueEnabled.value = prefs.getBoolean(KEY_OXYTOCIN_SMART_TASTE_QUEUE_ENABLED, true)
+        _filterNonMusicAudio.value = prefs.getBoolean(KEY_OXYTOCIN_FILTER_NON_MUSIC_AUDIO, true)
+        _filterLossyAudio.value = prefs.getBoolean(KEY_OXYTOCIN_FILTER_LOSSY_AUDIO, false)
+        _homeBottomNavTutorialShown.value = prefs.getBoolean(KEY_OXYTOCIN_HOME_BOTTOM_NAV_TUTORIAL_SHOWN, false)
         _infinityReverbConfig.value = readInfinityReverbConfig()
         _infinityReverbPresetId.value = prefs.getString(KEY_REVERB_PRESET_ID, "normal") ?: "normal"
         _offlineDownloadsWifiOnly.value = prefs.getBoolean(KEY_OFFLINE_WIFI_ONLY, true)

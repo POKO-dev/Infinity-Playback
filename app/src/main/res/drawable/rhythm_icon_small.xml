@@ -4,7 +4,7 @@
     android:height="24dp"
     android:viewportWidth="400"
     android:viewportHeight="400">
-    <!-- Monochrome Infinity Playback ^w^ notification/widget mark -->
+    <!-- Monochrome Oxytocin ^w^ notification/widget mark -->
     <path
         android:pathData="M84,174 L126,104 L168,168"
         android:fillColor="#00000000"

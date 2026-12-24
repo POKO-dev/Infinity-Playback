@@ -216,7 +216,7 @@ class UpdateNotificationWorker(
 
                 // Also check releases for any equal/higher Stable or Beta releases
                 var releaseVersionTag: String? = null
-                val releasesResponse = gitHubApiService.getReleases("POKO-dev", "Infinity-Playback")
+                val releasesResponse = gitHubApiService.getReleases("POKO-dev", "Oxytocin")
                 if (releasesResponse.isSuccessful && releasesResponse.body() != null) {
                     val allReleases = releasesResponse.body()
                     val bestRelease = allReleases?.filter { !it.draft }?.maxWithOrNull { r1, r2 ->
@@ -268,7 +268,7 @@ class UpdateNotificationWorker(
             val response = if (channel == "beta") {
                 gitHubApiService.getReleasesWithHeaders(
                     owner = "POKO-dev",
-                    repo = "Infinity-Playback",
+                    repo = "Oxytocin",
                     perPage = 10,
                     ifNoneMatch = lastETag,
                     ifModifiedSince = lastModified
@@ -276,7 +276,7 @@ class UpdateNotificationWorker(
             } else {
                 gitHubApiService.getLatestReleaseWithHeaders(
                     owner = "POKO-dev",
-                    repo = "Infinity-Playback",
+                    repo = "Oxytocin",
                     ifNoneMatch = lastETag,
                     ifModifiedSince = lastModified
                 )

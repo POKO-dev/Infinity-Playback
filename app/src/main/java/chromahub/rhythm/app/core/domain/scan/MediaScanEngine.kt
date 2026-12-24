@@ -59,6 +59,45 @@ class MediaScanEngine(
                 baseSelection
             }
         }
+
+        private val NON_MUSIC_PATH_TOKENS = listOf(
+            "/whatsapp/",
+            "whatsapp audio",
+            "whatsapp voice",
+            "/telegram/",
+            "/voice notes",
+            "/recordings",
+            "/callrecord",
+            "/sound_recorder",
+            "/notifications/",
+            "/ringtones/",
+            "/alarms/",
+            "/podcasts/",
+            "/audiobooks/",
+        )
+
+        private val DEFINITE_LOSSY_EXTS = setOf(
+            "mp3", "aac", "ogg", "oga", "opus", "opa", "wma", "amr", "3gp", "webm"
+        )
+
+        fun isNonMusicAudio(normPath: String?, durationMs: Long): Boolean {
+            if (durationMs in 1L..14_999L) return true
+            if (normPath.isNullOrBlank()) return false
+            val lower = normPath.lowercase(Locale.ROOT)
+            if (NON_MUSIC_PATH_TOKENS.any { lower.contains(it) }) return true
+            val fileName = lower.substringAfterLast('/')
+            return fileName.startsWith("ptt-") || fileName.startsWith("aud-")
+        }
+
+        fun isLossyAudio(ext: String, fileSizeBytes: Long, durationMs: Long): Boolean {
+            val lowerExt = ext.lowercase(Locale.ROOT)
+            if (lowerExt in DEFINITE_LOSSY_EXTS) return true
+            if (lowerExt == "m4a" && fileSizeBytes > 0L && durationMs > 0L) {
+                val approxKbps = (fileSizeBytes * 8L) / durationMs.coerceAtLeast(1L)
+                return approxKbps < 450L
+            }
+            return false
+        }
     }
 
     private val _scanProgress = MutableStateFlow(ScanProgress(0, 0, ScanPhase.Idle))
@@ -153,6 +192,7 @@ class MediaScanEngine(
                 val colAlbum = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
                 val colAlbumId = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
                 val colDuration = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+                val colSize = cursor.getColumnIndex(MediaStore.Audio.Media.SIZE)
                 val colTrack = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)
                 val colYear = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.YEAR)
                 val colDateAdded = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
@@ -215,6 +255,13 @@ class MediaScanEngine(
 
                     val duration = cursor.getLong(colDuration)
                     if (minimumDuration > 0 && duration < minimumDuration) continue
+
+                    val sizeBytes = if (colSize >= 0) cursor.getLong(colSize) else 0L
+                    if (appSettings.filterNonMusicAudio.value && isNonMusicAudio(normPath, duration)) continue
+                    if (appSettings.filterLossyAudio.value && !normPath.isNullOrBlank()) {
+                        val ext = normPath.substringAfterLast('.', "").lowercase(Locale.ROOT)
+                        if (isLossyAudio(ext, sizeBytes, duration)) continue
+                    }
 
                     val rawDateModified = cursor.getLong(colDateModified)
                     val dateModified = if (rawDateModified in 1..99_999_999_999L) rawDateModified * 1000L else rawDateModified
@@ -557,11 +604,15 @@ class MediaScanEngine(
                         val absolutePath = file.absolutePath
                         val normPath = StoragePathUtils.sanitizeAndNormalizePath(absolutePath)
                         if (seenPaths.contains(normPath)) return@forEach
+                        if (appSettings.filterNonMusicAudio.value && isNonMusicAudio(normPath, 0L)) return@forEach
+                        if (appSettings.filterLossyAudio.value && isLossyAudio(ext, file.length(), 0L)) return@forEach
 
                         val existing = dateAddedResolver.findExistingByPath(normPath)
                         val fileId = "file_${normPath.hashCode()}"
 
                         if (existing != null && file.lastModified() == existing.dateModified && existing.duration >= minimumDuration) {
+                            if (appSettings.filterNonMusicAudio.value && isNonMusicAudio(normPath, existing.duration)) return@forEach
+                            if (appSettings.filterLossyAudio.value && isLossyAudio(ext, file.length(), existing.duration)) return@forEach
                             val resolvedId = existing.id.ifEmpty { fileId }
                             discovered.add(existing.copy(id = resolvedId))
                             seenPaths.add(normPath)
@@ -571,6 +622,8 @@ class MediaScanEngine(
 
                         val entity = createSongEntityFromFile(file, fileId, preferSongArtwork, losslessArtwork, minimumDuration)
                         if (entity != null) {
+                            if (appSettings.filterNonMusicAudio.value && isNonMusicAudio(normPath, entity.duration)) return@forEach
+                            if (appSettings.filterLossyAudio.value && isLossyAudio(ext, file.length(), entity.duration)) return@forEach
                             discovered.add(entity)
                             seenPaths.add(normPath)
                             seenIds.add(fileId)

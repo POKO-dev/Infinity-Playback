@@ -624,36 +624,80 @@ fun AlbumDetailScreen(
                                     .padding(horizontal = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                RhythmDetailActionButton(
-                                    onClick = {
-                                        HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-                                        if (isAlbumActive) {
-                                            viewModel.togglePlayPause()
-                                        } else {
-                                            onPlayAll(displaySongs)
-                                        }
-                                    },
-                                    height = 50.dp,
-                                    isFirst = true,
-                                    isLast = false,
-                                    icon = if (isAlbumPlaying) RhythmIcons.Pause else RhythmIcons.Play,
-                                    text = if (isAlbumPlaying) stringResource(R.string.action_pause) else if (isAlbumActive) stringResource(R.string.action_resume) else stringResource(R.string.action_play_all),
-                                    fontWeight = FontWeight.Bold
-                                )
+                                val albumPalette = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette()
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1.15f)
+                                        .height(50.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary, CircleShape)
+                                        .clickable {
+                                            HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
+                                            if (isAlbumActive) {
+                                                viewModel.togglePlayPause()
+                                            } else {
+                                                onPlayAll(displaySongs)
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinIcons.PlayPauseMorph(
+                                            isPlaying = isAlbumPlaying,
+                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Text(
+                                            text = if (isAlbumPlaying) stringResource(R.string.action_pause) else if (isAlbumActive) stringResource(R.string.action_resume) else stringResource(R.string.action_play_all),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onPrimary,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
 
-                                RhythmDetailActionButton(
-                                    onClick = {
-                                        HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-                                        onShufflePlay(displaySongs)
-                                    },
-                                    height = 50.dp,
-                                    type = if (isAlbumActive && isShuffleActive) RhythmButtonType.Filled else RhythmButtonType.Tonal,
-                                    isFirst = false,
-                                    isLast = true,
-                                    icon = RhythmIcons.Shuffle,
-                                    text = stringResource(R.string.action_shuffle),
-                                    fontWeight = FontWeight.Medium
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(50.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (isAlbumActive && isShuffleActive) MaterialTheme.colorScheme.primaryContainer else albumPalette.fillCard,
+                                            CircleShape,
+                                        )
+                                        .border(
+                                            BorderStroke(0.5.dp, albumPalette.borderSubtle),
+                                            CircleShape,
+                                        )
+                                        .clickable {
+                                            HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
+                                            onShufflePlay(displaySongs)
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = RhythmIcons.Shuffle,
+                                            contentDescription = null,
+                                            tint = if (isAlbumActive && isShuffleActive) MaterialTheme.colorScheme.onPrimaryContainer else albumPalette.foreground,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.action_shuffle),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isAlbumActive && isShuffleActive) MaterialTheme.colorScheme.onPrimaryContainer else albumPalette.foreground,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
                             }
 
                             Spacer(modifier = Modifier.height(12.dp))
@@ -1115,36 +1159,80 @@ fun AlbumDetailScreen(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         ) {
-                                            RhythmDetailActionButton(
-                                                onClick = {
-                                                    HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-                                                    if (isAlbumActive) {
-                                                        viewModel.togglePlayPause()
-                                                    } else {
-                                                        onPlayAll(displaySongs)
-                                                    }
-                                                },
-                                                height = 52.dp,
-                                                isFirst = true,
-                                                isLast = false,
-                                                icon = if (isAlbumPlaying) RhythmIcons.Pause else RhythmIcons.Play,
-                                                text = if (isAlbumPlaying) stringResource(R.string.action_pause) else if (isAlbumActive) stringResource(R.string.action_resume) else stringResource(R.string.action_play_all),
-                                                fontWeight = FontWeight.Bold
-                                            )
+                                            val albumPaletteTablet = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette()
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1.15f)
+                                                    .height(52.dp)
+                                                    .clip(CircleShape)
+                                                    .background(MaterialTheme.colorScheme.primary, CircleShape)
+                                                    .clickable {
+                                                        HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
+                                                        if (isAlbumActive) {
+                                                            viewModel.togglePlayPause()
+                                                        } else {
+                                                            onPlayAll(displaySongs)
+                                                        }
+                                                    },
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                ) {
+                                                    chromahub.rhythm.app.shared.presentation.infinity.OxytocinIcons.PlayPauseMorph(
+                                                        isPlaying = isAlbumPlaying,
+                                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                                        modifier = Modifier.size(18.dp),
+                                                    )
+                                                    Text(
+                                                        text = if (isAlbumPlaying) stringResource(R.string.action_pause) else if (isAlbumActive) stringResource(R.string.action_resume) else stringResource(R.string.action_play_all),
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = MaterialTheme.colorScheme.onPrimary,
+                                                        maxLines = 1,
+                                                    )
+                                                }
+                                            }
 
-                                            RhythmDetailActionButton(
-                                                onClick = {
-                                                    HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-                                                    onShufflePlay(displaySongs)
-                                                },
-                                                height = 52.dp,
-                                                type = if (isAlbumActive && isShuffleActive) RhythmButtonType.Filled else RhythmButtonType.Tonal,
-                                                isFirst = false,
-                                                isLast = true,
-                                                icon = RhythmIcons.Shuffle,
-                                                text = stringResource(R.string.action_shuffle),
-                                                fontWeight = FontWeight.Medium
-                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(52.dp)
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        if (isAlbumActive && isShuffleActive) MaterialTheme.colorScheme.primaryContainer else albumPaletteTablet.fillCard,
+                                                        CircleShape,
+                                                    )
+                                                    .border(
+                                                        BorderStroke(0.5.dp, albumPaletteTablet.borderSubtle),
+                                                        CircleShape,
+                                                    )
+                                                    .clickable {
+                                                        HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
+                                                        onShufflePlay(displaySongs)
+                                                    },
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                ) {
+                                                    Icon(
+                                                        imageVector = RhythmIcons.Shuffle,
+                                                        contentDescription = null,
+                                                        tint = if (isAlbumActive && isShuffleActive) MaterialTheme.colorScheme.onPrimaryContainer else albumPaletteTablet.foreground,
+                                                        modifier = Modifier.size(18.dp),
+                                                    )
+                                                    Text(
+                                                        text = stringResource(R.string.action_shuffle),
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = if (isAlbumActive && isShuffleActive) MaterialTheme.colorScheme.onPrimaryContainer else albumPaletteTablet.foreground,
+                                                        maxLines = 1,
+                                                    )
+                                                }
+                                            }
                                         }
 
                                         Row(

@@ -229,6 +229,18 @@ class MainActivity : AppCompatActivity() {
         val startupIntent = intent
         
         setContent {
+            val experimentalHdrEnabled by appSettings.experimentalHdrEnabled.collectAsState()
+            LaunchedEffect(experimentalHdrEnabled) {
+                runCatching {
+                    window.colorMode = if (!experimentalHdrEnabled) {
+                        android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT
+                    } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        android.content.pm.ActivityInfo.COLOR_MODE_HDR
+                    } else {
+                        android.content.pm.ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT
+                    }
+                }
+            }
             val useSystemTheme by themeViewModel.useSystemTheme.collectAsState()
             val darkMode by themeViewModel.darkMode.collectAsState()
             val amoledTheme by appSettings.amoledTheme.collectAsState()

@@ -4,7 +4,7 @@
     android:height="108dp"
     android:viewportWidth="400"
     android:viewportHeight="400">
-    <!-- Infinity Playback clean obsidian badge + ^w^ mark -->
+    <!-- Oxytocin clean obsidian badge + ^w^ mark -->
     <path
         android:pathData="M200,28 C295,28 372,105 372,200 C372,295 295,372 200,372 C105,372 28,295 28,200 C28,105 105,28 200,28 Z"
         android:fillColor="#0E1016" />

@@ -59,7 +59,7 @@ jobs:
           echo "No KEYSTORE_BASE64 secret found; using Gradle fallback signing."
         fi
 
-    - name: Build Infinity Playback (Official Release)
+    - name: Build Oxytocin (Official Release)
       env:
         APPLE_MUSIC_FALLBACK_TOKEN: ${{ secrets.APPLE_MUSIC_FALLBACK_TOKEN }}
         CI: "true"
@@ -77,7 +77,7 @@ jobs:
     - name: Upload APK artifacts
       uses: actions/upload-artifact@v7
       with:
-        name: infinity-playback-release-apk
+        name: oxytocin-release-apk
         path: |
           app/build/outputs/apk/github/release/*.apk
           build_info.txt
@@ -92,24 +92,30 @@ jobs:
         python3 -c '
         import os
         tag = os.environ["GITHUB_REF_NAME"]
-        notes = f"""## Infinity Playback {tag}
+        notes = f"""## Oxytocin {tag}
 
-        Official local-first Release build (zero debug text or suffixes).
+        Welcome to **Oxytocin** — a clean, distraction-free Android music player built for local libraries, hi-res audio, animated artwork, synced lyrics, and immersive listening.
 
-        ### What'\''s New
-        - **Subtle 0.5dp Mochy × Infinity Glass System:** Removed loud grey wireframe outline rings and harsh top rim lines across docks, mini-player, rails, cards, and settings while keeping crisp whisper-thin 0.5dp visibility edges and generous Rebound curves
-        - **Ground-Up Living Now Playing Rebuild:** Full-screen 4×4 AGSL ambient color-grid shader (API 33+, smooth multi-blob fallback below), seamless DstIn cover dissolve with zero horizontal cutoff seam, glare-aware adaptive top bar, sculptural spring-morphing 74dp Play/Pause pill, thick expanding capsule seek bar, and quick Motion toggle
-        - **Dynamic / Animated Covers Fixed & On By Default:** Ported Mochy title/artist/album cleanup, 30-day persistent lookup cache, 300 MB ExoPlayer SimpleCache with Apple headers, portrait-first motion loops, and removed the hidden double-gate across Now Playing and Album Detail
-        - **Full-Library 2-Level HLS Offline Downloads:** Scans your entire local library, stitches Apple Music master -> AVC/highest variant -> #EXT-X-MAP init + fMP4 segments into standalone .mp4 files, deduplicates per album, links every track + Album Detail offline-first, and auto-enables animated covers
-        - **Ground-Up Home Screen Rebuild:** Opaque obsidian background with track-tinted ambient top glow, compact ^w^ greeting header with Edit/Settings pills, floating 28dp rounded editorial Spotlight carousel, Mochy 2-column quick-pick glass grid, frosted Play/Shuffle pills, and removed the broken Recommended card
-        - **Layout, Clipping & Overlap Fixes Across Every Screen:** Deeply blurred Library header wash, relocated scroll-to-current-song pill off the album art column, smooth rail fade so Playlists never clips, Search bar moved cleanly to the top (zero overlap over Genre cards), unified Listening Guard card in Settings, removed Rhythm theme option, locked Mini-Player art to 12dp rounded square with transparent marquee fade, pixel-centered bottom dock puck, and wired all Settings routes
-        - **Direct In-App Updates:** Official signed Release APKs published straight to GitHub Releases (auto-prefers arm64-v8a)
+        ### Download
+        - **Most phones (recommended):** `Oxytocin-*-githubRelease-arm64-v8a.apk`
+        - **Universal installer:** `Oxytocin-*-githubRelease.apk`
+
+        ### What'\''s New in {tag}
+        - **Renamed to Oxytocin** across the entire app, installer filenames, notifications, widgets, and update feed
+        - **Centered Now Playing Redesign:** Softly-rounded custom transport controls, animated blur-fade track switches, Tidal-style colored quality badges (gold for hi-res, teal for lossless, neutral for lossy), authentic Dolby double-D emblems, and full-screen live animated covers when portrait art is available
+        - **Cleaner 3-Bar Menu & 2-Stage Lyrics:** Essential actions (including Like thumbs-up and album shortcut) sit up front with expandable full options; pull up the bottom Lyrics handle for an inline 3-line peek or tap for full-screen synced lyrics
+        - **Interactive 3D Soundstage:** Real-time audio energy visualization with fixed instrument zones and draggable listener position + head rotation DSP (works for Dolby Atmos / surround channels and stereo mixes)
+        - **Smart Taste Queue Engine:** On-device listening queue that learns from completions, early skips, session pairs, and time of day instead of pure shuffle
+        - **Open Home & Sharp Library Header:** Removed greetings, boxed quick-pick tiles, and Library header blur; Edit & Settings sit cleanly at the bottom of Home with a one-time hint; Library actions sit in their own crisp utility bar
+        - **Minimal 1-Screen Setup & Audio Filters:** Folder setup right on launch with toggles to hide WhatsApp/non-music clips or lossy files (plus an optional Extended Setup link)
+        - **Beat-Reactive Glow & Extras:** Subtle BPM-aware glow on the mini-player, Settings, and Software Update screens; optional **Cute Cats** pull-to-refresh companion (OFF by default); experimental **HDR Display** mode (OFF by default)
+        - **Smoother Transitions:** Fixed cutoff lines on swipe-down and screen transitions, refreshed Album Detail buttons, Search browse cards, and live Offline Downloads counters
         """
         open("release_notes.md", "w").write("\n".join(line[8:] if line.startswith("        ") else line for line in notes.splitlines()) + "\n")
         '
         gh release create "${TAG}" \
-          app/build/outputs/apk/github/release/InfinityPlayback-*-githubRelease-arm64-v8a.apk \
-          app/build/outputs/apk/github/release/InfinityPlayback-*-githubRelease.apk \
-          --title "Infinity Playback ${TAG}" \
+          app/build/outputs/apk/github/release/Oxytocin-*-githubRelease-arm64-v8a.apk \
+          app/build/outputs/apk/github/release/Oxytocin-*-githubRelease.apk \
+          --title "Oxytocin ${TAG}" \
           --notes-file release_notes.md \
           --latest

@@ -5565,6 +5565,22 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             return reordered.take(maxSize)
         }
 
+        // Spotify-like multi-signal taste queue when enabled (completion ratio, skips, co-occurrence, time-of-day, cooldown)
+        if (appSettings.smartTasteQueueEnabled.value && _songs.value.size > 1) {
+            val events = playbackStatsRepository.getEventsSnapshot()
+            val ranked = chromahub.rhythm.app.shared.data.repository.OxytocinTasteEngine.rankNextTracks(
+                seedSong = song,
+                candidates = _songs.value,
+                events = events,
+                favoriteSongIds = _favoriteSongs.value,
+                maxCount = (maxSize - 1).coerceAtLeast(1),
+            )
+            if (ranked.isNotEmpty()) {
+                Log.d(TAG, "Created smart taste queue with ${ranked.size + 1} songs for '${song.title}'")
+                return listOf(song) + ranked
+            }
+        }
+
         if (appSettings.respectAlbumOnPlay.value) {
             albumQueueOrNull()?.let { return it }
             recentlyPlayedQueueOrNull()?.let { return it }

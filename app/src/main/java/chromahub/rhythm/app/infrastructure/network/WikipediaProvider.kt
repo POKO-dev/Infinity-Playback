@@ -69,7 +69,7 @@ object WikipediaProvider {
             val url = "https://en.wikipedia.org/api/rest_v1/page/summary/$encodedTitle"
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "InfinityPlayback/1.0 (contact: github.com/POKO-dev/Infinity-Playback)")
+                .header("User-Agent", "Oxytocin/1.0 (contact: github.com/POKO-dev/Oxytocin)")
                 .build()
 
             client.newCall(request).execute().use { response ->

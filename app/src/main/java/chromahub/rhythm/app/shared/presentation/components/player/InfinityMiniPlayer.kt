@@ -63,12 +63,15 @@ import chromahub.rhythm.app.R
 import chromahub.rhythm.app.shared.data.model.AppSettings
 import chromahub.rhythm.app.shared.data.model.Song
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
+import chromahub.rhythm.app.infrastructure.audio.rememberBpmGlowPulse
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonTone
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityIconPill
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinIcons
+import chromahub.rhythm.app.shared.presentation.infinity.rememberLivingAmbientPalette
 import chromahub.rhythm.app.util.HapticType
 import chromahub.rhythm.app.util.HapticUtils
 import chromahub.rhythm.app.util.windowScreenHeightDp
@@ -432,9 +435,34 @@ fun InfinityMiniPlayer(
             Alignment.BottomCenter
         },
     ) {
-        val cardShape = RoundedCornerShape(InfinityTokens.RadiusCard)
+        val cardShape = RoundedCornerShape(28.dp)
+        val bpmPulse by rememberBpmGlowPulse(isPlaying = isPlaying)
+        val ambientColors = rememberLivingAmbientPalette(song?.artworkUri)
+        val glowColor = if (song?.artworkUri != null) ambientColors.accent else palette.accent
+        val glowAlpha = if (isPlaying) (0.14f + bpmPulse * 0.22f) else 0.04f
+        Box(modifier = cardModifier) {
+            // Soft BPM-reactive halo behind the sculpted mini-player capsule
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer {
+                        alpha = glowAlpha
+                        scaleX = 1.02f + bpmPulse * 0.015f
+                        scaleY = 1.08f + bpmPulse * 0.06f
+                    }
+                    .clip(cardShape)
+                    .background(
+                        androidx.compose.ui.graphics.Brush.horizontalGradient(
+                            colors = listOf(
+                                glowColor.copy(alpha = 0.25f),
+                                glowColor.copy(alpha = 0.65f),
+                                ambientColors.seamRight.copy(alpha = 0.35f),
+                            )
+                        )
+                    ),
+            )
         InfinitySurface(
-            modifier = cardModifier,
+            modifier = Modifier.fillMaxSize(),
             variant = InfinitySurfaceVariant.BAR,
             shape = cardShape,
             borderWidth = 0.5.dp,
@@ -456,7 +484,7 @@ fun InfinityMiniPlayer(
                                 song = song,
                                 direction = trackDirection,
                                 isExpressive = true,
-                                cornerRadius = 12,
+                                cornerRadius = 14,
                                 size = InfinityTokens.MiniPlayerArtSize,
                             )
                         }
@@ -500,7 +528,7 @@ fun InfinityMiniPlayer(
 
                     Spacer(modifier = Modifier.width(6.dp))
 
-                    // Pure Mochy borderless white transport glyphs
+                    // Softly-rounded Oxytocin transport glyphs
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -521,11 +549,9 @@ fun InfinityMiniPlayer(
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
-                            chromahub.rhythm.app.shared.presentation.components.icons.Icon(
-                                imageVector = RhythmIcons.SkipPrevious,
-                                contentDescription = stringResource(R.string.animatedplaybackcontrols_previous),
+                            OxytocinIcons.SkipPrevious(
                                 tint = palette.foreground.copy(alpha = 0.86f),
-                                modifier = Modifier.size(22.dp),
+                                modifier = Modifier.size(20.dp),
                             )
                         }
 
@@ -543,11 +569,10 @@ fun InfinityMiniPlayer(
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
-                            chromahub.rhythm.app.shared.presentation.components.icons.Icon(
-                                imageVector = if (isPlaying) RhythmIcons.Pause else RhythmIcons.Play,
-                                contentDescription = if (isPlaying) "Pause" else "Play",
+                            OxytocinIcons.PlayPauseMorph(
+                                isPlaying = isPlaying,
                                 tint = palette.foreground,
-                                modifier = Modifier.size(28.dp),
+                                modifier = Modifier.size(24.dp),
                             )
                         }
 
@@ -567,11 +592,9 @@ fun InfinityMiniPlayer(
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
-                            chromahub.rhythm.app.shared.presentation.components.icons.Icon(
-                                imageVector = RhythmIcons.SkipNext,
-                                contentDescription = stringResource(R.string.onboarding_next),
+                            OxytocinIcons.SkipNext(
                                 tint = palette.foreground.copy(alpha = 0.86f),
-                                modifier = Modifier.size(22.dp),
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                     }
@@ -583,7 +606,7 @@ fun InfinityMiniPlayer(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .padding(horizontal = 22.dp, vertical = 3.dp)
+                        .padding(horizontal = 24.dp, vertical = 3.dp)
                         .height(2.5.dp)
                         .clip(CircleShape)
                         .background(palette.dividerHairline),
@@ -593,10 +616,11 @@ fun InfinityMiniPlayer(
                             .fillMaxHeight()
                             .fillMaxWidth(pct)
                             .clip(CircleShape)
-                            .background(palette.primary),
+                            .background(glowColor.copy(alpha = 0.72f + bpmPulse * 0.28f)),
                     )
                 }
             }
+        }
         }
 
         if (!useTabletLayout) {

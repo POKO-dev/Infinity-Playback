@@ -63,6 +63,7 @@ fun PlaybackSettingsScreen(
     val repeatModePersistence by appSettings.repeatModePersistence.collectAsState()
     val shuffleModePersistence by appSettings.shuffleModePersistence.collectAsState()
     val keepShuffleOnSelection by appSettings.keepShuffleOnSelection.collectAsState()
+    val smartTasteQueueEnabled by appSettings.smartTasteQueueEnabled.collectAsState()
     val useHoursInTimeFormat by appSettings.useHoursInTimeFormat.collectAsState()
     val showRemainingTime by appSettings.showRemainingTime.collectAsState()
     val gaplessEnabled by appSettings.gaplessPlayback.collectAsState()
@@ -128,6 +129,13 @@ fun PlaybackSettingsScreen(
                         description = context.getString(R.string.settings_remember_shuffle_mode_desc),
                         toggleState = shuffleModePersistence,
                         onToggleChange = { appSettings.setShuffleModePersistence(it) }
+                    ),
+                    SettingItem(
+                        icon = MaterialSymbolIcon("auto_awesome", filled = true),
+                        title = "Smart Taste Queue",
+                        description = "Learn from completions, skips, sessions, and time of day to rank upcoming tracks",
+                        toggleState = smartTasteQueueEnabled,
+                        onToggleChange = { appSettings.setSmartTasteQueueEnabled(it) }
                     ),
                     SettingItem(
                         icon = MaterialSymbolIcon("shuffle_on", filled = true),

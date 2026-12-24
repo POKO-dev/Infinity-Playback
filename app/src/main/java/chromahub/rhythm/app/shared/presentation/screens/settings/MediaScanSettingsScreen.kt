@@ -201,6 +201,8 @@ fun MediaScanSettingsScreen(onBackClick: () -> Unit) {
     val includeHiddenWhitelistedMedia by appSettings.includeHiddenWhitelistedMedia.collectAsState()
     val manualLibraryScanOnly by appSettings.manualLibraryScanOnly.collectAsState()
     val minimumDuration by appSettings.minimumDuration.collectAsState()
+    val filterNonMusicAudio by appSettings.filterNonMusicAudio.collectAsState()
+    val filterLossyAudio by appSettings.filterLossyAudio.collectAsState()
 
     // Mode state
     var currentMode by remember {
@@ -307,6 +309,33 @@ fun MediaScanSettingsScreen(onBackClick: () -> Unit) {
     }
 
     val settingGroups = listOf(
+        SettingGroup(
+            title = "Smart Audio Filters",
+            items = listOf(
+                SettingItem(
+                    MaterialSymbolIcon("mic_off", filled = filterNonMusicAudio),
+                    "Filter Non-Music Audio",
+                    "Hide WhatsApp voice notes, call recordings, alarms, ringtones, and clips under 15s",
+                    toggleState = filterNonMusicAudio,
+                    onToggleChange = { enabled ->
+                        HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                        appSettings.setFilterNonMusicAudio(enabled)
+                        musicViewModel.refreshLibrary(showMediaScanLoader = false)
+                    }
+                ),
+                SettingItem(
+                    MaterialSymbolIcon("high_quality", filled = filterLossyAudio),
+                    "Lossless Only (Hide Lossy)",
+                    "Hide MP3, AAC, Ogg, Opus, and lossy M4A files while keeping FLAC, ALAC, WAV, DSD, and Atmos",
+                    toggleState = filterLossyAudio,
+                    onToggleChange = { enabled ->
+                        HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                        appSettings.setFilterLossyAudio(enabled)
+                        musicViewModel.refreshLibrary(showMediaScanLoader = false)
+                    }
+                )
+            )
+        ),
         SettingGroup(
             title = context.getString(R.string.settings_mode_selection),
             items = listOf(

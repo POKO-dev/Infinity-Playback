@@ -62,8 +62,11 @@ import chromahub.rhythm.app.shared.presentation.components.common.CollapsibleHea
 import chromahub.rhythm.app.ui.LocalMiniPlayerPadding
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
+import chromahub.rhythm.app.infrastructure.audio.rememberBpmGlowPulse
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityAmbientHeaderGlow
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonSize
+import chromahub.rhythm.app.shared.presentation.infinity.rememberLivingAmbientPalette
+import chromahub.rhythm.app.shared.presentation.viewmodel.rememberMusicViewModel
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonTone
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityHapticKind
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityIconBadge
@@ -79,11 +82,11 @@ import chromahub.rhythm.app.shared.presentation.viewmodel.AppUpdaterViewModel
 import chromahub.rhythm.app.shared.presentation.viewmodel.rememberAppUpdaterViewModel
 import java.util.Locale
 
-private const val REPO_RELEASES_URL = "https://github.com/POKO-dev/Infinity-Playback/releases"
+private const val REPO_RELEASES_URL = "https://github.com/POKO-dev/Oxytocin/releases"
 
 /**
- * HyperOS-inspired pure Infinity UI Software Update screen wired strictly to
- * `POKO-dev/Infinity-Playback` GitHub Releases.
+ * HyperOS-inspired Software Update screen wired strictly to
+ * `POKO-dev/Oxytocin` GitHub Releases.
  */
 @Composable
 fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
@@ -92,6 +95,11 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
     val palette = InfinityTokens.palette()
     val appSettings = remember(context) { AppSettings.getInstance(context) }
     val updaterViewModel: AppUpdaterViewModel = rememberAppUpdaterViewModel()
+    val musicViewModel = rememberMusicViewModel()
+    val currentSong by musicViewModel.currentSong.collectAsState()
+    val isPlaying by musicViewModel.isPlaying.collectAsState()
+    val bpmPulse by rememberBpmGlowPulse(isPlaying = isPlaying)
+    val trackAmbient = rememberLivingAmbientPalette(currentSong?.artworkUri)
 
     val currentVersion by updaterViewModel.currentVersion.collectAsState()
     val latestVersion by updaterViewModel.latestVersion.collectAsState()
@@ -166,12 +174,15 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
     Box(modifier = Modifier.fillMaxSize().background(palette.background)) {
         InfinityAmbientHeaderGlow(
             modifier = Modifier.fillMaxWidth(),
-            depth = 280.dp,
-            peakAlpha = if (updateAvailable || isChecking) 0.30f else 0.20f,
+            leftColor = if (currentSong?.artworkUri != null) trackAmbient.seamLeft else null,
+            rightColor = if (currentSong?.artworkUri != null) trackAmbient.accent else null,
+            depth = 290.dp,
+            peakAlpha = ((if (updateAvailable || isChecking) 0.28f else 0.16f) + bpmPulse * 0.18f).coerceIn(0f, 0.48f),
         )
 
         CollapsibleHeaderScreen(
             title = "Software Update",
+            containerColor = Color.Transparent,
             showBackButton = true,
             onBackClick = onBackClick,
         ) { modifier ->
@@ -190,7 +201,8 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
                     InfinitySurface(
                         variant = InfinitySurfaceVariant.CARD,
                         shape = RoundedCornerShape(24.dp),
-                        strongBorder = true,
+                        strongBorder = false,
+                        borderWidth = 0.5.dp,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(
@@ -234,7 +246,7 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
                                 ) {
                                     Image(
                                         painter = painterResource(R.drawable.ic_launcher_foreground),
-                                        contentDescription = "Infinity Playback",
+                                        contentDescription = "Oxytocin",
                                         modifier = Modifier.size(72.dp),
                                     )
                                 }
@@ -243,7 +255,7 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
                             Spacer(modifier = Modifier.height(16.dp))
 
                             Text(
-                                text = "Infinity Playback",
+                                text = "Oxytocin",
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = palette.foreground,
@@ -523,7 +535,7 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
                                     color = palette.foreground,
                                 )
                                 Text(
-                                    text = "Silently look for new Infinity Playback builds",
+                                    text = "Silently look for new Oxytocin builds",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.mutedForeground,
                                 )
@@ -586,7 +598,7 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
 
                 item {
                     Text(
-                        text = "Updates are delivered directly from github.com/POKO-dev/Infinity-Playback",
+                        text = "Updates are delivered directly from github.com/POKO-dev/Oxytocin",
                         style = MaterialTheme.typography.labelSmall,
                         fontSize = 11.sp,
                         color = palette.mutedForeground,

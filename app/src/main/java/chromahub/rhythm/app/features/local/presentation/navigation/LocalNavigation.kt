@@ -5264,16 +5264,19 @@ fun androidx.compose.animation.AnimatedVisibilityScope.SlideUpCornerWrapper(
 ) {
     val cornerRadius by transition.animateDp(
         label = "slideUpCornerRadius",
-        transitionSpec = { androidx.compose.animation.core.spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMedium) }
+        transitionSpec = { androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow) }
     ) { state ->
-        if (state == androidx.compose.animation.EnterExitState.Visible) 0.dp else 28.dp
+        if (state == androidx.compose.animation.EnterExitState.Visible) 0.dp else 32.dp
     }
+    val palette = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette()
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius)
     
     androidx.compose.material3.Surface(
         modifier = modifier
             .fillMaxSize()
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius)),
-        color = androidx.compose.ui.graphics.Color.Transparent
+            .clip(shape),
+        shape = shape,
+        color = palette.background
     ) {
         content()
     }

@@ -968,6 +968,12 @@ class MusicRepository(context: Context) {
                 if (minimumDuration > 0 && song.duration < minimumDuration) {
                     return@forEach
                 }
+                if (appSettings.filterNonMusicAudio.value && MediaScanEngine.isNonMusicAudio(normalizedPath, song.duration)) {
+                    return@forEach
+                }
+                if (appSettings.filterLossyAudio.value && MediaScanEngine.isLossyAudio(extension, file.length(), song.duration)) {
+                    return@forEach
+                }
 
                 seenPaths.add(normalizedPath)
                 discovered.add(song)

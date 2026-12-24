@@ -450,11 +450,12 @@ fun OnboardingScreen(
         }
 
         if (currentStep == OnboardingStep.WELCOME) {
-            EnhancedWelcomeContent(
-                onNextStep = onNextStep,
-                themeViewModel = themeViewModel,
-                isTablet = isTablet,
-                contentMaxWidth = contentMaxWidth
+            OxytocinQuickSetupScreen(
+                appSettings = appSettings,
+                musicViewModel = musicViewModel,
+                permissionScreenState = permissionScreenState,
+                onExtendedSetup = onNextStep,
+                onFinish = onFinish,
             )
         } else {
             Box(
