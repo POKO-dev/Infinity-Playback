@@ -7,7 +7,6 @@ package chromahub.rhythm.app.shared.presentation.screens.settings
 
 import chromahub.rhythm.app.infrastructure.audio.rememberBpmGlowPulse
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityAmbientHeaderGlow
-import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.presentation.infinity.rememberLivingAmbientPalette
 import chromahub.rhythm.app.shared.presentation.viewmodel.rememberMusicViewModel
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.AdaptiveSheetScrollContainer

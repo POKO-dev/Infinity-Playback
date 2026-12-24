@@ -315,7 +315,7 @@ fun InfinityPlayerScreen(
                     scaleY = s
                     translationY = swipeDismissDragY * 0.42f
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && dismissFraction > 0.05f) {
-                        val r = dismissFraction * 8f * density
+                        val r = dismissFraction * 8f * this.density
                         renderEffect = RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP).asComposeRenderEffect()
                     } else {
                         renderEffect = null

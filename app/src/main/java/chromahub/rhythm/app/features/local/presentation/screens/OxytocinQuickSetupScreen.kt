@@ -57,7 +57,7 @@ import chromahub.rhythm.app.R
 import chromahub.rhythm.app.features.local.presentation.viewmodel.MusicViewModel
 import chromahub.rhythm.app.shared.data.model.AppSettings
 import chromahub.rhythm.app.shared.data.model.MediaScanMode
-import chromahub.rhythm.app.shared.presentation.components.PermissionScreenState
+import chromahub.rhythm.app.features.local.presentation.screens.onboarding.PermissionScreenState
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityAmbientHeaderGlow
@@ -146,8 +146,7 @@ fun OxytocinQuickSetupScreen(
                 ?.let { "/storage/emulated/0/$it" }
 
             if (!resolvedPath.isNullOrBlank()) {
-                val updated = (whitelistedFolders + resolvedPath).distinct()
-                appSettings.setWhitelistedFolders(updated)
+                appSettings.addFolderToWhitelist(resolvedPath)
                 appSettings.setMediaScanMode(MediaScanMode.WHITELIST)
                 performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
             }
@@ -296,14 +295,14 @@ fun OxytocinQuickSetupScreen(
                                 )
                                 .clickable {
                                     performInfinityHaptic(view, InfinityHapticKind.TICK)
-                                    val next = if (selected) {
-                                        whitelistedFolders - folder
+                                    val willBeEmpty = selected && whitelistedFolders.size <= 1
+                                    if (selected) {
+                                        appSettings.removeFolderFromWhitelist(folder)
                                     } else {
-                                        (whitelistedFolders + folder).distinct()
+                                        appSettings.addFolderToWhitelist(folder)
                                     }
-                                    appSettings.setWhitelistedFolders(next)
                                     appSettings.setMediaScanMode(
-                                        if (next.isEmpty()) MediaScanMode.BLACKLIST else MediaScanMode.WHITELIST,
+                                        if (willBeEmpty) MediaScanMode.BLACKLIST else MediaScanMode.WHITELIST,
                                     )
                                 }
                                 .padding(horizontal = 13.dp, vertical = 8.dp),
