@@ -42,7 +42,9 @@ import chromahub.rhythm.app.shared.presentation.infinity.LocalEnhancedTexturesEn
 import chromahub.rhythm.app.shared.presentation.infinity.LocalEnhancedTexturesScope
 import chromahub.rhythm.app.shared.presentation.infinity.LocalInfinityBlurEnabled
 import chromahub.rhythm.app.shared.presentation.infinity.LocalInfinityClarity
+import chromahub.rhythm.app.shared.presentation.infinity.LocalOxytocinHdrConfig
 import chromahub.rhythm.app.shared.presentation.infinity.LocalSakuraPinkTheme
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinHdrConfig
 import chromahub.rhythm.app.shared.presentation.theme.dynamic.LocalRhythmDynamicTheme
 import chromahub.rhythm.app.shared.presentation.theme.dynamic.RhythmThemeBlendMode
 import chromahub.rhythm.app.shared.presentation.theme.dynamic.RhythmThemeColorMutator
@@ -589,6 +591,38 @@ fun RhythmTheme(
     val batterySaverEnabled by appSettings.batterySaverEnabled.collectAsState()
     val enhancedTexturesEnabled by appSettings.enhancedTexturesEnabled.collectAsState()
     val enhancedTexturesScope by appSettings.enhancedTexturesScope.collectAsState()
+    val experimentalHdrEnabled by appSettings.experimentalHdrEnabled.collectAsState()
+    val hdrScope by appSettings.hdrScope.collectAsState()
+    val hdrPeakHeadroom by appSettings.hdrPeakHeadroom.collectAsState()
+    val hdrToneMapping by appSettings.hdrToneMapping.collectAsState()
+    val hdrGlowIntensity by appSettings.hdrGlowIntensity.collectAsState()
+    val hdrLyricsBadges by appSettings.hdrLyricsBadges.collectAsState()
+    val twelveBitColorEnabled by appSettings.twelveBitColorEnabled.collectAsState()
+    val twelveBitColorGamut by appSettings.twelveBitColorGamut.collectAsState()
+    val twelveBitDithering by appSettings.twelveBitDithering.collectAsState()
+    val hdrConfig = remember(
+        experimentalHdrEnabled,
+        hdrScope,
+        hdrPeakHeadroom,
+        hdrToneMapping,
+        hdrGlowIntensity,
+        hdrLyricsBadges,
+        twelveBitColorEnabled,
+        twelveBitColorGamut,
+        twelveBitDithering,
+    ) {
+        OxytocinHdrConfig(
+            enabled = experimentalHdrEnabled,
+            scope = hdrScope,
+            peakHeadroom = hdrPeakHeadroom,
+            toneMapping = hdrToneMapping,
+            glowIntensity = hdrGlowIntensity,
+            hdrLyricsAndBadges = hdrLyricsBadges,
+            twelveBitEnabled = twelveBitColorEnabled,
+            colorGamut = twelveBitColorGamut,
+            twelveBitDithering = twelveBitDithering,
+        )
+    }
 
     @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     CompositionLocalProvider(
@@ -598,6 +632,7 @@ fun RhythmTheme(
         LocalSakuraPinkTheme provides isSakuraActive,
         LocalEnhancedTexturesEnabled provides enhancedTexturesEnabled,
         LocalEnhancedTexturesScope provides enhancedTexturesScope,
+        LocalOxytocinHdrConfig provides hdrConfig,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

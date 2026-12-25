@@ -33,9 +33,10 @@ import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
 
 /**
- * Studio-grade optical glass sheen (soft atmospheric top-to-center gloss wash + curved hairline
- * `0.75.dp` directional specular bevel rim). Active ONLY when Enhanced Textures is enabled and
- * matches [textureTarget]. Returns [this] unchanged when disabled (default OFF).
+ * Clean feathered top-edge studio light catch matching the subtle bottom-bar glass reference.
+ * Zero full-outline border ring, zero milky full-height wash. Active ONLY when Enhanced Textures
+ * is enabled and matches [textureTarget]. When HDR is also active, promotes the top light catch
+ * cleanly into true super-white `ColorSpaces.ExtendedSrgb` luminance.
  */
 @Composable
 fun Modifier.oxytocinGlassSheen(
@@ -49,50 +50,58 @@ fun Modifier.oxytocinGlassSheen(
         return this
     }
     val palette = InfinityTokens.palette()
-    val glossTop = if (palette.isDark) {
-        Color.White.copy(alpha = if (subtle) 0.045f else 0.065f)
+    val hdr = LocalOxytocinHdrConfig.current
+    val specGain = hdr.effectiveSpecularGain
+    val rawTopLight = if (palette.isDark) {
+        Color.White.copy(alpha = if (subtle) 0.14f else 0.24f)
     } else {
-        Color.White.copy(alpha = if (subtle) 0.22f else 0.34f)
+        Color.White.copy(alpha = if (subtle) 0.45f else 0.72f)
     }
-    val topRim = if (palette.isDark) {
-        Color.White.copy(alpha = if (subtle) 0.14f else 0.21f)
+    val topLight = if (hdr.uiHdrActive) {
+        rawTopLight.toOxytocinHdrColor(gain = specGain, config = hdr)
     } else {
-        Color.White.copy(alpha = 0.76f)
+        rawTopLight
     }
-    val midRim = if (palette.isDark) {
-        Color.White.copy(alpha = 0.035f)
-    } else {
-        Color.White.copy(alpha = 0.18f)
-    }
-    val bottomRim = if (palette.isDark) {
-        palette.accent.copy(alpha = if (subtle) 0.08f else 0.13f)
-    } else {
-        palette.accent.copy(alpha = 0.14f)
-    }
+
     return this
         .clip(shape)
         .drawWithContent {
             drawContent()
+            val sheenHeightPx = 1.75.dp.toPx()
+            val insetPx = minOf(size.height * 0.42f, 14.dp.toPx())
+            val w = (size.width - insetPx * 2f).coerceAtLeast(1f)
+            // Soft horizontally-feathered top edge so light catch fades out smoothly at rounded corners
             drawRect(
                 brush = Brush.verticalGradient(
-                    0.0f to glossTop,
-                    0.42f to Color.Transparent,
+                    0.0f to topLight.copy(alpha = topLight.alpha * 0.90f),
+                    1.0f to Color.Transparent,
                     startY = 0f,
-                    endY = size.height * 0.45f,
+                    endY = sheenHeightPx,
                 ),
+                topLeft = Offset(insetPx, 0f),
+                size = size.copy(width = w, height = sheenHeightPx),
             )
-            val outline = shape.createOutline(size, layoutDirection, this)
-            drawOutline(
-                outline = outline,
-                brush = Brush.linearGradient(
-                    0.0f to topRim,
-                    0.34f to midRim,
-                    0.72f to Color.Transparent,
-                    1.0f to bottomRim,
-                    start = Offset.Zero,
-                    end = Offset(size.width * 0.45f, size.height),
+            // Subtle end fade caps on left & right of the light catch
+            val featherW = (w * 0.16f).coerceAtLeast(1f)
+            drawRect(
+                brush = Brush.horizontalGradient(
+                    0.0f to Color.Transparent,
+                    1.0f to topLight.copy(alpha = topLight.alpha * 0.18f),
+                    startX = insetPx - featherW * 0.4f,
+                    endX = insetPx + featherW,
                 ),
-                style = Stroke(width = 0.75.dp.toPx()),
+                topLeft = Offset(insetPx - featherW * 0.4f, 0f),
+                size = size.copy(width = featherW * 1.4f, height = sheenHeightPx * 0.85f),
+            )
+            drawRect(
+                brush = Brush.horizontalGradient(
+                    0.0f to topLight.copy(alpha = topLight.alpha * 0.18f),
+                    1.0f to Color.Transparent,
+                    startX = size.width - insetPx - featherW,
+                    endX = size.width - insetPx + featherW * 0.4f,
+                ),
+                topLeft = Offset(size.width - insetPx - featherW, 0f),
+                size = size.copy(width = featherW * 1.4f, height = sheenHeightPx * 0.85f),
             )
         }
 }
@@ -127,11 +136,7 @@ fun Modifier.infinitySurfaceModifier(
         InfinitySurfaceVariant.CONTROL, InfinitySurfaceVariant.LENS -> palette.fillControl
         InfinitySurfaceVariant.CARD -> palette.fillCard
     }
-    val fillTint = if (applyEnhancedTexture && customTint == null) {
-        lerp(rawFillTint, palette.accent.copy(alpha = rawFillTint.alpha), if (palette.isDark) 0.14f else 0.08f)
-    } else {
-        rawFillTint
-    }
+    val fillTint = rawFillTint
     val fallbackFill = customTint ?: when (variant) {
         InfinitySurfaceVariant.BAR, InfinitySurfaceVariant.PILL -> palette.fallbackBar
         InfinitySurfaceVariant.SHEET -> palette.fallbackSheet

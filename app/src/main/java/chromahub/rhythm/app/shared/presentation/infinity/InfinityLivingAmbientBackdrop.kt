@@ -411,6 +411,7 @@ fun InfinityLivingAmbientBackdrop(
         }
     }
     val step by remember { derivedStateOf { floor(timeSec.floatValue * STEPS_PER_SECOND) } }
+    val hdr = LocalOxytocinHdrConfig.current
     val shaderObj = sharedAmbientRuntimeShader
 
     Spacer(
@@ -426,20 +427,25 @@ fun InfinityLivingAmbientBackdrop(
                             shaderObj.setFloatUniform("resolution", size.width.coerceAtLeast(1f), size.height.coerceAtLeast(1f))
                             shaderObj.setFloatUniform("time", step / STEPS_PER_SECOND)
                             shaderObj.setFloatUniform("grid", gridFloats)
+                            shaderObj.setFloatUniform("hdrGain", hdr.backdropHdrGain)
+                            shaderObj.setFloatUniform("toneMode", hdr.toneModeFloat)
+                            shaderObj.setFloatUniform("ditherScale", hdr.agslDitherScale)
                             drawRect(brush)
                         }
                     }
                 } else {
                     Modifier.drawWithCache {
                         val radius = size.maxDimension * 0.62f
+                        val blobGain = hdr.backdropHdrGain
                         val blobs = listOf(
                             palette.seamLeft,
                             palette.seamRight,
                             palette.accent,
                             lerp(palette.accent, palette.seamLeft, 0.5f),
                         ).map { tone ->
+                            val lifted = if (hdr.contentHdrActive) tone.toOxytocinHdrColor(gain = blobGain, config = hdr) else tone
                             Brush.radialGradient(
-                                colors = listOf(tone, tone.copy(alpha = 0f)),
+                                colors = listOf(lifted, lifted.copy(alpha = 0f)),
                                 center = Offset.Zero,
                                 radius = radius,
                             )
@@ -484,6 +490,9 @@ private const val AMBIENT_SHADER_SOURCE = """
 uniform float2 resolution;
 uniform float time;
 uniform float4 grid[16];
+uniform float hdrGain;
+uniform float toneMode;
+uniform float ditherScale;
 
 const float TAU = 6.2831853;
 
@@ -514,8 +523,20 @@ half4 main(float2 fragCoord) {
     col /= sum;
 
     col *= 1.0 - 0.14 * smoothstep(0.62, 1.0, uv.y);
-    float grain = fract(sin(dot(fragCoord, float2(12.9898, 78.233))) * 43758.5453);
-    col += (grain - 0.5) / 255.0;
+
+    // Highlight tone mapping (0 = Natural, 1 = Cinema, 2 = Vivid)
+    if (toneMode > 0.5 && toneMode < 1.5) {
+        col = pow(max(col, float3(0.0)), float3(1.12));
+    } else if (toneMode >= 1.5) {
+        float luma = dot(col, float3(0.2126, 0.7152, 0.0722));
+        col = mix(float3(luma), col, 1.18);
+    }
+    col = max(col, float3(0.0)) * max(hdrGain, 1.0);
+
+    // Triangular-PDF dithering for banding-free 10-bit & 12-bit OLED gradients
+    float g1 = fract(sin(dot(fragCoord, float2(12.9898, 78.233))) * 43758.5453);
+    float g2 = fract(sin(dot(fragCoord + 17.3, float2(39.3468, 11.135))) * 24634.6345);
+    col += (g1 + g2 - 1.0) * max(ditherScale, 0.0002);
     return half4(half3(col), 1.0);
 }
 """

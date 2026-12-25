@@ -19,6 +19,8 @@ import chromahub.rhythm.app.shared.presentation.infinity.OxytocinIcons
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinPullToRefreshIndicator
 import chromahub.rhythm.app.shared.presentation.infinity.performInfinityHaptic
 import chromahub.rhythm.app.shared.presentation.infinity.rememberLivingAmbientPalette
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
@@ -2650,12 +2652,14 @@ private fun ModernFeaturedSection(
         // swipeable transparent gesture pager + blur-animated editorial overlay (ZERO mid-word clipping)
         val pagerState = rememberPagerState { albums.size }
         val cardHeight = when (heightSizeClass) {
-            WindowHeightSizeClass.Compact -> 240.dp
-            else -> 320.dp
+            WindowHeightSizeClass.Compact -> 290.dp
+            else -> 410.dp
         }
         val palette = InfinityTokens.palette()
         val activePage = pagerState.currentPage.coerceIn(0, albums.lastIndex)
         val activeAlbum = albums[activePage]
+        val heroAmbient = rememberLivingAmbientPalette(activeAlbum.artworkUri)
+        val heroHazeState = rememberHazeState()
         val activeMetaSuffix = if (showYear && activeAlbum.year > 0) " · ${activeAlbum.year}" else ""
         val activeArtistLine = buildString {
             if (showArtistName) append(activeAlbum.artist)
@@ -2676,15 +2680,12 @@ private fun ModernFeaturedSection(
             }
         }
 
-        val heroBlurAnim = remember { androidx.compose.animation.core.Animatable(0f) }
         var lastHeroIdx by remember { mutableIntStateOf(activePage) }
         var heroSwipeDir by remember { mutableIntStateOf(1) }
         LaunchedEffect(activePage) {
             if (activePage != lastHeroIdx) {
                 heroSwipeDir = if (activePage > lastHeroIdx) 1 else -1
                 lastHeroIdx = activePage
-                heroBlurAnim.snapTo(1f)
-                heroBlurAnim.animateTo(0f, tween(340, easing = chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion.EasePhysical))
             }
         }
 
@@ -2696,64 +2697,79 @@ private fun ModernFeaturedSection(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(cardHeight + 48.dp)
+                    .height(cardHeight)
                     .clipToBounds(),
             ) {
-                // Layer 1: Seamless crossfaded full-bleed artwork dissolving softly into background
+                // Soft hero-matched ambient glow bleeding smoothly behind the hero dissolve
+                InfinityAmbientHeaderGlow(
+                    modifier = Modifier.fillMaxWidth(),
+                    leftColor = heroAmbient.seamLeft,
+                    rightColor = heroAmbient.accent,
+                    depth = 340.dp,
+                    peakAlpha = 0.28f,
+                )
+
+                // Layer 1 (live blur source): Seamless crossfaded full-bleed uncut artwork (Alignment.TopCenter, zero 1.04x zoom crop)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .hazeSource(state = heroHazeState),
+                ) {
                 AnimatedContent(
                     targetState = activeAlbum,
                     contentKey = { it.id },
                     transitionSpec = {
-                        (fadeIn(tween(420, easing = chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion.EasePhysical)) +
+                        (fadeIn(tween(380, easing = chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion.EasePhysical)) +
                             androidx.compose.animation.scaleIn(
-                                initialScale = 1.07f,
-                                animationSpec = tween(480, easing = chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion.EasePhysical),
+                                initialScale = 1.025f,
+                                animationSpec = tween(420, easing = chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion.EasePhysical),
                             )) togetherWith
-                            fadeOut(tween(320))
+                            fadeOut(tween(280))
                     },
                     modifier = Modifier.fillMaxSize(),
                     label = "oxytocin_home_hero_art",
                 ) { album ->
                     val offsetFrac = pagerState.currentPageOffsetFraction
-                    val blurDp = (heroBlurAnim.value * 14f).dp
-                    M3ImageUtils.AlbumArt(
-                        imageUrl = album.artworkUri,
-                        albumName = album.title,
+                    Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                translationX = -offsetFrac * 24f
-                                scaleX = 1.04f
-                                scaleY = 1.04f
+                                translationX = -offsetFrac * 18f
                                 compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                             }
-                            .then(
-                                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && blurDp > 0.5.dp) {
-                                    Modifier.graphicsLayer {
-                                        renderEffect = android.graphics.RenderEffect.createBlurEffect(
-                                            blurDp.toPx(),
-                                            blurDp.toPx(),
-                                            android.graphics.Shader.TileMode.CLAMP,
-                                        ).asComposeRenderEffect()
-                                    }
-                                } else {
-                                    Modifier
-                                }
-                            )
                             .drawWithContent {
                                 drawContent()
                                 drawRect(
                                     brush = Brush.verticalGradient(
                                         0.0f to Color.Black,
-                                        0.58f to Color.Black,
-                                        0.84f to Color.Black.copy(alpha = 0.34f),
+                                        0.68f to Color.Black,
+                                        0.88f to Color.Black.copy(alpha = 0.42f),
                                         1.0f to Color.Transparent,
                                     ),
                                     blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
                                 )
                             },
-                        applyExpressiveShape = false,
-                    )
+                    ) {
+                        if (album.artworkUri != null) {
+                            AsyncImage(
+                                model = ImageRequest.Builder(context)
+                                    .data(album.artworkUri)
+                                    .crossfade(220)
+                                    .build(),
+                                contentDescription = album.title,
+                                contentScale = ContentScale.Crop,
+                                alignment = Alignment.TopCenter,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            M3ImageUtils.AlbumArt(
+                                imageUrl = null,
+                                albumName = album.title,
+                                applyExpressiveShape = false,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
                 }
 
                 // Dedicated protective scrim behind the white status bar clock
@@ -2762,8 +2778,8 @@ private fun ModernFeaturedSection(
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                0.0f to Color.Black.copy(alpha = 0.48f),
-                                0.25f to Color.Transparent,
+                                0.0f to Color.Black.copy(alpha = 0.46f),
+                                0.24f to Color.Transparent,
                             )
                         ),
                 )
@@ -2774,14 +2790,15 @@ private fun ModernFeaturedSection(
                             .fillMaxSize()
                             .background(
                                 Brush.verticalGradient(
-                                    0.0f to Color.Black.copy(alpha = 0.14f),
-                                    0.36f to Color.Transparent,
-                                    0.68f to Color.Black.copy(alpha = 0.56f),
-                                    0.92f to Color.Black.copy(alpha = 0.28f),
+                                    0.0f to Color.Black.copy(alpha = 0.12f),
+                                    0.42f to Color.Transparent,
+                                    0.72f to Color.Black.copy(alpha = 0.56f),
+                                    0.94f to Color.Black.copy(alpha = 0.26f),
                                     1.0f to Color.Transparent,
                                 )
                             ),
                     )
+                }
                 }
 
                 // Layer 2: Transparent swipe gesture pager (no side-by-side seam, full swipe feel)
@@ -2847,20 +2864,24 @@ private fun ModernFeaturedSection(
 
                     if (showPlayButton) {
                         val playSrc = remember { MutableInteractionSource() }
-                        Box(
+                        InfinitySurface(
+                            variant = InfinitySurfaceVariant.PILL,
+                            shape = CircleShape,
+                            hazeState = heroHazeState,
+                            customTint = Color.Black.copy(alpha = 0.34f),
+                            borderWidth = 0.dp,
                             modifier = Modifier
                                 .height(42.dp)
                                 .infinityPress(playSrc, pressedScale = 0.93f)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.24f), CircleShape)
                                 .clickable(interactionSource = playSrc, indication = null) {
                                     HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
                                     if (onPlayAlbum != null) onPlayAlbum(activeAlbum) else viewModel.playAlbum(activeAlbum)
                                 },
-                            contentAlignment = Alignment.Center,
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 22.dp),
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .padding(horizontal = 22.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {

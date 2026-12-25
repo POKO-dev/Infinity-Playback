@@ -639,7 +639,7 @@ fun OxytocinBlurAnimatedText(
         blurProgress.snapTo(1f)
         blurProgress.animateTo(
             targetValue = 0f,
-            animationSpec = tween(durationMillis = (durationMs * 0.85f).toInt().coerceAtLeast(160), easing = InfinityMotion.EasePhysical),
+            animationSpec = tween(durationMillis = 220, easing = InfinityMotion.EasePhysical),
         )
     }
 
@@ -655,20 +655,20 @@ fun OxytocinBlurAnimatedText(
         transitionSpec = {
             val slideSign = if (direction >= 0) 1 else -1
             val enterDur = durationMs.coerceAtLeast(180)
-            val exitDur = (durationMs * 0.45f).toInt().coerceIn(90, 120)
+            val exitDur = 120
             val transform: ContentTransform = (
-                fadeIn(tween(enterDur, delayMillis = 60, easing = InfinityMotion.EasePhysical)) +
-                    slideInVertically(tween(enterDur + 20, delayMillis = 50, easing = InfinityMotion.EasePhysical)) { h ->
-                        (h * 0.22f * slideSign).toInt()
+                fadeIn(tween(enterDur, delayMillis = 0, easing = InfinityMotion.EasePhysical)) +
+                    slideInVertically(tween(enterDur, delayMillis = 0, easing = InfinityMotion.EasePhysical)) { h ->
+                        (h * 0.18f * slideSign).toInt()
                     } +
                     scaleIn(
-                        initialScale = 0.975f,
-                        animationSpec = tween(enterDur + 20, delayMillis = 50, easing = InfinityMotion.EasePhysical),
+                        initialScale = 0.985f,
+                        animationSpec = tween(enterDur, delayMillis = 0, easing = InfinityMotion.EasePhysical),
                     )
                 ) togetherWith (
                 fadeOut(tween(exitDur, easing = InfinityMotion.EaseExit)) +
-                    slideOutVertically(tween(exitDur + 10, easing = InfinityMotion.EaseExit)) { h ->
-                        (-h * 0.16f * slideSign).toInt()
+                    slideOutVertically(tween(exitDur, easing = InfinityMotion.EaseExit)) { h ->
+                        (-h * 0.14f * slideSign).toInt()
                     }
                 )
             transform
@@ -676,7 +676,7 @@ fun OxytocinBlurAnimatedText(
         modifier = modifier.graphicsLayer {
             val bp = blurProgress.value
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && bp > 0.08f) {
-                val radiusPx = (bp * 2.8f * density).coerceAtLeast(0.1f)
+                val radiusPx = (bp * 2.0f * density).coerceAtLeast(0.1f)
                 renderEffect = RenderEffect.createBlurEffect(
                     radiusPx,
                     radiusPx * 0.4f,
@@ -880,6 +880,10 @@ fun OxytocinAudioQualityBadge(
     }
     val resolvedBg = backdropTint ?: resolved.bgTint
     val resolvedBorder = borderColor
+    val hdr = LocalOxytocinHdrConfig.current
+    val resolvedAccent = if (hdr.uiHdrActive && hdr.hdrLyricsAndBadges) {
+        resolved.accent.toOxytocinHdrColor(gain = 1.25f + 0.35f * hdr.glowIntensity, config = hdr)
+    } else resolved.accent
 
     Row(
         modifier = modifier
@@ -901,7 +905,7 @@ fun OxytocinAudioQualityBadge(
         if (resolved.isDolby) {
             OxytocinIcons.DolbyDoubleD(
                 modifier = Modifier.size(width = 18.dp, height = 11.dp),
-                tint = resolved.accent,
+                tint = resolvedAccent,
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
@@ -911,7 +915,7 @@ fun OxytocinAudioQualityBadge(
                     letterSpacing = 0.7.sp,
                     fontSize = 10.5.sp,
                 ),
-                color = resolved.accent,
+                color = resolvedAccent,
                 maxLines = 1,
             )
         } else {
@@ -923,7 +927,7 @@ fun OxytocinAudioQualityBadge(
                     fontSize = 10.5.sp,
                     fontFeatureSettings = "tnum",
                 ),
-                color = resolved.accent,
+                color = resolvedAccent,
                 maxLines = 1,
             )
         }

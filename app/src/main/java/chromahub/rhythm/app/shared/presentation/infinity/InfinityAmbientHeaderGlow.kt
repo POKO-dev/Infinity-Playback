@@ -49,16 +49,20 @@ fun InfinityAmbientHeaderGlow(
     visibility: () -> Float = { 1f },
 ) {
     val palette = InfinityTokens.palette()
+    val hdr = LocalOxytocinHdrConfig.current
     val defaultLeft = if (palette.isDark) Color(0xFF3E4A8F) else Color(0xFFAEB8F2)
     val defaultRight = if (palette.isDark) Color(0xFF563268) else Color(0xFFD6B8E8)
+    val headerBloomGain = if (hdr.contentHdrActive) 1f + 0.35f * hdr.glowIntensity else 1f
+    val rawLeft = (leftColor ?: defaultLeft).let { if (hdr.contentHdrActive) it.toOxytocinHdrColor(headerBloomGain, hdr) else it }
+    val rawRight = (rightColor ?: defaultRight).let { if (hdr.contentHdrActive) it.toOxytocinHdrColor(headerBloomGain, hdr) else it }
 
     val animLeft by animateColorAsState(
-        targetValue = leftColor ?: defaultLeft,
+        targetValue = rawLeft,
         animationSpec = tween(680),
         label = "inf_glow_left",
     )
     val animRight by animateColorAsState(
-        targetValue = rightColor ?: defaultRight,
+        targetValue = rawRight,
         animationSpec = tween(680),
         label = "inf_glow_right",
     )

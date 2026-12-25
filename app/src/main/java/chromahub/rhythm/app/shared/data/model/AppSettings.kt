@@ -207,6 +207,14 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_ENHANCED_TEXTURES_SCOPE = "oxytocin_enhanced_textures_scope"
         private const val KEY_OXYTOCIN_CUTE_CATS_ENABLED = "oxytocin_cute_cats_enabled"
         private const val KEY_OXYTOCIN_EXPERIMENTAL_HDR_ENABLED = "oxytocin_experimental_hdr_enabled"
+        private const val KEY_OXYTOCIN_HDR_SCOPE = "oxytocin_hdr_scope"
+        private const val KEY_OXYTOCIN_HDR_PEAK_HEADROOM = "oxytocin_hdr_peak_headroom"
+        private const val KEY_OXYTOCIN_HDR_TONE_MAPPING = "oxytocin_hdr_tone_mapping"
+        private const val KEY_OXYTOCIN_HDR_GLOW_INTENSITY = "oxytocin_hdr_glow_intensity"
+        private const val KEY_OXYTOCIN_HDR_LYRICS_BADGES = "oxytocin_hdr_lyrics_badges"
+        private const val KEY_OXYTOCIN_12BIT_COLOR_ENABLED = "oxytocin_12bit_color_enabled"
+        private const val KEY_OXYTOCIN_12BIT_COLOR_GAMUT = "oxytocin_12bit_color_gamut"
+        private const val KEY_OXYTOCIN_12BIT_DITHERING = "oxytocin_12bit_dithering"
         private const val KEY_OXYTOCIN_SMART_TASTE_QUEUE_ENABLED = "oxytocin_smart_taste_queue_enabled"
         private const val KEY_OXYTOCIN_FILTER_NON_MUSIC_AUDIO = "oxytocin_filter_non_music_audio"
         private const val KEY_OXYTOCIN_FILTER_LOSSY_AUDIO = "oxytocin_filter_lossy_audio"
@@ -1037,6 +1045,30 @@ class AppSettings private constructor(context: Context) {
 
     private val _experimentalHdrEnabled = MutableStateFlow(prefs.getBoolean(KEY_OXYTOCIN_EXPERIMENTAL_HDR_ENABLED, false))
     val experimentalHdrEnabled: StateFlow<Boolean> = _experimentalHdrEnabled.asStateFlow()
+
+    private val _hdrScope = MutableStateFlow(prefs.getString(KEY_OXYTOCIN_HDR_SCOPE, "EVERYTHING") ?: "EVERYTHING")
+    val hdrScope: StateFlow<String> = _hdrScope.asStateFlow()
+
+    private val _hdrPeakHeadroom = MutableStateFlow(prefs.getFloat(KEY_OXYTOCIN_HDR_PEAK_HEADROOM, 1.85f).coerceIn(1.2f, 3.0f))
+    val hdrPeakHeadroom: StateFlow<Float> = _hdrPeakHeadroom.asStateFlow()
+
+    private val _hdrToneMapping = MutableStateFlow(prefs.getString(KEY_OXYTOCIN_HDR_TONE_MAPPING, "NATURAL") ?: "NATURAL")
+    val hdrToneMapping: StateFlow<String> = _hdrToneMapping.asStateFlow()
+
+    private val _hdrGlowIntensity = MutableStateFlow(prefs.getFloat(KEY_OXYTOCIN_HDR_GLOW_INTENSITY, 0.68f).coerceIn(0f, 1f))
+    val hdrGlowIntensity: StateFlow<Float> = _hdrGlowIntensity.asStateFlow()
+
+    private val _hdrLyricsBadges = MutableStateFlow(prefs.getBoolean(KEY_OXYTOCIN_HDR_LYRICS_BADGES, true))
+    val hdrLyricsBadges: StateFlow<Boolean> = _hdrLyricsBadges.asStateFlow()
+
+    private val _twelveBitColorEnabled = MutableStateFlow(prefs.getBoolean(KEY_OXYTOCIN_12BIT_COLOR_ENABLED, false))
+    val twelveBitColorEnabled: StateFlow<Boolean> = _twelveBitColorEnabled.asStateFlow()
+
+    private val _twelveBitColorGamut = MutableStateFlow(prefs.getString(KEY_OXYTOCIN_12BIT_COLOR_GAMUT, "DISPLAY_P3") ?: "DISPLAY_P3")
+    val twelveBitColorGamut: StateFlow<String> = _twelveBitColorGamut.asStateFlow()
+
+    private val _twelveBitDithering = MutableStateFlow(prefs.getBoolean(KEY_OXYTOCIN_12BIT_DITHERING, true))
+    val twelveBitDithering: StateFlow<Boolean> = _twelveBitDithering.asStateFlow()
 
     private val _smartTasteQueueEnabled = MutableStateFlow(prefs.getBoolean(KEY_OXYTOCIN_SMART_TASTE_QUEUE_ENABLED, true))
     val smartTasteQueueEnabled: StateFlow<Boolean> = _smartTasteQueueEnabled.asStateFlow()
@@ -2970,6 +3002,57 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
     fun setExperimentalHdrEnabled(enabled: Boolean) {
         prefs.edit { putBoolean(KEY_OXYTOCIN_EXPERIMENTAL_HDR_ENABLED, enabled) }
         _experimentalHdrEnabled.value = enabled
+    }
+
+    fun setHdrScope(scope: String) {
+        val norm = if (scope == "UI_ONLY") "UI_ONLY" else "EVERYTHING"
+        prefs.edit { putString(KEY_OXYTOCIN_HDR_SCOPE, norm) }
+        _hdrScope.value = norm
+    }
+
+    fun setHdrPeakHeadroom(value: Float) {
+        val clamped = value.coerceIn(1.2f, 3.0f)
+        prefs.edit { putFloat(KEY_OXYTOCIN_HDR_PEAK_HEADROOM, clamped) }
+        _hdrPeakHeadroom.value = clamped
+    }
+
+    fun setHdrToneMapping(mode: String) {
+        val norm = when (mode) {
+            "CINEMA", "VIVID" -> mode
+            else -> "NATURAL"
+        }
+        prefs.edit { putString(KEY_OXYTOCIN_HDR_TONE_MAPPING, norm) }
+        _hdrToneMapping.value = norm
+    }
+
+    fun setHdrGlowIntensity(value: Float) {
+        val clamped = value.coerceIn(0f, 1f)
+        prefs.edit { putFloat(KEY_OXYTOCIN_HDR_GLOW_INTENSITY, clamped) }
+        _hdrGlowIntensity.value = clamped
+    }
+
+    fun setHdrLyricsBadges(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_OXYTOCIN_HDR_LYRICS_BADGES, enabled) }
+        _hdrLyricsBadges.value = enabled
+    }
+
+    fun setTwelveBitColorEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_OXYTOCIN_12BIT_COLOR_ENABLED, enabled) }
+        _twelveBitColorEnabled.value = enabled
+    }
+
+    fun setTwelveBitColorGamut(gamut: String) {
+        val norm = when (gamut) {
+            "BT2020", "EXTENDED_SRGB" -> gamut
+            else -> "DISPLAY_P3"
+        }
+        prefs.edit { putString(KEY_OXYTOCIN_12BIT_COLOR_GAMUT, norm) }
+        _twelveBitColorGamut.value = norm
+    }
+
+    fun setTwelveBitDithering(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_OXYTOCIN_12BIT_DITHERING, enabled) }
+        _twelveBitDithering.value = enabled
     }
 
     fun setSmartTasteQueueEnabled(enabled: Boolean) {
@@ -6292,6 +6375,14 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
         _enhancedTexturesScope.value = prefs.getString(KEY_ENHANCED_TEXTURES_SCOPE, "ENTIRE_APP") ?: "ENTIRE_APP"
         _cuteCatsEnabled.value = prefs.getBoolean(KEY_OXYTOCIN_CUTE_CATS_ENABLED, false)
         _experimentalHdrEnabled.value = prefs.getBoolean(KEY_OXYTOCIN_EXPERIMENTAL_HDR_ENABLED, false)
+        _hdrScope.value = prefs.getString(KEY_OXYTOCIN_HDR_SCOPE, "EVERYTHING") ?: "EVERYTHING"
+        _hdrPeakHeadroom.value = prefs.getFloat(KEY_OXYTOCIN_HDR_PEAK_HEADROOM, 1.85f).coerceIn(1.2f, 3.0f)
+        _hdrToneMapping.value = prefs.getString(KEY_OXYTOCIN_HDR_TONE_MAPPING, "NATURAL") ?: "NATURAL"
+        _hdrGlowIntensity.value = prefs.getFloat(KEY_OXYTOCIN_HDR_GLOW_INTENSITY, 0.68f).coerceIn(0f, 1f)
+        _hdrLyricsBadges.value = prefs.getBoolean(KEY_OXYTOCIN_HDR_LYRICS_BADGES, true)
+        _twelveBitColorEnabled.value = prefs.getBoolean(KEY_OXYTOCIN_12BIT_COLOR_ENABLED, false)
+        _twelveBitColorGamut.value = prefs.getString(KEY_OXYTOCIN_12BIT_COLOR_GAMUT, "DISPLAY_P3") ?: "DISPLAY_P3"
+        _twelveBitDithering.value = prefs.getBoolean(KEY_OXYTOCIN_12BIT_DITHERING, true)
         _smartTasteQueueEnabled.value = prefs.getBoolean(KEY_OXYTOCIN_SMART_TASTE_QUEUE_ENABLED, true)
         _filterNonMusicAudio.value = prefs.getBoolean(KEY_OXYTOCIN_FILTER_NON_MUSIC_AUDIO, true)
         _filterLossyAudio.value = prefs.getBoolean(KEY_OXYTOCIN_FILTER_LOSSY_AUDIO, false)

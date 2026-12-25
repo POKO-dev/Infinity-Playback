@@ -84,7 +84,9 @@ import chromahub.rhythm.app.shared.presentation.components.common.InfinitySpinne
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityHapticKind
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityPillButton
+import chromahub.rhythm.app.shared.presentation.infinity.LocalOxytocinHdrConfig
 import chromahub.rhythm.app.shared.presentation.infinity.performInfinityHaptic
+import chromahub.rhythm.app.shared.presentation.infinity.toOxytocinHdrColor
 import chromahub.rhythm.app.util.EnhancedLyricLine
 import chromahub.rhythm.app.util.EnhancedWord
 import chromahub.rhythm.app.util.LyricLine
@@ -200,6 +202,10 @@ fun MochyInfinityLyricsView(
     val view = LocalView.current
     val density = LocalDensity.current
     val listState = rememberLazyListState()
+    val hdr = LocalOxytocinHdrConfig.current
+    val activeLyricColor = if (hdr.uiHdrActive && hdr.hdrLyricsAndBadges) {
+        Color.White.toOxytocinHdrColor(gain = 1.15f + 0.45f * hdr.glowIntensity, config = hdr)
+    } else Color.White
 
     // Parse word-by-word, line-synced, or plain lyrics off the main thread
     val parsedState by produceState(
@@ -579,6 +585,7 @@ fun MochyInfinityLyricsView(
                                             baseFontSize = baseFontSize,
                                             baseLineHeight = baseLineHeight,
                                             textAlignment = textAlignment,
+                                            activeColor = activeLyricColor,
                                         )
                                     } else {
                                         Text(
@@ -664,7 +671,7 @@ fun MochyInfinityLyricsView(
                                                 )
                                             } else null,
                                         ),
-                                        color = Color.White,
+                                        color = if (state == MochyLineState.ACTIVE) activeLyricColor else Color.White,
                                         textAlign = textAlignment,
                                         modifier = Modifier.fillMaxWidth(),
                                     )
@@ -748,9 +755,10 @@ private fun ActiveWordLineText(
     baseFontSize: androidx.compose.ui.unit.TextUnit,
     baseLineHeight: androidx.compose.ui.unit.TextUnit,
     textAlignment: TextAlign,
+    activeColor: Color = Color.White,
 ) {
     val posMs = posMsProvider()
-    val annotated = remember(enhanced, posMs) {
+    val annotated = remember(enhanced, posMs, activeColor) {
         buildAnnotatedString {
             enhanced.words.forEachIndexed { wIdx, w ->
                 val nextWordStart = enhanced.words.getOrNull(wIdx + 1)?.timestamp
@@ -770,11 +778,11 @@ private fun ActiveWordLineText(
                 val glowing = posMs in w.timestamp..effectiveEnd
                 withStyle(
                     SpanStyle(
-                        color = Color.White.copy(alpha = wordAlpha),
+                        color = activeColor.copy(alpha = wordAlpha),
                         fontWeight = FontWeight.Bold,
                         shadow = if (glowing) {
                             Shadow(
-                                color = Color.White.copy(alpha = 0.52f * wordProgress),
+                                color = activeColor.copy(alpha = 0.52f * wordProgress),
                                 offset = Offset.Zero,
                                 blurRadius = 18f,
                             )

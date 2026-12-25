@@ -230,14 +230,23 @@ class MainActivity : AppCompatActivity() {
         
         setContent {
             val experimentalHdrEnabled by appSettings.experimentalHdrEnabled.collectAsState()
-            LaunchedEffect(experimentalHdrEnabled) {
+            val hdrPeakHeadroom by appSettings.hdrPeakHeadroom.collectAsState()
+            val twelveBitColorEnabled by appSettings.twelveBitColorEnabled.collectAsState()
+            LaunchedEffect(experimentalHdrEnabled, hdrPeakHeadroom, twelveBitColorEnabled) {
                 runCatching {
-                    window.colorMode = if (!experimentalHdrEnabled) {
-                        android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT
-                    } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                        android.content.pm.ActivityInfo.COLOR_MODE_HDR
-                    } else {
-                        android.content.pm.ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT
+                    window.colorMode = when {
+                        experimentalHdrEnabled && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE ->
+                            android.content.pm.ActivityInfo.COLOR_MODE_HDR
+                        experimentalHdrEnabled || twelveBitColorEnabled ->
+                            android.content.pm.ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT
+                        else ->
+                            android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT
+                    }
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                        val targetHeadroom = if (experimentalHdrEnabled) hdrPeakHeadroom.coerceIn(1.2f, 3.0f) else 1.0f
+                        val lp = window.attributes
+                        lp.desiredHdrHeadroom = targetHeadroom
+                        window.attributes = lp
                     }
                 }
             }

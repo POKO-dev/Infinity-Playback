@@ -1840,7 +1840,7 @@ private fun LocalNavigationContent(
                             chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.horizontalEnter(fromLeft = false)
                         }
                         else -> {
-                            fadeIn(animationSpec = tween(250))
+                            chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.popEnter()
                         }
                     }
                 },
@@ -1901,14 +1901,13 @@ private fun LocalNavigationContent(
                             }
 
                             else -> {
-                                // Simple faster fade animation when popping back from other screens
-                                fadeIn(animationSpec = tween(200))
+                                // Unified background settle when popping back from other screens
+                                chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.popEnter()
                             }
                         }
                     },
                     popExitTransition = {
-                        // Simple faster fade animation when being popped from
-                        fadeOut(animationSpec = tween(200))
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.popExit()
                     }
                 ) {
                     chromahub.rhythm.app.shared.presentation.infinity.OxytocinScreenBlurReveal(revealKey = currentRoute) {
@@ -2094,14 +2093,14 @@ private fun LocalNavigationContent(
                         if (targetState.destination.route == Screen.Player.route) {
                             ExitTransition.None
                         } else {
-                            fadeOut(animationSpec = tween(300))
+                            chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.screenExit()
                         }
                     },
                     popEnterTransition = {
                         if (initialState.destination.route == Screen.Player.route) {
                             EnterTransition.None
                         } else {
-                            fadeIn(animationSpec = tween(200))
+                            chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.popEnter()
                         }
                     },
                     popExitTransition = {
@@ -2159,14 +2158,14 @@ private fun LocalNavigationContent(
                         if (targetState.destination.route == Screen.Player.route) {
                             ExitTransition.None
                         } else {
-                            fadeOut(animationSpec = tween(300))
+                            chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.screenExit()
                         }
                     },
                     popEnterTransition = {
                         if (initialState.destination.route == Screen.Player.route) {
                             EnterTransition.None
                         } else {
-                            fadeIn(animationSpec = tween(200))
+                            chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.popEnter()
                         }
                     },
                     popExitTransition = {

@@ -159,6 +159,8 @@ import chromahub.rhythm.app.features.local.presentation.components.settings.Home
 import chromahub.rhythm.app.features.local.presentation.components.settings.LibraryTabOrderBottomSheet
 import chromahub.rhythm.app.shared.presentation.components.Material3SettingsGroup
 import chromahub.rhythm.app.shared.presentation.components.Material3SettingsItem
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider
+import chromahub.rhythm.app.shared.presentation.infinity.inspectDisplayHdrCapabilities
 import chromahub.rhythm.app.shared.presentation.components.common.RhythmButtonSize
 import chromahub.rhythm.app.shared.presentation.components.common.RhythmButtonType
 import chromahub.rhythm.app.shared.presentation.components.common.RhythmButtonWeighted
@@ -225,6 +227,15 @@ fun LabsSettingsScreen(
     val statusBarTickerEnabled by uiPrefs.statusBarTickerEnabled.collectAsState()
     val stallMonitorEnabled by appSettings.mainThreadStallMonitorEnabled.collectAsState()
     val experimentalHdrEnabled by appSettings.experimentalHdrEnabled.collectAsState()
+    val hdrScope by appSettings.hdrScope.collectAsState()
+    val hdrPeakHeadroom by appSettings.hdrPeakHeadroom.collectAsState()
+    val hdrToneMapping by appSettings.hdrToneMapping.collectAsState()
+    val hdrGlowIntensity by appSettings.hdrGlowIntensity.collectAsState()
+    val hdrLyricsBadges by appSettings.hdrLyricsBadges.collectAsState()
+    val twelveBitColorEnabled by appSettings.twelveBitColorEnabled.collectAsState()
+    val twelveBitColorGamut by appSettings.twelveBitColorGamut.collectAsState()
+    val twelveBitDithering by appSettings.twelveBitDithering.collectAsState()
+    val displayHdrInfo = remember(context) { inspectDisplayHdrCapabilities(context) }
     val playlistSyncUri by appSettings.playlistSyncUri.collectAsState()
 
     val listenBrainzToken by streamingPrefs.listenBrainzToken.collectAsState()
@@ -282,7 +293,11 @@ fun LabsSettingsScreen(
                         SettingItem(
                             icon = MaterialSymbolIcon("hdr_on", filled = experimentalHdrEnabled),
                             title = "HDR Display (Experimental)",
-                            description = "Enable wide-gamut / HDR window rendering for richer artwork highlights (off by default)",
+                            description = if (experimentalHdrEnabled) {
+                                displayHdrInfo.summaryText
+                            } else {
+                                "Enable wide-gamut / HDR window rendering (${displayHdrInfo.summaryText})"
+                            },
                             toggleState = experimentalHdrEnabled,
                             onToggleChange = { appSettings.setExperimentalHdrEnabled(it) },
                             settingKey = "experimental_hdr_enabled"
@@ -290,6 +305,11 @@ fun LabsSettingsScreen(
                     )
                 )
             )
+            if (experimentalHdrEnabled) {
+                add(SettingGroup(title = "HDR Scope", items = emptyList()))
+                add(SettingGroup(title = "Advanced HDR", items = emptyList()))
+                add(SettingGroup(title = "12-Bit Color Pipeline", items = emptyList()))
+            }
             add(
                 SettingGroup(
                     title = stringResource(R.string.exp_section_audio_output),
@@ -569,8 +589,201 @@ fun LabsSettingsScreen(
             items(settingGroups, key = { "setting_${it.title}_${settingGroups.indexOf(it)}" }) { group ->
                 Spacer(modifier = Modifier.height(24.dp))
 
-                val materialItems = group.items.map { item ->
-                    toMaterial3SettingsItem(context = context, item = item, hapticFeedback = haptic)
+                val materialItems = when (group.title) {
+                    "HDR Scope" -> listOf(
+                        Material3SettingsItem(
+                            icon = MaterialSymbolIcon("layers", filled = true),
+                            title = { Text("Apply HDR To") },
+                            description = {
+                                Column {
+                                    Text(
+                                        text = if (hdrScope == "UI_ONLY") {
+                                            "Reference SDR backdrops; HDR lifts Enhanced Textures glow, lyrics, and badges only"
+                                        } else {
+                                            "Full HDR across living ambient backdrops, corner bloom, Enhanced Textures glow, and UI"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    ExpressiveButtonGroup(
+                                        items = listOf("UI Elements Only", "Everything"),
+                                        selectedIndex = if (hdrScope == "UI_ONLY") 0 else 1,
+                                        onItemClick = { index ->
+                                            HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                            appSettings.setHdrScope(if (index == 0) "UI_ONLY" else "EVERYTHING")
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            },
+                        )
+                    )
+
+                    "Advanced HDR" -> listOf(
+                        Material3SettingsItem(
+                            icon = MaterialSymbolIcon("wb_sunny", filled = true),
+                            title = { Text("HDR Peak Headroom") },
+                            description = {
+                                Column {
+                                    Text(
+                                        text = String.format(Locale.US, "Target window brightness headroom: %.2fx (Android 15+)", hdrPeakHeadroom),
+                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    InfinitySlider(
+                                        value = hdrPeakHeadroom,
+                                        onValueChange = { appSettings.setHdrPeakHeadroom(it) },
+                                        valueRange = 1.2f..3.0f,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            },
+                        ),
+                        Material3SettingsItem(
+                            icon = MaterialSymbolIcon("tonality", filled = true),
+                            title = { Text("Highlight Tone Mapping") },
+                            description = {
+                                Column {
+                                    Text(
+                                        text = when (hdrToneMapping) {
+                                            "CINEMA" -> "Deeper shadows with restrained specular roll-off"
+                                            "VIVID" -> "Higher chroma vibrancy with crisp extended highlights"
+                                            else -> "Balanced natural highlights faithful to original artwork"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    ExpressiveButtonGroup(
+                                        items = listOf("Natural", "Cinema", "Vivid"),
+                                        selectedIndex = when (hdrToneMapping) {
+                                            "CINEMA" -> 1
+                                            "VIVID" -> 2
+                                            else -> 0
+                                        },
+                                        onItemClick = { index ->
+                                            HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                            appSettings.setHdrToneMapping(
+                                                when (index) {
+                                                    1 -> "CINEMA"
+                                                    2 -> "VIVID"
+                                                    else -> "NATURAL"
+                                                }
+                                            )
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            },
+                        ),
+                        Material3SettingsItem(
+                            icon = MaterialSymbolIcon("auto_awesome", filled = true),
+                            title = { Text("Enhanced Texture HDR Glow") },
+                            description = {
+                                Column {
+                                    Text(
+                                        text = "Optical crown bloom & specular intensity (${(hdrGlowIntensity * 100).toInt()}%) — enable Enhanced Textures in Theme to activate",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    InfinitySlider(
+                                        value = hdrGlowIntensity,
+                                        onValueChange = { appSettings.setHdrGlowIntensity(it) },
+                                        valueRange = 0f..1f,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            },
+                        ),
+                        toMaterial3SettingsItem(
+                            context = context,
+                            item = SettingItem(
+                                icon = MaterialSymbolIcon("subtitles", filled = hdrLyricsBadges),
+                                title = "HDR Lyrics & Quality Badges",
+                                description = "Subtly lift active sung words and audio quality emblems above SDR text",
+                                toggleState = hdrLyricsBadges,
+                                onToggleChange = { appSettings.setHdrLyricsBadges(it) },
+                            ),
+                            hapticFeedback = haptic,
+                        ),
+                    )
+
+                    "12-Bit Color Pipeline" -> buildList {
+                        add(
+                            toMaterial3SettingsItem(
+                                context = context,
+                                item = SettingItem(
+                                    icon = MaterialSymbolIcon("palette", filled = twelveBitColorEnabled),
+                                    title = "12-Bit Color Precision",
+                                    description = "Wide-gamut FP16 precision rendering for smoother dark shadows and richer highlights",
+                                    toggleState = twelveBitColorEnabled,
+                                    onToggleChange = { appSettings.setTwelveBitColorEnabled(it) },
+                                ),
+                                hapticFeedback = haptic,
+                            )
+                        )
+                        if (twelveBitColorEnabled) {
+                            add(
+                                Material3SettingsItem(
+                                    icon = MaterialSymbolIcon("color_lens", filled = true),
+                                    title = { Text("Color Gamut") },
+                                    description = {
+                                        Column {
+                                            Text(
+                                                text = when (twelveBitColorGamut) {
+                                                    "BT2020" -> "BT.2020 — ultra-wide HDR cinema container"
+                                                    "EXTENDED_SRGB" -> "Extended sRGB — linear super-white headroom"
+                                                    else -> "Display P3 — calibrated wide gamut for modern OLEDs"
+                                                },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                            Spacer(modifier = Modifier.height(10.dp))
+                                            ExpressiveButtonGroup(
+                                                items = listOf("Display P3", "BT.2020", "Ext. sRGB"),
+                                                selectedIndex = when (twelveBitColorGamut) {
+                                                    "BT2020" -> 1
+                                                    "EXTENDED_SRGB" -> 2
+                                                    else -> 0
+                                                },
+                                                onItemClick = { index ->
+                                                    HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                                    appSettings.setTwelveBitColorGamut(
+                                                        when (index) {
+                                                            1 -> "BT2020"
+                                                            2 -> "EXTENDED_SRGB"
+                                                            else -> "DISPLAY_P3"
+                                                        }
+                                                    )
+                                                },
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                        }
+                                    },
+                                )
+                            )
+                            add(
+                                toMaterial3SettingsItem(
+                                    context = context,
+                                    item = SettingItem(
+                                        icon = MaterialSymbolIcon("gradient", filled = twelveBitDithering),
+                                        title = "12-Bit Triangular Dithering",
+                                        description = "Eliminates subtle gradient banding in dark ambient backdrops on 10/12-bit OLED displays",
+                                        toggleState = twelveBitDithering,
+                                        onToggleChange = { appSettings.setTwelveBitDithering(it) },
+                                    ),
+                                    hapticFeedback = haptic,
+                                )
+                            )
+                        }
+                    }
+
+                    else -> group.items.map { item ->
+                        toMaterial3SettingsItem(context = context, item = item, hapticFeedback = haptic)
+                    }
                 }
 
                 Material3SettingsGroup(
