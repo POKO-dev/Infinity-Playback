@@ -539,7 +539,7 @@ fun SettingsScreen(
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                             Icon(
-                                imageVector = RhythmIcons.Navigation.ArrowBack,
+                                imageVector = RhythmIcons.Navigation.Back,
                                 contentDescription = stringResource(R.string.cd_back),
                                 tint = settingsPalette.foreground,
                                 modifier = Modifier.size(20.dp)
