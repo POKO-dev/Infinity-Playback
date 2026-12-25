@@ -35,8 +35,10 @@ import android.provider.MediaStore
 import androidx.documentfile.provider.DocumentFile
 import java.io.File
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import chromahub.rhythm.app.network.AppleMusicCanvasProvider
 import chromahub.rhythm.app.infrastructure.provider.RhythmAlbumArtProvider
@@ -1151,7 +1153,14 @@ fun LibraryScreen(
                 animationSpec = tween(220),
                 label = "oxytocin_lib_header_collapse",
             )
-            Box(modifier = Modifier.fillMaxWidth()) {
+            val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(topInset + (116f - 36f * collapsedFraction).dp)
+                    .clipToBounds()
+                    .graphicsLayer { clip = true }
+            ) {
                 if (headerCanvasUrl != null) {
                     chromahub.rhythm.app.shared.presentation.components.player.CanvasArtworkPlayer(
                         primaryUrl = headerCanvasUrl,
@@ -1298,6 +1307,8 @@ fun LibraryScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(InfinityTokens.palette().background)
+                .clipToBounds()
                 .padding(paddingValues)
         ) {
             var showLibraryTabOrderSheet by remember { mutableStateOf(false) }
@@ -3697,8 +3708,6 @@ fun LibrarySongItem(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(containerColorForSelection)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -3708,7 +3717,7 @@ fun LibrarySongItem(
             Surface(
                 shape = RoundedCornerShape(InfinityTokens.RadiusArtSm),
                 modifier = Modifier.size(48.dp),
-                border = if (isCurrentSong && !isSelected) BorderStroke(1.25.dp, palette.accent.copy(alpha = 0.75f)) else null
+                color = Color.Transparent
             ) {
                 M3ImageUtils.TrackImage(
                     imageUrl = song.artworkUri,
@@ -3745,26 +3754,19 @@ fun LibrarySongItem(
                     }
                 }
             } else if (isCurrentSong && isPlaying) {
-                Surface(
+                Box(
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .size(20.dp)
-                        .offset(x = 4.dp, y = 4.dp),
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    shadowElevation = 0.dp
+                        .matchParentSize()
+                        .clip(RoundedCornerShape(InfinityTokens.RadiusArtSm))
+                        .background(Color.Black.copy(alpha = 0.42f)),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        PlayingEqIcon(
-                            modifier = Modifier.size(width = 12.dp, height = 10.dp),
-                            color = MaterialTheme.colorScheme.primary,
-                            isPlaying = isPlaying,
-                            bars = 3
-                        )
-                    }
+                    PlayingEqIcon(
+                        modifier = Modifier.size(width = 14.dp, height = 12.dp),
+                        color = Color.White,
+                        isPlaying = isPlaying,
+                        bars = 3
+                    )
                 }
             }
         }
@@ -3792,7 +3794,7 @@ fun LibrarySongItem(
                     Icon(
                         imageVector = MaterialSymbolIcon("download_for_offline", filled = true),
                         contentDescription = stringResource(R.string.streaming_downloaded),
-                        tint = if (isCurrentSong && !isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                        tint = palette.accent,
                         modifier = Modifier.size(14.dp)
                     )
                 } else if (isDownloading) {
@@ -3809,7 +3811,7 @@ fun LibrarySongItem(
                     Icon(
                         imageVector = MaterialSymbolIcon("sync"),
                         contentDescription = stringResource(R.string.streaming_downloading),
-                        tint = if (isCurrentSong && !isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                        tint = palette.accent,
                         modifier = Modifier
                             .size(14.dp)
                             .graphicsLayer { rotationZ = rotation }
@@ -3984,8 +3986,8 @@ fun LibrarySongItemWrapper(
     val palette = InfinityTokens.palette()
     val containerColor by animateColorAsState(
         targetValue = when {
-            isSelected -> palette.accent.copy(alpha = 0.18f)
-            isCurrentSong -> if (palette.isDark) Color.White.copy(alpha = 0.085f) else palette.primary.copy(alpha = 0.08f)
+            isSelected -> palette.accent.copy(alpha = 0.16f)
+            isCurrentSong -> if (palette.isDark) Color.White.copy(alpha = 0.075f) else palette.primary.copy(alpha = 0.065f)
             else -> Color.Transparent
         },
         animationSpec = tween(220),
@@ -4010,8 +4012,9 @@ fun LibrarySongItemWrapper(
                     onLongPress()
                 }
             ),
-        shape = if (isCurrentSong || isSelected) ActiveItemShape else itemShape,
+        shape = if (isCurrentSong || isSelected) RoundedCornerShape(18.dp) else itemShape,
         color = containerColor,
+        border = if (isCurrentSong && !isSelected) BorderStroke(0.5.dp, palette.borderSubtle) else null,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
@@ -4115,6 +4118,8 @@ fun PlaylistItem(
             .take(4)
     }
     
+    val palette = InfinityTokens.palette()
+    val chipBg = if (palette.isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF101218).copy(alpha = 0.055f)
     Surface(
         onClick = {
             HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
@@ -4122,9 +4127,10 @@ fun PlaylistItem(
         },
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = horizontalPadding, vertical = 2.dp),
+            .padding(horizontal = horizontalPadding, vertical = 3.dp),
         shape = itemShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = palette.fillCard,
+        border = BorderStroke(0.5.dp, palette.borderSubtle),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
@@ -4188,35 +4194,35 @@ fun PlaylistItem(
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = palette.foreground
                 )
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(5.dp))
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                        color = chipBg
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
                                 imageVector = RhythmIcons.MusicNote,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(12.dp)
+                                tint = palette.mutedForeground,
+                                modifier = Modifier.size(11.dp)
                             )
                             Text(
                                 text = "${playlist.songs.size}",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                                color = palette.mutedForeground
                             )
                         }
                     }
@@ -4235,24 +4241,24 @@ fun PlaylistItem(
 
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
+                            color = chipBg
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(
                                     imageVector = RhythmIcons.AccessTime,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    modifier = Modifier.size(12.dp)
+                                    tint = palette.mutedForeground,
+                                    modifier = Modifier.size(11.dp)
                                 )
                                 Text(
                                     text = durationText,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                                    color = palette.mutedForeground
                                 )
                             }
                         }
@@ -4260,23 +4266,12 @@ fun PlaylistItem(
                 }
             }
 
-            Surface(
-                modifier = Modifier.size(40.dp),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary,
-                shadowElevation = 0.dp
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = RhythmIcons.Forward,
-                        contentDescription = stringResource(R.string.cd_open_playlist),
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
+            Icon(
+                imageVector = MaterialSymbolIcon("chevron_right"),
+                contentDescription = stringResource(R.string.cd_open_playlist),
+                tint = palette.mutedForeground.copy(alpha = 0.72f),
+                modifier = Modifier.size(22.dp)
+            )
         }
     }
 }
@@ -4457,6 +4452,8 @@ fun LibraryAlbumItem(
         fallbackShape = RoundedCornerShape(18.dp)
     )
     
+    val palette = InfinityTokens.palette()
+    val chipBg = if (palette.isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF101218).copy(alpha = 0.055f)
     Surface(
         onClick = {
             HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
@@ -4464,9 +4461,10 @@ fun LibraryAlbumItem(
         },
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = horizontalPadding, vertical = 2.dp),
+            .padding(horizontal = horizontalPadding, vertical = 3.dp),
         shape = itemShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = palette.fillCard,
+        border = BorderStroke(0.5.dp, palette.borderSubtle),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
@@ -4913,8 +4911,10 @@ fun AlbumGridItem(
     columnsCount: Int = LibraryGridScale.DEFAULT_COLUMNS
 ) {
     val context = LocalContext.current
-    val cardPadding = if (columnsCount >= 3) 10.dp else 16.dp
-    val sectionSpacer = if (columnsCount >= 3) 8.dp else 14.dp
+    val palette = InfinityTokens.palette()
+    val chipBg = if (palette.isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF101218).copy(alpha = 0.055f)
+    val cardPadding = if (columnsCount >= 3) 10.dp else 14.dp
+    val sectionSpacer = if (columnsCount >= 3) 8.dp else 12.dp
     
     Card(
         onClick = {
@@ -4924,8 +4924,9 @@ fun AlbumGridItem(
         modifier = modifier
             .fillMaxWidth(),
         shape = shape,
+        border = BorderStroke(0.5.dp, palette.borderSubtle),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
+            containerColor = palette.fillCard
         ),
         elevation = CardDefaults.cardElevation(
             defaultElevation = 0.dp,
@@ -4987,22 +4988,22 @@ fun AlbumGridItem(
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = palette.foreground,
                     modifier = Modifier.padding(horizontal = 2.dp)
                 )
                 
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 
                 Text(
                     text = album.artist,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = palette.mutedForeground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 2.dp)
                 )
                 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -5011,7 +5012,7 @@ fun AlbumGridItem(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                        color = chipBg
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
@@ -5021,14 +5022,14 @@ fun AlbumGridItem(
                             Icon(
                                 imageVector = RhythmIcons.MusicNote,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                tint = palette.mutedForeground,
                                 modifier = Modifier.size(10.dp)
                             )
                             Text(
                                 text = "${album.numberOfSongs}",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                                color = palette.mutedForeground
                             )
                         }
                     }
@@ -5036,7 +5037,7 @@ fun AlbumGridItem(
                     if (album.year > 0) {
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
+                            color = chipBg
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
@@ -5046,42 +5047,18 @@ fun AlbumGridItem(
                                 Icon(
                                     imageVector = RhythmIcons.DateRange,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    tint = palette.mutedForeground,
                                     modifier = Modifier.size(10.dp)
                                 )
                                 Text(
                                     text = "${album.year}",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                                    color = palette.mutedForeground
                                 )
                             }
                         }
                     }
-                }
-            }
-            
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(12.dp)
-            ) {
-                FilledIconButton(
-                    onClick = {
-                        HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-                        onPlayClick()
-                    },
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    ),
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        imageVector = RhythmIcons.Play,
-                        contentDescription = stringResource(R.string.content_desc_play_album),
-                        modifier = Modifier.size(18.dp)
-                    )
                 }
             }
         }

@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 
 /**
@@ -312,100 +313,94 @@ fun Material3SettingsGroup(
     Column(modifier = Modifier.fillMaxWidth()) {
         title?.let {
             Text(
-                text = it,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(bottom = 8.dp, top = 18.dp)
+                text = it.uppercase(),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.75.sp,
+                ),
+                color = InfinityTokens.palette().mutedForeground,
+                modifier = Modifier.padding(start = 8.dp, bottom = 10.dp, top = 16.dp)
             )
         }
 
-        Column(
+        val groupPalette = InfinityTokens.palette()
+        val activeHighlightKey by SettingHighlightController.highlightedKey.collectAsState()
+        val activeHighlightTitle by SettingHighlightController.highlightedTitle.collectAsState()
+        val groupTint = if (containerColor != MaterialTheme.colorScheme.surfaceContainer) {
+            containerColor
+        } else {
+            groupPalette.fillCard
+        }
+
+        InfinitySurface(
+            variant = InfinitySurfaceVariant.CARD,
+            shape = RoundedCornerShape(26.dp),
+            customTint = groupTint,
+            borderWidth = 0.5.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .animateContentSize(),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            items.forEachIndexed { index, item ->
-                val isLast = index == items.size - 1
-                val shape = when {
-                    lastItemShape != null && isLast -> lastItemShape
-                    itemShape != null -> itemShape
-                    items.size == 1 -> RoundedCornerShape(InfinityTokens.RadiusCard)
-                    index == 0 -> RoundedCornerShape(
-                        topStart = InfinityTokens.RadiusCard, topEnd = InfinityTokens.RadiusCard,
-                        bottomStart = 8.dp, bottomEnd = 8.dp
+            Column(modifier = Modifier.fillMaxWidth()) {
+                items.forEachIndexed { index, item ->
+                    val isLast = index == items.size - 1
+                    val isSearchHighlighted = SettingHighlightController.matches(
+                        targetKey = activeHighlightKey,
+                        targetTitle = activeHighlightTitle,
+                        itemKey = item.settingKey,
+                        itemTitle = item.settingTitle
                     )
-                    isLast -> RoundedCornerShape(
-                        topStart = 8.dp, topEnd = 8.dp,
-                        bottomStart = InfinityTokens.RadiusCard, bottomEnd = InfinityTokens.RadiusCard
-                    )
-                    else -> RoundedCornerShape(8.dp)
-                }
-
-                val itemPalette = item.palette ?: sectionPalette ?: getIconPalette(item.icon)
-                val activeHighlightKey by SettingHighlightController.highlightedKey.collectAsState()
-                val activeHighlightTitle by SettingHighlightController.highlightedTitle.collectAsState()
-                val isSearchHighlighted = SettingHighlightController.matches(
-                    targetKey = activeHighlightKey,
-                    targetTitle = activeHighlightTitle,
-                    itemKey = item.settingKey,
-                    itemTitle = item.settingTitle
-                )
-                val bringIntoViewRequester = remember { BringIntoViewRequester() }
-                if (isSearchHighlighted) {
-                    LaunchedEffect(activeHighlightKey, activeHighlightTitle) {
-                        delay(150L)
-                        try {
-                            bringIntoViewRequester.bringIntoView()
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                        }
-                        delay(2200L)
-                        SettingHighlightController.clear()
-                    }
-                }
-                val palette = InfinityTokens.palette()
-                val customOrDefaultTint = if (item.containerColor != null) {
-                    item.containerColor
-                } else if (containerColor != MaterialTheme.colorScheme.surfaceContainer) {
-                    containerColor
-                } else {
-                    palette.fillCard
-                }
-                val resolvedContainerColor by animateColorAsState(
-                    targetValue = if (isSearchHighlighted) {
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.52f)
-                    } else {
-                        customOrDefaultTint
-                    },
-                    animationSpec = InfinityMotion.fastTween(),
-                    label = "settings_search_highlight_bg"
-                )
-
-                InfinitySurface(
-                    variant = InfinitySurfaceVariant.CARD,
-                    shape = shape,
-                    customTint = resolvedContainerColor,
-                    strongBorder = isSearchHighlighted,
-                    borderWidth = if (isSearchHighlighted) 1.25.dp else 0.5.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .bringIntoViewRequester(bringIntoViewRequester)
-                        .animateContentSize()
-                        .then(
-                            if (isSearchHighlighted) {
-                                Modifier.background(Color.Transparent)
-                            } else {
-                                Modifier
+                    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+                    if (isSearchHighlighted) {
+                        LaunchedEffect(activeHighlightKey, activeHighlightTitle) {
+                            delay(150L)
+                            try {
+                                bringIntoViewRequester.bringIntoView()
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
                             }
-                        ),
-                ) {
-                    Material3SettingsItemRow(
-                        item = item,
-                        fallbackPalette = itemPalette,
-                        fallbackShape = item.iconShape ?: iconShape ?: CircleShape
+                            delay(2200L)
+                            SettingHighlightController.clear()
+                        }
+                    }
+                    val rowBg by animateColorAsState(
+                        targetValue = when {
+                            isSearchHighlighted -> groupPalette.accent.copy(alpha = 0.16f)
+                            item.containerColor != null -> item.containerColor
+                            else -> Color.Transparent
+                        },
+                        animationSpec = InfinityMotion.fastTween(),
+                        label = "settings_row_highlight_bg"
                     )
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .bringIntoViewRequester(bringIntoViewRequester)
+                            .background(rowBg)
+                    ) {
+                        Material3SettingsItemRow(
+                            item = item,
+                            fallbackPalette = item.palette ?: sectionPalette ?: getIconPalette(item.icon),
+                            fallbackShape = item.iconShape ?: iconShape ?: RoundedCornerShape(13.dp)
+                        )
+                    }
+
+                    if (!isLast) {
+                        val hasLeading = item.leadingContent != null || item.icon != null
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    start = if (hasLeading) 68.dp else 18.dp,
+                                    end = 18.dp
+                                )
+                                .height(0.5.dp)
+                                .background(groupPalette.dividerHairline)
+                        )
+                    }
                 }
             }
         }
@@ -416,17 +411,22 @@ fun Material3SettingsGroup(
 private fun Material3SettingsItemRow(
     item: Material3SettingsItem,
     fallbackPalette: SettingsBadgePalette? = null,
-    fallbackShape: Shape = CircleShape
+    fallbackShape: Shape = RoundedCornerShape(13.dp)
 ) {
-    val isDark = isSystemInDarkTheme()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    val itemPalette = item.palette ?: fallbackPalette
-
     val infPalette = InfinityTokens.palette()
-    val defaultIconBg = if (infPalette.isDark) Color.White.copy(alpha = 0.08f) else Color(0xFF101218).copy(alpha = 0.06f)
-    val defaultIconTint = if (item.isHighlighted) infPalette.accent else infPalette.foreground
+    val defaultIconBg = if (infPalette.isDark) {
+        Color.White.copy(alpha = 0.08f)
+    } else {
+        Color(0xFF101218).copy(alpha = 0.06f)
+    }
+    val defaultIconTint = if (item.isHighlighted) {
+        infPalette.accent
+    } else {
+        infPalette.foreground.copy(alpha = 0.92f)
+    }
 
     // Infinity UI calibrated press compression
     val scale by animateFloatAsState(
@@ -435,12 +435,13 @@ private fun Material3SettingsItemRow(
         label = "setting_item_scale"
     )
 
-    // Animated icon background color
+    // Monochrome obsidian icon badge (explicit item.iconTint still respected for semantic warnings)
     val iconBgColor by animateColorAsState(
         targetValue = when {
-            !item.enabled -> MaterialTheme.colorScheme.surfaceContainerHighest
-            isPressed -> (item.iconBackgroundTint ?: defaultIconBg).copy(alpha = 0.86f)
-            else -> (item.iconBackgroundTint ?: defaultIconBg)
+            !item.enabled -> defaultIconBg.copy(alpha = 0.4f)
+            isPressed -> defaultIconBg.copy(alpha = if (infPalette.isDark) 0.14f else 0.10f)
+            item.isHighlighted -> infPalette.accent.copy(alpha = 0.16f)
+            else -> defaultIconBg
         },
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
@@ -449,12 +450,12 @@ private fun Material3SettingsItemRow(
         label = "icon_bg_color"
     )
 
-    // Animated icon color
     val iconColor by animateColorAsState(
-        targetValue = if (!item.enabled)
-            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-        else
-            (item.iconTint ?: defaultIconTint),
+        targetValue = if (!item.enabled) {
+            infPalette.foreground.copy(alpha = 0.36f)
+        } else {
+            item.iconTint ?: defaultIconTint
+        },
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMedium
@@ -475,19 +476,19 @@ private fun Material3SettingsItemRow(
                 indication = null,
                 onClick = { item.onClick?.invoke() }
             )
-            .padding(horizontal = 21.dp, vertical = 16.dp),
+            .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Icon with circle background or custom leadingContent
+        // Monochrome rounded obsidian glyph badge or custom leadingContent
         if (item.leadingContent != null) {
             item.leadingContent.invoke()
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.width(14.dp))
         } else item.icon?.let { icon ->
             Surface(
-                modifier = Modifier.size(40.dp),
-                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.size(38.dp),
+                shape = RoundedCornerShape(13.dp),
                 color = iconBgColor,
-                border = BorderStroke(0.75.dp, infPalette.borderSubtle),
+                border = BorderStroke(0.5.dp, infPalette.borderSubtle),
                 tonalElevation = 0.dp
             ) {
                 Box(
@@ -500,7 +501,7 @@ private fun Material3SettingsItemRow(
                                 imageVector = icon,
                                 contentDescription = null,
                                 tint = iconColor,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                         is ImageVector -> {
@@ -508,52 +509,47 @@ private fun Material3SettingsItemRow(
                                 imageVector = icon,
                                 contentDescription = null,
                                 tint = iconColor,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
                 }
             }
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.width(14.dp))
         }
 
         // Title + description
         Column(modifier = Modifier.weight(1f)) {
             ProvideTextStyle(
                 MaterialTheme.typography.titleMedium.copy(
-                    color = if (!item.enabled)
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                    else
-                        MaterialTheme.colorScheme.onSurface
+                    fontSize = 15.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (!item.enabled) {
+                        infPalette.foreground.copy(alpha = 0.38f)
+                    } else {
+                        infPalette.foreground
+                    }
                 )
             ) {
                 item.title()
             }
 
-            val scope = item.scope
-            if (scope != SettingScope.BOTH) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Surface(
-                    color = when (scope) {
-                        SettingScope.LOCAL -> MaterialTheme.colorScheme.secondaryContainer
-                        SettingScope.STREAMING -> MaterialTheme.colorScheme.primaryContainer
-                        SettingScope.BOTH -> MaterialTheme.colorScheme.surfaceVariant
-                    },
-                    shape = RoundedCornerShape(999.dp)
+            if (item.scope == SettingScope.STREAMING) {
+                Spacer(modifier = Modifier.height(5.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(defaultIconBg)
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = when (scope) {
-                            SettingScope.LOCAL -> "Local"
-                            SettingScope.STREAMING -> "Streaming"
-                            SettingScope.BOTH -> "Both"
-                        },
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = when (scope) {
-                            SettingScope.LOCAL -> MaterialTheme.colorScheme.onSecondaryContainer
-                            SettingScope.STREAMING -> MaterialTheme.colorScheme.onPrimaryContainer
-                            SettingScope.BOTH -> MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        text = "Streaming",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            letterSpacing = 0.25.sp
+                        ),
+                        color = infPalette.mutedForeground
                     )
                 }
             }
@@ -562,10 +558,13 @@ private fun Material3SettingsItemRow(
                 Spacer(modifier = Modifier.height(2.dp))
                 ProvideTextStyle(
                     MaterialTheme.typography.bodyMedium.copy(
-                        color = if (!item.enabled)
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                        else
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                        fontSize = 13.sp,
+                        lineHeight = 17.5.sp,
+                        color = if (!item.enabled) {
+                            infPalette.mutedForeground.copy(alpha = 0.45f)
+                        } else {
+                            infPalette.mutedForeground
+                        }
                     )
                 ) {
                     desc()
@@ -575,7 +574,7 @@ private fun Material3SettingsItemRow(
 
         // Trailing content (switch, chevron, etc.)
         item.trailingContent?.let { trailing ->
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(10.dp))
             trailing()
         }
     }

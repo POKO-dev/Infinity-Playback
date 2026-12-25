@@ -14,6 +14,7 @@ import chromahub.rhythm.app.shared.presentation.infinity.InfinityIconPill
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinCatEmptyBadge
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
@@ -389,18 +390,13 @@ fun UniversalSearchScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(InfinityTokens.palette().background)
     ) {
         AnimatedContent(
             targetState = query.isBlank(),
             transitionSpec = {
-                if (targetState) {
-                    (slideInVertically(initialOffsetY = { -it / 6 }) + fadeIn(animationSpec = tween(300)))
-                        .togetherWith(slideOutVertically(targetOffsetY = { it / 6 }) + fadeOut(animationSpec = tween(250)))
-                } else {
-                    (slideInVertically(initialOffsetY = { it / 6 }) + fadeIn(animationSpec = tween(300)))
-                        .togetherWith(slideOutVertically(targetOffsetY = { -it / 6 }) + fadeOut(animationSpec = tween(250)))
-                }
+                fadeIn(animationSpec = tween(200))
+                    .togetherWith(fadeOut(animationSpec = tween(80)))
             },
             label = "SearchTransition",
             modifier = Modifier.fillMaxSize()
@@ -602,86 +598,56 @@ fun UniversalSearchScreen(
 
                         if (searchHistory.isEmpty()) {
                             item(key = "empty_prompt") {
-                                val cookieShape = rememberExpressiveShape("COOKIE_12")
-                                val smallCookieShape = rememberExpressiveShape("COOKIE_6")
-                                val containerColor = MaterialTheme.colorScheme.secondaryContainer
-                                val contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-
+                                val searchPalette = InfinityTokens.palette()
+                                val catsOn by appSettings.cuteCatsEnabled.collectAsState()
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(vertical = 48.dp)
-                                        .animateItem(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)),
+                                        .padding(vertical = 36.dp, horizontal = 24.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
+                                    verticalArrangement = Arrangement.spacedBy(14.dp)
                                 ) {
-                                    Box(
-                                        modifier = Modifier.size(132.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Surface(
-                                            shape = smallCookieShape,
-                                            color = containerColor.copy(alpha = 0.45f),
+                                    if (catsOn) {
+                                        OxytocinCatEmptyBadge(
+                                            message = stringResource(
+                                                if (isGoModeActive) R.string.universalsearchscreen_search_across_local_streaming
+                                                else R.string.universalsearchscreen_search_everywhere
+                                            ),
+                                            size = 104.dp,
+                                        )
+                                    } else {
+                                        Box(
                                             modifier = Modifier
-                                                .size(42.dp)
-                                                .align(Alignment.TopStart)
-                                                .offset(x = (-6).dp, y = 10.dp)
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                                Icon(
-                                                    imageVector = RhythmIcons.MusicNote,
-                                                    contentDescription = null,
-                                                    tint = contentColor.copy(alpha = 0.55f),
-                                                    modifier = Modifier.size(18.dp)
+                                                .size(56.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (searchPalette.isDark) Color.White.copy(alpha = 0.08f)
+                                                    else Color(0xFF101218).copy(alpha = 0.06f)
                                                 )
-                                            }
-                                        }
-                                        Surface(
-                                            shape = smallCookieShape,
-                                            color = containerColor.copy(alpha = 0.45f),
-                                            modifier = Modifier
-                                                .size(34.dp)
-                                                .align(Alignment.BottomEnd)
-                                                .offset(x = 8.dp, y = (-6).dp)
+                                                .border(0.5.dp, searchPalette.borderSubtle, CircleShape),
+                                            contentAlignment = Alignment.Center
                                         ) {
-                                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                                Icon(
-                                                    imageVector = RhythmIcons.Tune,
-                                                    contentDescription = null,
-                                                    tint = contentColor.copy(alpha = 0.55f),
-                                                    modifier = Modifier.size(14.dp)
-                                                )
-                                            }
+                                            Icon(
+                                                imageVector = RhythmIcons.Search,
+                                                contentDescription = null,
+                                                tint = searchPalette.mutedForeground,
+                                                modifier = Modifier.size(24.dp)
+                                            )
                                         }
-                                        Surface(
-                                            shape = cookieShape,
-                                            color = containerColor,
-                                            shadowElevation = 6.dp,
-                                            modifier = Modifier.size(96.dp)
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                                Icon(
-                                                    imageVector = RhythmIcons.Search,
-                                                    contentDescription = null,
-                                                    tint = contentColor,
-                                                    modifier = Modifier.size(44.dp)
-                                                )
-                                            }
-                                        }
+                                        Text(
+                                            text = stringResource(
+                                                if (isGoModeActive) R.string.universalsearchscreen_search_across_local_streaming
+                                                else R.string.universalsearchscreen_search_everywhere
+                                            ),
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontWeight = FontWeight.Medium,
+                                                letterSpacing = (-0.2).sp
+                                            ),
+                                            color = searchPalette.mutedForeground,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.padding(horizontal = 24.dp)
+                                        )
                                     }
-
-                                    Spacer(modifier = Modifier.height(20.dp))
-
-                                    Text(
-                                        text = stringResource(
-                                            if (isGoModeActive) R.string.universalsearchscreen_search_across_local_streaming
-                                            else R.string.universalsearchscreen_search_everywhere
-                                        ),
-                                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.padding(horizontal = 32.dp)
-                                    )
                                 }
                             }
                         }
@@ -1881,59 +1847,53 @@ fun UniversalSearchSongItem(
                     overflow = TextOverflow.Ellipsis
                 )
 
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Surface(
-                    color = if (mode == "STREAMING")
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.16f)
-                    else
-                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.16f),
-                    shape = RoundedCornerShape(999.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                if (mode == "STREAMING") {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    val rowPalette = InfinityTokens.palette()
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(
+                                if (rowPalette.isDark) Color.White.copy(alpha = 0.08f)
+                                else Color(0xFF101218).copy(alpha = 0.06f)
+                            )
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
                     ) {
-                        Icon(
-                            imageVector = if (mode == "STREAMING") MaterialSymbolIcon("cloud", filled = true) else RhythmIcons.Folder,
-                            contentDescription = null,
-                            modifier = Modifier.size(12.dp),
-                            tint = if (mode == "STREAMING")
-                                MaterialTheme.colorScheme.primary
-                            else
-                                MaterialTheme.colorScheme.secondary
-                        )
-                        Text(
-                            text = if (mode == "STREAMING") "Streaming" else "Local",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
-                            color = if (mode == "STREAMING")
-                                MaterialTheme.colorScheme.primary
-                            else
-                                MaterialTheme.colorScheme.secondary
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = MaterialSymbolIcon("cloud", filled = true),
+                                contentDescription = null,
+                                modifier = Modifier.size(11.dp),
+                                tint = rowPalette.mutedForeground
+                            )
+                            Text(
+                                text = "Streaming",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Medium
+                                ),
+                                color = rowPalette.mutedForeground
+                            )
+                        }
                     }
                 }
             }
 
-            FilledIconButton(
+            IconButton(
                 onClick = {
                     HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
                     onMoreClick()
                 },
-                modifier = Modifier
-                    .width(32.dp)
-                    .height(44.dp),
-                shape = RoundedCornerShape(50),
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+                modifier = Modifier.size(36.dp)
             ) {
                 Icon(
                     imageVector = RhythmIcons.More,
                     contentDescription = stringResource(R.string.content_desc_more_options),
-                    modifier = Modifier.size(22.dp)
+                    tint = InfinityTokens.palette().mutedForeground,
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
@@ -2032,38 +1992,38 @@ private fun SearchGridCard(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Surface(
-                color = if (item.mode == "STREAMING")
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.16f)
-                else
-                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.16f),
-                shape = RoundedCornerShape(999.dp),
-                modifier = Modifier.align(Alignment.Start)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+            if (item.mode == "STREAMING") {
+                Spacer(modifier = Modifier.height(6.dp))
+                val cardPalette = InfinityTokens.palette()
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Start)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(
+                            if (cardPalette.isDark) Color.White.copy(alpha = 0.08f)
+                            else Color(0xFF101218).copy(alpha = 0.06f)
+                        )
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
-                    Icon(
-                        imageVector = if (item.mode == "STREAMING") MaterialSymbolIcon("cloud", filled = true) else RhythmIcons.Folder,
-                        contentDescription = null,
-                        modifier = Modifier.size(12.dp),
-                        tint = if (item.mode == "STREAMING")
-                            MaterialTheme.colorScheme.primary
-                        else
-                            MaterialTheme.colorScheme.secondary
-                    )
-                    Text(
-                        text = if (item.mode == "STREAMING") "Streaming" else "Local",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
-                        color = if (item.mode == "STREAMING")
-                            MaterialTheme.colorScheme.primary
-                        else
-                            MaterialTheme.colorScheme.secondary
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = MaterialSymbolIcon("cloud", filled = true),
+                            contentDescription = null,
+                            modifier = Modifier.size(11.dp),
+                            tint = cardPalette.mutedForeground
+                        )
+                        Text(
+                            text = "Streaming",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Medium
+                            ),
+                            color = cardPalette.mutedForeground
+                        )
+                    }
                 }
             }
         }
@@ -2262,12 +2222,12 @@ private fun UniversalGenreBrowseItemCard(
 
     Box(
         modifier = modifier
-            .height(108.dp)
+            .height(98.dp)
             .clip(shape)
             .background(palette.fillCard, shape)
             .background(
                 androidx.compose.ui.graphics.Brush.linearGradient(
-                    colors = listOf(accentTint.copy(alpha = 0.22f), androidx.compose.ui.graphics.Color.Transparent)
+                    colors = listOf(accentTint.copy(alpha = 0.10f), androidx.compose.ui.graphics.Color.Transparent)
                 ),
                 shape,
             )
@@ -2278,12 +2238,11 @@ private fun UniversalGenreBrowseItemCard(
             Icon(
                 imageVector = universalGenreIconFor(genre),
                 contentDescription = null,
-                tint = accentTint.copy(alpha = 0.14f),
+                tint = palette.foreground.copy(alpha = 0.09f),
                 modifier = Modifier
-                    .size(84.dp)
-                    .align(Alignment.BottomEnd)
-                    .offset(x = 18.dp, y = 18.dp)
-                    .graphicsLayer { rotationZ = -16f }
+                    .size(38.dp)
+                    .align(Alignment.TopEnd)
+                    .padding(top = 12.dp, end = 12.dp)
             )
 
             Column(

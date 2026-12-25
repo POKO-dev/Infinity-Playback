@@ -23,8 +23,8 @@ class MusicHapticsTapProcessor(
     private val controller: MusicHapticsController?
 ) : RhythmAudioProcessor() {
 
-    override fun isEnabled(): Boolean =
-        controller?.shouldAnalyze() == true || OxytocinAudioTelemetry.hasObservers()
+    // Always keep the tap attached in ExoPlayer's AudioProcessorChain; parent bypasses cleanly when idle.
+    override fun isEnabled(): Boolean = true
 
     /** Always bypass DSP output path in parent so audio bytes pass through bit-identical. */
     override fun isBypassed(): Boolean = true

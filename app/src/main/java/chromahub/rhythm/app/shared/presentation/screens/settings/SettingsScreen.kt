@@ -140,9 +140,19 @@ import chromahub.rhythm.app.shared.presentation.components.common.CollapsibleHea
 import chromahub.rhythm.app.ui.utils.LazyListStateSaver
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySwitch
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityHapticKind
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinIcons
 import chromahub.rhythm.app.shared.presentation.infinity.performInfinityHaptic
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import chromahub.rhythm.app.ui.LocalMiniPlayerPadding
 import chromahub.rhythm.app.shared.data.model.AppSettings
 import chromahub.rhythm.app.features.local.presentation.components.settings.LanguageSwitcherBottomSheet
@@ -279,267 +289,428 @@ fun SettingsScreen(
         searchSettings(searchQuery, searchIndex) 
     }
     val isSearchActive = searchQuery.isNotEmpty()
+    var isGridMode by rememberSaveable { mutableStateOf(true) }
+    val horizontalPad = if (isTablet) 28.dp else 18.dp
+    val lazyListState = scrollState ?: rememberSaveable(
+        saver = LazyListStateSaver
+    ) {
+        LazyListState()
+    }
+    val showCollapsedTitle by remember {
+        derivedStateOf {
+            lazyListState.firstVisibleItemIndex > 0 || lazyListState.firstVisibleItemScrollOffset > 88
+        }
+    }
+
+    val settingGroups = listOf(
+        // 1. Look & Feel
+        SettingGroup(
+            title = context.getString(R.string.settings_section_appearance),
+            items = buildList {
+                add(SettingItem(RhythmIcons.Palette, context.getString(R.string.settings_theme_customization), context.getString(R.string.settings_theme_customization_desc), palette = SettingsPalettes.Purple, onClick = { onNavigateTo(SettingsRoutes.THEME_CUSTOMIZATION) }))
+                add(SettingItem(RhythmIcons.MusicNote, context.getString(R.string.settings_player_customization), context.getString(R.string.settings_player_customization_desc), palette = SettingsPalettes.SkyBlue, onClick = { onNavigateTo(SettingsRoutes.PLAYER_CUSTOMIZATION) }))
+                add(SettingItem(MaterialSymbolIcon("dock_to_bottom"), context.getString(R.string.settings_miniplayer_customization), context.getString(R.string.settings_miniplayer_customization_desc), palette = SettingsPalettes.Rose, onClick = { onNavigateTo(SettingsRoutes.MINIPLAYER_CUSTOMIZATION) }))
+                add(SettingItem(MaterialSymbolIcon("open_in_new"), context.getString(R.string.settings_external_player_customization), context.getString(R.string.settings_external_player_customization_desc), palette = SettingsPalettes.Amber, onClick = { onNavigateTo(SettingsRoutes.EXTERNAL_PLAYER_CUSTOMIZATION) }))
+                add(
+                    SettingItem(
+                        icon = MaterialSymbolIcon("pets", filled = cuteCatsEnabled),
+                        title = "Cute Cats",
+                        description = "Anime cat companion on pull-to-refresh & empty states",
+                        palette = SettingsPalettes.Rose,
+                        toggleState = cuteCatsEnabled,
+                        onToggleChange = { appSettings.setCuteCatsEnabled(it) },
+                        settingKey = "oxytocin_cute_cats_enabled"
+                    )
+                )
+            }
+        ),
+        // 2. Home & Widgets - only show in LOCAL mode
+        if (appMode == "LOCAL") SettingGroup(
+            title = context.getString(R.string.settings_section_home_widgets),
+            items = listOf(
+                SettingItem(RhythmIcons.Home, context.getString(R.string.settings_home_customization), context.getString(R.string.settings_home_customization_desc), palette = SettingsPalettes.Orange, onClick = { onNavigateTo(SettingsRoutes.HOME_SCREEN) }),
+                SettingItem(MaterialSymbolIcon("widgets"), context.getString(R.string.settings_widget), context.getString(R.string.settings_widget_desc), palette = SettingsPalettes.Cyan, onClick = { onNavigateTo(SettingsRoutes.WIDGET) })
+            )
+        ) else null,
+        // 3. Navigation & Controls
+        SettingGroup(
+            title = context.getString(R.string.settings_section_user_interface),
+            items = buildList {
+                if (appMode == "LOCAL") {
+                    add(SettingItem(
+                        RhythmIcons.Home,
+                        context.getString(R.string.settings_default_screen),
+                        if (defaultScreen == "library") context.getString(R.string.library) else context.getString(R.string.home),
+                        palette = SettingsPalettes.Amber,
+                        onClick = { showDefaultScreenDialog = true }
+                    ))
+                }
+                add(SettingItem(
+                    RhythmIcons.Public,
+                    context.getString(R.string.settings_language),
+                    context.getString(R.string.settings_language_desc),
+                    palette = SettingsPalettes.SkyBlue,
+                    onClick = { showLanguageSwitcher = true }
+                ))
+                add(SettingItem(
+                    MaterialSymbolIcon("touch_app"),
+                    context.getString(R.string.settings_haptic_feedback),
+                    context.getString(R.string.settings_haptic_feedback_desc),
+                    palette = SettingsPalettes.SkyBlue,
+                    toggleState = hapticFeedbackEnabled,
+                    onToggleChange = { appSettings.setHapticFeedbackEnabled(it) }
+                ))
+                add(SettingItem(
+                    MaterialSymbolIcon("gesture"),
+                    context.getString(R.string.settings_gestures),
+                    context.getString(R.string.settings_gestures_desc),
+                    palette = SettingsPalettes.Purple,
+                    onClick = { onNavigateTo(SettingsRoutes.GESTURES) }
+                ))
+                add(SettingItem(
+                    RhythmIcons.Search,
+                    context.getString(R.string.settings_show_keyboard_on_search_open),
+                    context.getString(R.string.settings_show_keyboard_on_search_open_desc),
+                    palette = SettingsPalettes.SkyBlue,
+                    toggleState = showKeyboardOnSearchOpen,
+                    onToggleChange = { appSettings.setShowKeyboardOnSearchOpen(it) }
+                ))
+                add(SettingItem(
+                    MaterialSymbolIcon("lightbulb"),
+                    context.getString(R.string.settings_suggestions),
+                    context.getString(R.string.settings_suggestions_desc),
+                    palette = SettingsPalettes.Amber,
+                    toggleState = showSettingsSuggestions,
+                    onToggleChange = { appSettings.setShowSettingsSuggestions(it) }
+                ))
+            }
+        ),
+        // 4. Queue & Playback
+        SettingGroup(
+            title = context.getString(R.string.settings_section_queue_playback),
+            items = buildList {
+                add(SettingItem(RhythmIcons.Queue, context.getString(R.string.settings_queue), context.getString(R.string.settings_queue_desc), palette = SettingsPalettes.SkyBlue, onClick = { onNavigateTo(SettingsRoutes.QUEUE) }))
+                add(SettingItem(RhythmIcons.Play, context.getString(R.string.settings_playback), context.getString(R.string.settings_playback_desc), palette = SettingsPalettes.Emerald, onClick = { onNavigateTo(SettingsRoutes.PLAYBACK) }))
+                add(SettingItem(RhythmIcons.AccessTime, context.getString(R.string.sleep_timer), context.getString(R.string.sleep_timer_set_control), palette = SettingsPalettes.Orange, onClick = { onNavigateTo(SettingsRoutes.SLEEP_TIMER) }))
+            }
+        ),
+        // 5. Audio & Lyrics
+        SettingGroup(
+            title = context.getString(R.string.settings_section_audio_lyrics),
+            items = buildList {
+                add(SettingItem(RhythmIcons.Equalizer, context.getString(R.string.settings_equalizer_title), context.getString(R.string.settings_equalizer_desc), palette = SettingsPalettes.Coral, onClick = { onNavigateTo(SettingsRoutes.EQUALIZER) }))
+                add(SettingItem(
+                    icon = MaterialSymbolIcon("subtitles"),
+                    title = context.getString(R.string.settings_lyrics_source),
+                    description = context.getString(R.string.playback_lyrics_priority_desc),
+                    palette = SettingsPalettes.Cyan,
+                    onClick = { onNavigateTo(SettingsRoutes.LYRICS) }
+                ))
+                add(SettingItem(
+                    icon = MaterialSymbolIcon("speed"),
+                    title = stringResource(R.string.performancesettingsscreen_performance),
+                    description = context.getString(R.string.settings_performance_desc_optimized),
+                    palette = SettingsPalettes.Lime,
+                    onClick = { onNavigateTo(SettingsRoutes.BATTERY_SAVER) }
+                ))
+            }
+        ),
+        // 6. Library & Media - only show in LOCAL mode
+        if (appMode == "LOCAL") SettingGroup(
+            title = context.getString(R.string.settings_section_library_content),
+            items = listOf(
+                SettingItem(RhythmIcons.Folder, context.getString(R.string.settings_media_scan_title), context.getString(R.string.settings_media_scan_desc), palette = SettingsPalettes.Amber, onClick = { onNavigateTo(SettingsRoutes.MEDIA_SCAN) }),
+                SettingItem(RhythmIcons.Artist, context.getString(R.string.settings_artist_parsing), context.getString(R.string.settings_artist_parsing_desc), palette = SettingsPalettes.Rose, onClick = { onNavigateTo(SettingsRoutes.ARTIST_SEPARATORS) }),
+                SettingItem(MaterialSymbolIcon("playlist_add_check_circle"), context.getString(R.string.settings_playlists_title), context.getString(R.string.settings_playlists_desc), palette = SettingsPalettes.Coral, onClick = { onNavigateTo(SettingsRoutes.PLAYLISTS) }),
+                SettingItem(RhythmIcons.Library, context.getString(R.string.settings_library_settings), context.getString(R.string.settings_library_settings_desc), palette = SettingsPalettes.Teal, onClick = { onNavigateTo(SettingsRoutes.LIBRARY_SETTINGS) })
+            )
+        ) else null,
+        // 7. Notifications & Services
+        SettingGroup(
+            title = context.getString(R.string.settings_section_notifications_services),
+            items = buildList {
+                add(SettingItem(RhythmIcons.Notifications, context.getString(R.string.settings_notifications), context.getString(R.string.settings_notifications_desc), palette = SettingsPalettes.Coral, onClick = { onNavigateTo(SettingsRoutes.NOTIFICATIONS) }))
+                add(SettingItem(MaterialSymbolIcon("hub"), context.getString(R.string.settings_api_management), context.getString(R.string.settings_api_management_desc), palette = SettingsPalettes.Slate, onClick = { onNavigateTo(SettingsRoutes.API_MANAGEMENT) }))
+            }
+        ),
+        // 8. Data & Storage
+        SettingGroup(
+            title = context.getString(R.string.settings_section_storage_data),
+            items = buildList {
+                add(SettingItem(MaterialSymbolIcon("auto_graph"), context.getString(R.string.settings_rhythm_stats), context.getString(R.string.settings_rhythm_stats_desc), palette = SettingsPalettes.Purple, onClick = { onNavigateTo(SettingsRoutes.RHYTHM_STATS) }))
+                add(SettingItem(RhythmIcons.Security, context.getString(R.string.settings_rhythm_guard), context.getString(R.string.settings_rhythm_guard_list_desc), palette = SettingsPalettes.Emerald, onClick = { onNavigateTo(SettingsRoutes.RHYTHM_GUARD) }))
+                if (appMode == "LOCAL") {
+                    add(SettingItem(MaterialSymbolIcon("download_for_offline", filled = true), "Offline & Downloads", "Cache Dynamic Covers, artwork, word-synced lyrics and metadata", palette = SettingsPalettes.Cyan, onClick = { onNavigateTo(SettingsRoutes.OFFLINE_DOWNLOADS) }))
+                    add(SettingItem(RhythmIcons.Storage, context.getString(R.string.settings_cache_management_title), context.getString(R.string.settings_cache_management_desc), palette = SettingsPalettes.Yellow, onClick = { onNavigateTo(SettingsRoutes.CACHE_MANAGEMENT) }))
+                    add(SettingItem(MaterialSymbolIcon("backup"), context.getString(R.string.settings_backup_restore_title), context.getString(R.string.settings_backup_restore_desc), palette = SettingsPalettes.Emerald, onClick = { onNavigateTo(SettingsRoutes.BACKUP_RESTORE) }))
+                }
+                add(SettingItem(MaterialSymbolIcon("smartphone", filled = true), "System & HyperOS", "Super Island focus lyrics, keep-alive, Autostart and 120Hz hint", palette = SettingsPalettes.Amber, onClick = { onNavigateTo(SettingsRoutes.HYPEROS_SYSTEM) }))
+            }
+        ),
+        // 9. Updates & Info
+        SettingGroup(
+            title = context.getString(R.string.settings_section_updates_info),
+            items = listOf(
+                SettingItem(
+                    RhythmIcons.Update,
+                    context.getString(R.string.settings_updates_title),
+                    context.getString(R.string.settings_updates_desc),
+                    palette = SettingsPalettes.SkyBlue,
+                    toggleState = updatesEnabled,
+                    onToggleChange = { enabled ->
+                        if (enabled) {
+                            if (BuildConfig.FLAVOR == "fdroid") {
+                                showFdroidWarningDialog = true
+                            } else {
+                                appSettings.setUpdatesEnabled(true)
+                            }
+                        } else {
+                            appSettings.setUpdatesEnabled(false)
+                        }
+                    },
+                    onClick = { onNavigateTo(SettingsRoutes.UPDATES) }
+                ),
+                SettingItem(RhythmIcons.Info, context.getString(R.string.settings_about_title), context.getString(R.string.settings_about_desc), palette = SettingsPalettes.Slate, onClick = { onNavigateTo(SettingsRoutes.ABOUT) })
+            )
+        ),
+        // 10. Advanced
+        SettingGroup(
+            title = context.getString(R.string.settings_section_advanced),
+            items = listOf(
+                SettingItem(RhythmIcons.BugReport, context.getString(R.string.settings_crash_log_history), context.getString(R.string.settings_crash_log_history_desc), palette = SettingsPalettes.Coral, onClick = { onNavigateTo(SettingsRoutes.CRASH_LOG_HISTORY) }),
+                SettingItem(MaterialSymbolIcon("science"), context.getString(R.string.settings_labs), context.getString(R.string.settings_labs_desc), palette = SettingsPalettes.Purple, onClick = { onNavigateTo(SettingsRoutes.LABS) })
+            )
+        )
+    ).filterNotNull()
 
     Box(modifier = Modifier.fillMaxSize().background(settingsPalette.background)) {
         InfinityAmbientHeaderGlow(
             modifier = Modifier.fillMaxWidth(),
             leftColor = if (currentSong?.artworkUri != null) trackAmbient.seamLeft else null,
             rightColor = if (currentSong?.artworkUri != null) trackAmbient.accent else null,
-            depth = 270.dp,
+            depth = 290.dp,
             peakAlpha = (0.18f + bpmPulse * 0.16f).coerceIn(0f, 0.42f),
         )
-    CollapsibleHeaderScreen(
-        title = context.getString(R.string.settings_title),
-        containerColor = Color.Transparent,
-        showBackButton = !isTablet,
-        onBackClick = {
-            if (isSearchActive) {
-                searchQuery = ""
-            } else {
-                HapticUtils.performHapticFeedback(context, hapticFeedback, HapticType.HEAVY)
-                onBackClick()
-            }
-        }
-        ,
-        headerContent = {
-            // Settings search moved into header
-            SettingsSearchBar(
-                query = searchQuery,
-                onQueryChange = { searchQuery = it },
-                modifier = Modifier
-                    .padding(horizontal = if (isTablet) 32.dp else 24.dp)
-                    .padding(top = 14.dp, bottom = 8.dp)
-            )
-        }
-    ) { modifier ->
-        val settingGroups = listOf(
-            // 1. Look & Feel
-            SettingGroup(
-                title = context.getString(R.string.settings_section_appearance),
-                items = buildList {
-                    add(SettingItem(RhythmIcons.Palette, context.getString(R.string.settings_theme_customization), context.getString(R.string.settings_theme_customization_desc), palette = SettingsPalettes.Purple, onClick = { onNavigateTo(SettingsRoutes.THEME_CUSTOMIZATION) }))
-                    add(SettingItem(RhythmIcons.MusicNote, context.getString(R.string.settings_player_customization), context.getString(R.string.settings_player_customization_desc), palette = SettingsPalettes.SkyBlue, onClick = { onNavigateTo(SettingsRoutes.PLAYER_CUSTOMIZATION) }))
-                    add(SettingItem(MaterialSymbolIcon("dock_to_bottom"), context.getString(R.string.settings_miniplayer_customization), context.getString(R.string.settings_miniplayer_customization_desc), palette = SettingsPalettes.Rose, onClick = { onNavigateTo(SettingsRoutes.MINIPLAYER_CUSTOMIZATION) }))
-                    add(SettingItem(MaterialSymbolIcon("open_in_new"), context.getString(R.string.settings_external_player_customization), context.getString(R.string.settings_external_player_customization_desc), palette = SettingsPalettes.Amber, onClick = { onNavigateTo(SettingsRoutes.EXTERNAL_PLAYER_CUSTOMIZATION) }))
-                    add(
-                        SettingItem(
-                            icon = MaterialSymbolIcon("pets", filled = cuteCatsEnabled),
-                            title = "Cute Cats",
-                            description = "Show cute anime cat companion on pull-to-refresh & empty states",
-                            palette = SettingsPalettes.Rose,
-                            toggleState = cuteCatsEnabled,
-                            onToggleChange = { appSettings.setCuteCatsEnabled(it) },
-                            settingKey = "oxytocin_cute_cats_enabled"
-                        )
-                    )
-                }
-            ),
-            // 2. Home & Widgets - only show in LOCAL mode
-            if (appMode == "LOCAL") SettingGroup(
-                title = context.getString(R.string.settings_section_home_widgets),
-                items = listOf(
-                    SettingItem(RhythmIcons.Home, context.getString(R.string.settings_home_customization), context.getString(R.string.settings_home_customization_desc), palette = SettingsPalettes.Orange, onClick = { onNavigateTo(SettingsRoutes.HOME_SCREEN) }),
-                    SettingItem(MaterialSymbolIcon("widgets"), context.getString(R.string.settings_widget), context.getString(R.string.settings_widget_desc), palette = SettingsPalettes.Cyan, onClick = { onNavigateTo(SettingsRoutes.WIDGET) })
-                )
-            ) else null,
-            // 3. Navigation & Controls
-            SettingGroup(
-                title = context.getString(R.string.settings_section_user_interface),
-                items = buildList {
-                    // Default screen only applies to local navigation (streaming has its own start screen)
-                    if (appMode == "LOCAL") {
-                        add(SettingItem(
-                            RhythmIcons.Home,
-                            context.getString(R.string.settings_default_screen),
-                            if (defaultScreen == "library") context.getString(R.string.library) else context.getString(R.string.home),
-                            palette = SettingsPalettes.Amber,
-                            onClick = { showDefaultScreenDialog = true }
-                        ))
-                    }
-                    add(SettingItem(
-                        RhythmIcons.Public,
-                        context.getString(R.string.settings_language),
-                        context.getString(R.string.settings_language_desc),
-                        palette = SettingsPalettes.SkyBlue,
-                        onClick = { showLanguageSwitcher = true }
-                    ))
-                    add(SettingItem(
-                        MaterialSymbolIcon("touch_app"), 
-                        context.getString(R.string.settings_haptic_feedback), 
-                        context.getString(R.string.settings_haptic_feedback_desc), 
-                        palette = SettingsPalettes.SkyBlue,
-                        toggleState = hapticFeedbackEnabled,
-                        onToggleChange = { appSettings.setHapticFeedbackEnabled(it) }
-                    ))
-                    add(SettingItem(
-                        MaterialSymbolIcon("gesture"),
-                        context.getString(R.string.settings_gestures),
-                        context.getString(R.string.settings_gestures_desc),
-                        palette = SettingsPalettes.Purple,
-                        onClick = { onNavigateTo(SettingsRoutes.GESTURES) }
-                    ))
-                    add(SettingItem(
-                        RhythmIcons.Search,
-                        context.getString(R.string.settings_show_keyboard_on_search_open),
-                        context.getString(R.string.settings_show_keyboard_on_search_open_desc),
-                        palette = SettingsPalettes.SkyBlue,
-                        toggleState = showKeyboardOnSearchOpen,
-                        onToggleChange = { appSettings.setShowKeyboardOnSearchOpen(it) }
-                    ))
-                    add(SettingItem(
-                        MaterialSymbolIcon("lightbulb"),
-                        context.getString(R.string.settings_suggestions),
-                        context.getString(R.string.settings_suggestions_desc),
-                        palette = SettingsPalettes.Amber,
-                        toggleState = showSettingsSuggestions,
-                        onToggleChange = { appSettings.setShowSettingsSuggestions(it) }
-                    ))
-                }
-            ),
-            // 4. Queue & Playback
-            SettingGroup(
-                title = context.getString(R.string.settings_section_queue_playback),
-                items = buildList {
-                    add(SettingItem(RhythmIcons.Queue, context.getString(R.string.settings_queue), context.getString(R.string.settings_queue_desc), palette = SettingsPalettes.SkyBlue, onClick = { onNavigateTo(SettingsRoutes.QUEUE) }))
-                    add(SettingItem(RhythmIcons.Play, context.getString(R.string.settings_playback), context.getString(R.string.settings_playback_desc), palette = SettingsPalettes.Emerald, onClick = { onNavigateTo(SettingsRoutes.PLAYBACK) }))
-                    // Sleep Timer is available in both LOCAL and STREAMING modes
-                    add(SettingItem(RhythmIcons.AccessTime, context.getString(R.string.sleep_timer), context.getString(R.string.sleep_timer_set_control), palette = SettingsPalettes.Orange, onClick = { onNavigateTo(SettingsRoutes.SLEEP_TIMER) }))
-                }
-            ),
-            // 5. Audio & Lyrics
-            SettingGroup(
-                title = context.getString(R.string.settings_section_audio_lyrics),
-                items = buildList {
-                    // Equalizer is available in both LOCAL and STREAMING modes
-                    add(SettingItem(RhythmIcons.Equalizer, context.getString(R.string.settings_equalizer_title), context.getString(R.string.settings_equalizer_desc), palette = SettingsPalettes.Coral, onClick = { onNavigateTo(SettingsRoutes.EQUALIZER) }))
-                    add(SettingItem(
-                        icon = MaterialSymbolIcon("lyrics"),
-                        title = context.getString(R.string.settings_lyrics_source),
-                        description = context.getString(R.string.playback_lyrics_priority_desc),
-                        palette = SettingsPalettes.Cyan,
-                        onClick = { onNavigateTo(SettingsRoutes.LYRICS) }
-                    ))
-                    add(SettingItem(
-                        icon = MaterialSymbolIcon("speed"),
-                        title = stringResource(R.string.performancesettingsscreen_performance),
-                        description = context.getString(R.string.settings_performance_desc_optimized),
-                        palette = SettingsPalettes.Lime,
-                        onClick = { onNavigateTo(SettingsRoutes.BATTERY_SAVER) }
-                    ))
-                }
-            ),
-            // 6. Library & Media - only show in LOCAL mode
-            if (appMode == "LOCAL") SettingGroup(
-                title = context.getString(R.string.settings_section_library_content),
-                items = listOf(
-                    SettingItem(RhythmIcons.Folder, context.getString(R.string.settings_media_scan_title), context.getString(R.string.settings_media_scan_desc), palette = SettingsPalettes.Amber, onClick = { onNavigateTo(SettingsRoutes.MEDIA_SCAN) }),
-                    SettingItem(RhythmIcons.Artist, context.getString(R.string.settings_artist_parsing), context.getString(R.string.settings_artist_parsing_desc), palette = SettingsPalettes.Rose, onClick = { onNavigateTo(SettingsRoutes.ARTIST_SEPARATORS) }),
-                    SettingItem(MaterialSymbolIcon("playlist_add_check_circle"), context.getString(R.string.settings_playlists_title), context.getString(R.string.settings_playlists_desc), palette = SettingsPalettes.Coral, onClick = { onNavigateTo(SettingsRoutes.PLAYLISTS) }),
-                    SettingItem(RhythmIcons.Library, context.getString(R.string.settings_library_settings), context.getString(R.string.settings_library_settings_desc), palette = SettingsPalettes.Teal, onClick = { onNavigateTo(SettingsRoutes.LIBRARY_SETTINGS) })
-                )
-            ) else null,
-            // 6. Notifications & Services
-            SettingGroup(
-                title = context.getString(R.string.settings_section_notifications_services),
-                items = buildList {
-                    add(SettingItem(RhythmIcons.Notifications, context.getString(R.string.settings_notifications), context.getString(R.string.settings_notifications_desc), palette = SettingsPalettes.Coral, onClick = { onNavigateTo(SettingsRoutes.NOTIFICATIONS) }))
-                    // API Management/Integrations is available in both LOCAL and STREAMING modes
-                    add(SettingItem(MaterialSymbolIcon("hub"), context.getString(R.string.settings_api_management), context.getString(R.string.settings_api_management_desc), palette = SettingsPalettes.Slate, onClick = { onNavigateTo(SettingsRoutes.API_MANAGEMENT) }))
-                }
-            ),
-            // 7. Data & Storage - split into shared and local-only items
-            SettingGroup(
-                title = context.getString(R.string.settings_section_storage_data),
-                items = buildList {
-                    // Listening Stats and Rhythm Guard are shared across LOCAL and STREAMING modes
-                    add(SettingItem(MaterialSymbolIcon("auto_graph"), context.getString(R.string.settings_rhythm_stats), context.getString(R.string.settings_rhythm_stats_desc), palette = SettingsPalettes.Purple, onClick = { onNavigateTo(SettingsRoutes.RHYTHM_STATS) }))
-                    add(SettingItem(RhythmIcons.Security, context.getString(R.string.settings_rhythm_guard), context.getString(R.string.settings_rhythm_guard_list_desc), palette = SettingsPalettes.Emerald, onClick = { onNavigateTo(SettingsRoutes.RHYTHM_GUARD) }))
-                    // Offline media, cache and backup are LOCAL-only
-                    if (appMode == "LOCAL") {
-                        add(SettingItem(MaterialSymbolIcon("download_for_offline", filled = true), "Offline & Downloads", "Cache Dynamic Covers, artwork, word-synced lyrics and metadata", palette = SettingsPalettes.Cyan, onClick = { onNavigateTo(SettingsRoutes.OFFLINE_DOWNLOADS) }))
-                        add(SettingItem(RhythmIcons.Storage, context.getString(R.string.settings_cache_management_title), context.getString(R.string.settings_cache_management_desc), palette = SettingsPalettes.Yellow, onClick = { onNavigateTo(SettingsRoutes.CACHE_MANAGEMENT) }))
-                        add(SettingItem(MaterialSymbolIcon("backup"), context.getString(R.string.settings_backup_restore_title), context.getString(R.string.settings_backup_restore_desc), palette = SettingsPalettes.Emerald, onClick = { onNavigateTo(SettingsRoutes.BACKUP_RESTORE) }))
-                    }
-                    add(SettingItem(MaterialSymbolIcon("smartphone", filled = true), "System & HyperOS", "Super Island focus lyrics, keep-alive, Autostart and 120Hz hint", palette = SettingsPalettes.Amber, onClick = { onNavigateTo(SettingsRoutes.HYPEROS_SYSTEM) }))
-                }
-            ),
-            // 8. Updates & Info
-            SettingGroup(
-                title = context.getString(R.string.settings_section_updates_info),
-                items = listOf(
-                    SettingItem(
-                        RhythmIcons.Update,
-                        context.getString(R.string.settings_updates_title),
-                        context.getString(R.string.settings_updates_desc),
-                        palette = SettingsPalettes.SkyBlue,
-                        toggleState = updatesEnabled,
-                        onToggleChange = { enabled ->
-                            if (enabled) {
-                                if (BuildConfig.FLAVOR == "fdroid") {
-                                    showFdroidWarningDialog = true
-                                } else {
-                                    appSettings.setUpdatesEnabled(true)
-                                }
-                            } else {
-                                appSettings.setUpdatesEnabled(false)
-                            }
-                        },
-                        onClick = { onNavigateTo(SettingsRoutes.UPDATES) }
-                    ),
-                    SettingItem(RhythmIcons.Info, context.getString(R.string.settings_about_title), context.getString(R.string.settings_about_desc), palette = SettingsPalettes.Slate, onClick = { onNavigateTo(SettingsRoutes.ABOUT) })
-                )
-            ),
-            // 9. Advanced
-            SettingGroup(
-                title = context.getString(R.string.settings_section_advanced),
-                items = listOf(
-                    SettingItem(RhythmIcons.BugReport, context.getString(R.string.settings_crash_log_history), context.getString(R.string.settings_crash_log_history_desc), palette = SettingsPalettes.Coral, onClick = { onNavigateTo(SettingsRoutes.CRASH_LOG_HISTORY) }),
-                    SettingItem(MaterialSymbolIcon("science"), context.getString(R.string.settings_labs), context.getString(R.string.settings_labs_desc), palette = SettingsPalettes.Purple, onClick = { onNavigateTo(SettingsRoutes.LABS) })
-                )
-            )
-        ).filterNotNull() // Filter out null groups (for streaming mode)
 
-        val lazyListState = scrollState ?: rememberSaveable(
-            saver = LazyListStateSaver
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
         ) {
-            LazyListState()
-        }
-
-        // Settings search results view
-        if (isSearchActive) {
-            SettingsSearchResults(
-                results = searchResults,
-                query = searchQuery,
-                onResultClick = { result ->
-                    SettingHighlightController.requestHighlight(
-                        settingKey = result.settingKey,
-                        title = result.title
-                    )
-                    if (result.route != null) {
-                        onNavigateTo(result.route)
-                    }
-                    searchQuery = "" // Clear search when item clicked
-                },
-                modifier = modifier
-                    .fillMaxSize()
-                    .padding(horizontal = if (isTablet) 32.dp else 24.dp)
-            )
-        } else {
-            // Main settings list (transparent so BPM-reactive header glow shines through)
-            Box(
-                modifier = modifier
-                    .fillMaxSize()
-                    .background(Color.Transparent)
+            // === Compact Glass Top Bar (Back + Collapsed Title + Grid/List Segmented Toggle) ===
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(58.dp)
+                    .padding(horizontal = horizontalPad),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                if (!isTablet) {
+                    val backInteraction = remember { MutableInteractionSource() }
+                    val backPressed by backInteraction.collectIsPressedAsState()
+                    val backScale by animateFloatAsState(
+                        targetValue = if (backPressed) InfinityMotion.PRESS_SCALE else 1f,
+                        animationSpec = InfinityMotion.fastTween(),
+                        label = "settings_back_scale"
+                    )
+                    InfinitySurface(
+                        variant = InfinitySurfaceVariant.PILL,
+                        shape = CircleShape,
+                        customTint = settingsPalette.fillCard,
+                        borderWidth = 0.5.dp,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .graphicsLayer {
+                                scaleX = backScale
+                                scaleY = backScale
+                            }
+                            .clickable(
+                                interactionSource = backInteraction,
+                                indication = null
+                            ) {
+                                if (isSearchActive) {
+                                    searchQuery = ""
+                                } else {
+                                    HapticUtils.performHapticFeedback(context, hapticFeedback, HapticType.LIGHT)
+                                    onBackClick()
+                                }
+                            }
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                            Icon(
+                                imageVector = RhythmIcons.Navigation.ArrowBack,
+                                contentDescription = stringResource(R.string.cd_back),
+                                tint = settingsPalette.foreground,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = showCollapsedTitle || isSearchActive,
+                    enter = fadeIn(InfinityMotion.fastTween()),
+                    exit = fadeOut(InfinityMotion.fastTween()),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = context.getString(R.string.settings_title),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.3).sp
+                        ),
+                        color = settingsPalette.foreground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (!(showCollapsedTitle || isSearchActive)) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+
+                // Segmented Grid / List view switcher pill
+                InfinitySurface(
+                    variant = InfinitySurfaceVariant.PILL,
+                    shape = CircleShape,
+                    customTint = settingsPalette.fillCard,
+                    borderWidth = 0.5.dp,
+                    modifier = Modifier.height(38.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        val activeSegFill = if (settingsPalette.isDark) {
+                            Color.White.copy(alpha = 0.14f)
+                        } else {
+                            Color(0xFF101218).copy(alpha = 0.10f)
+                        }
+                        listOf(true to "grid_view", false to "view_agenda").forEach { (gridTarget, iconName) ->
+                            val selected = isGridMode == gridTarget
+                            val bg by animateColorAsState(
+                                targetValue = if (selected) activeSegFill else Color.Transparent,
+                                animationSpec = InfinityMotion.fastTween(),
+                                label = "settings_view_seg_bg"
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 36.dp, height = 32.dp)
+                                    .clip(CircleShape)
+                                    .background(bg, CircleShape)
+                                    .clickable {
+                                        if (isGridMode != gridTarget) {
+                                            HapticUtils.performHapticFeedback(context, hapticFeedback, HapticType.LIGHT)
+                                            isGridMode = gridTarget
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = MaterialSymbolIcon(iconName, filled = selected),
+                                    contentDescription = if (gridTarget) "Grid view" else "List view",
+                                    tint = if (selected) settingsPalette.foreground else settingsPalette.mutedForeground,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (isSearchActive) {
+                OxytocinSettingsSearchPill(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    hint = context.getString(R.string.search_settings_hint),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = horizontalPad)
+                        .padding(top = 4.dp, bottom = 10.dp)
+                )
+                SettingsSearchResults(
+                    results = searchResults,
+                    query = searchQuery,
+                    onResultClick = { result ->
+                        SettingHighlightController.requestHighlight(
+                            settingKey = result.settingKey,
+                            title = result.title
+                        )
+                        if (result.route != null) {
+                            onNavigateTo(result.route)
+                        }
+                        searchQuery = ""
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = horizontalPad)
+                )
+            } else {
                 LazyColumn(
                     state = lazyListState,
                     contentPadding = PaddingValues(
-                        bottom = 24.dp + LocalMiniPlayerPadding.current.calculateBottomPadding()
+                        bottom = 28.dp + LocalMiniPlayerPadding.current.calculateBottomPadding()
                     ),
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = if (isTablet) 32.dp else 24.dp)
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = horizontalPad)
                 ) {
+                    // Editorial Header
+                    item(key = "settings_editorial_header") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp, bottom = 14.dp),
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = context.getString(R.string.settings_title),
+                                style = MaterialTheme.typography.headlineLarge.copy(
+                                    fontSize = 33.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.9).sp
+                                ),
+                                color = settingsPalette.foreground
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .padding(bottom = 6.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (settingsPalette.isDark) Color.White.copy(alpha = 0.08f)
+                                        else Color(0xFF101218).copy(alpha = 0.06f)
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = "Oxytocin v${BuildConfig.VERSION_NAME}",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = settingsPalette.mutedForeground
+                                )
+                            }
+                        }
+                    }
+
+                    // Frosted Inline Search Pill
+                    item(key = "settings_search_pill") {
+                        OxytocinSettingsSearchPill(
+                            query = searchQuery,
+                            onQueryChange = { searchQuery = it },
+                            hint = context.getString(R.string.search_settings_hint),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 14.dp)
+                        )
+                    }
+
                     if (showSettingsSuggestions) {
                         item(key = "settings_suggestions") {
                             SettingsTipsRow(
@@ -548,131 +719,386 @@ fun SettingsScreen(
                                 appMode = appMode,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(top = 14.dp, bottom = 2.dp)
+                                    .padding(bottom = 10.dp)
                             )
                         }
                     }
 
-                    itemsIndexed(settingGroups, key = { _, group -> "setting_${group.title}" }) { index, group ->
-                        Spacer(
-                            modifier = Modifier.height(
-                                if (index == 0 && showSettingsSuggestions) 10.dp else 28.dp
-                            )
-                        )
+                    item(key = "settings_body_mode") {
+                        AnimatedContent(
+                            targetState = isGridMode,
+                            transitionSpec = {
+                                (fadeIn(InfinityMotion.baseTween()) + scaleIn(initialScale = 0.985f, animationSpec = InfinityMotion.baseTween())) togetherWith
+                                    (fadeOut(InfinityMotion.fastTween()) + scaleOut(targetScale = 0.99f, animationSpec = InfinityMotion.fastTween()))
+                            },
+                            label = "settings_grid_list_switch"
+                        ) { gridActive ->
+                            if (gridActive) {
+                                val openRoute: (String) -> Unit = { route ->
+                                    HapticUtils.performHapticFeedback(context, hapticFeedback, HapticType.LIGHT)
+                                    onNavigateTo(route)
+                                }
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    // Top Featured Bento Duo
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        OxytocinBentoCard(
+                                            title = "Theme & Look",
+                                            subtitle = "Colors, glass & typography",
+                                            icon = RhythmIcons.Palette,
+                                            featured = true,
+                                            modifier = Modifier.weight(1f),
+                                            onClick = { openRoute(SettingsRoutes.THEME_CUSTOMIZATION) }
+                                        )
+                                        OxytocinBentoCard(
+                                            title = "Now Playing",
+                                            subtitle = "Cover, blur & layout",
+                                            icon = RhythmIcons.MusicNote,
+                                            featured = true,
+                                            modifier = Modifier.weight(1f),
+                                            onClick = { openRoute(SettingsRoutes.PLAYER_CUSTOMIZATION) }
+                                        )
+                                    }
 
-                        val materialItems = group.items.map { item ->
-                            Material3SettingsItem(
-                                icon = item.icon,
-                                palette = item.palette,
-                                settingKey = item.settingKey,
-                                settingTitle = item.title,
-                                title = { Text(item.title) },
-                                description = item.description?.let { descriptionText ->
-                                    { Text(descriptionText) }
-                                },
-                                trailingContent = when {
-                                    item.toggleState != null && item.onClick != null -> {
-                                        {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Icon(
-                                                    imageVector = MaterialSymbolIcon("arrow_forward_ios", filled = true),
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(16.dp),
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                                                )
-                                                Spacer(modifier = Modifier.width(12.dp))
-                                                Box(
-                                                    modifier = Modifier
-                                                        .width(1.dp)
-                                                        .height(20.dp)
-                                                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f))
-                                                )
-                                                Spacer(modifier = Modifier.width(12.dp))
-                                                AnimatedSwitch(
-                                                    checked = item.toggleState,
-                                                    onCheckedChange = {
-                                                        HapticUtils.performHapticFeedback(
-                                                            context,
-                                                            hapticFeedback,
-                                                            HapticType.LIGHT
-                                                        )
-                                                        item.onToggleChange?.invoke(it)
+                                    OxytocinSettingsSectionLabel("Sound & Playback")
+                                    OxytocinBentoGrid(
+                                        cards = listOf(
+                                            OxytocinBentoEntry("Audio & EQ", "Equalizer & tuning", RhythmIcons.Equalizer) { openRoute(SettingsRoutes.EQUALIZER) },
+                                            OxytocinBentoEntry("Playback", "Crossfade & engine", RhythmIcons.Play) { openRoute(SettingsRoutes.PLAYBACK) },
+                                            OxytocinBentoEntry("Lyrics & Sync", "Sources & style", MaterialSymbolIcon("subtitles")) { openRoute(SettingsRoutes.LYRICS) },
+                                            OxytocinBentoEntry("Queue", "Auto-queue & order", RhythmIcons.Queue) { openRoute(SettingsRoutes.QUEUE) },
+                                            OxytocinBentoEntry("Sleep Timer", "Auto-stop timer", RhythmIcons.AccessTime) { openRoute(SettingsRoutes.SLEEP_TIMER) },
+                                            OxytocinBentoEntry("Performance", "Smoothness & battery", MaterialSymbolIcon("speed")) { openRoute(SettingsRoutes.BATTERY_SAVER) },
+                                        )
+                                    )
+
+                                    OxytocinSettingsSectionLabel("Customize & Controls")
+                                    OxytocinBentoGrid(
+                                        cards = buildList {
+                                            add(OxytocinBentoEntry("Mini-Player", "Aura & floating bar", MaterialSymbolIcon("dock_to_bottom")) { openRoute(SettingsRoutes.MINIPLAYER_CUSTOMIZATION) })
+                                            add(OxytocinBentoEntry("External Player", "Opened audio files", MaterialSymbolIcon("open_in_new")) { openRoute(SettingsRoutes.EXTERNAL_PLAYER_CUSTOMIZATION) })
+                                            if (appMode == "LOCAL") {
+                                                add(OxytocinBentoEntry("Home Screen", "Hero & sections", RhythmIcons.Home) { openRoute(SettingsRoutes.HOME_SCREEN) })
+                                                add(OxytocinBentoEntry("Widgets", "Home screen cards", MaterialSymbolIcon("widgets")) { openRoute(SettingsRoutes.WIDGET) })
+                                            }
+                                            add(OxytocinBentoEntry("Gestures", "Swipes & shortcuts", MaterialSymbolIcon("gesture")) { openRoute(SettingsRoutes.GESTURES) })
+                                            add(OxytocinBentoEntry("Language", context.getString(R.string.settings_language_desc), RhythmIcons.Public) {
+                                                HapticUtils.performHapticFeedback(context, hapticFeedback, HapticType.LIGHT)
+                                                showLanguageSwitcher = true
+                                            })
+                                            if (appMode == "LOCAL") {
+                                                add(
+                                                    OxytocinBentoEntry(
+                                                        title = "Default Screen",
+                                                        subtitle = if (defaultScreen == "library") context.getString(R.string.library) else context.getString(R.string.home),
+                                                        icon = RhythmIcons.Home
+                                                    ) {
+                                                        HapticUtils.performHapticFeedback(context, hapticFeedback, HapticType.LIGHT)
+                                                        showDefaultScreenDialog = true
                                                     }
                                                 )
                                             }
                                         }
-                                    }
+                                    )
 
-                                    item.toggleState != null -> {
-                                        {
-                                            AnimatedSwitch(
-                                                checked = item.toggleState,
+                                    // Compact Quick Toggles Glass Card
+                                    OxytocinSettingsSectionLabel("Quick Toggles")
+                                    InfinitySurface(
+                                        variant = InfinitySurfaceVariant.CARD,
+                                        shape = RoundedCornerShape(24.dp),
+                                        customTint = settingsPalette.fillCard,
+                                        borderWidth = 0.5.dp,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                            OxytocinQuickToggleRow(
+                                                title = "Cute Cats",
+                                                subtitle = "Cat companion on refresh & empty states",
+                                                icon = MaterialSymbolIcon("pets", filled = cuteCatsEnabled),
+                                                checked = cuteCatsEnabled,
                                                 onCheckedChange = {
-                                                    HapticUtils.performHapticFeedback(
-                                                        context,
-                                                        hapticFeedback,
-                                                        HapticType.LIGHT
-                                                    )
-                                                    item.onToggleChange?.invoke(it)
+                                                    HapticUtils.performHapticFeedback(context, hapticFeedback, HapticType.LIGHT)
+                                                    appSettings.setCuteCatsEnabled(it)
+                                                }
+                                            )
+                                            OxytocinHairlineInset()
+                                            OxytocinQuickToggleRow(
+                                                title = context.getString(R.string.settings_haptic_feedback),
+                                                subtitle = "Tactile ticks across controls",
+                                                icon = MaterialSymbolIcon("touch_app"),
+                                                checked = hapticFeedbackEnabled,
+                                                onCheckedChange = {
+                                                    HapticUtils.performHapticFeedback(context, hapticFeedback, HapticType.LIGHT)
+                                                    appSettings.setHapticFeedbackEnabled(it)
+                                                }
+                                            )
+                                            OxytocinHairlineInset()
+                                            OxytocinQuickToggleRow(
+                                                title = context.getString(R.string.settings_show_keyboard_on_search_open),
+                                                subtitle = "Raise keyboard immediately in Search",
+                                                icon = RhythmIcons.Search,
+                                                checked = showKeyboardOnSearchOpen,
+                                                onCheckedChange = {
+                                                    HapticUtils.performHapticFeedback(context, hapticFeedback, HapticType.LIGHT)
+                                                    appSettings.setShowKeyboardOnSearchOpen(it)
+                                                }
+                                            )
+                                            OxytocinHairlineInset()
+                                            OxytocinQuickToggleRow(
+                                                title = context.getString(R.string.settings_suggestions),
+                                                subtitle = "Contextual tips strip at the top",
+                                                icon = MaterialSymbolIcon("lightbulb"),
+                                                checked = showSettingsSuggestions,
+                                                onCheckedChange = {
+                                                    HapticUtils.performHapticFeedback(context, hapticFeedback, HapticType.LIGHT)
+                                                    appSettings.setShowSettingsSuggestions(it)
                                                 }
                                             )
                                         }
                                     }
 
-                                    item.onClick != null -> {
-                                        {
-                                            Icon(
-                                                imageVector = MaterialSymbolIcon("arrow_forward_ios", filled = true),
-                                                contentDescription = null,
-                                                modifier = Modifier.size(18.dp),
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                                            )
+                                    OxytocinSettingsSectionLabel("Library & Storage")
+                                    OxytocinBentoGrid(
+                                        cards = buildList {
+                                            if (appMode == "LOCAL") {
+                                                add(OxytocinBentoEntry("Offline & Downloads", "Covers, art & lyrics", MaterialSymbolIcon("download_for_offline", filled = true)) { openRoute(SettingsRoutes.OFFLINE_DOWNLOADS) })
+                                                add(OxytocinBentoEntry("Media Scan", "Folders & filters", RhythmIcons.Folder) { openRoute(SettingsRoutes.MEDIA_SCAN) })
+                                                add(OxytocinBentoEntry("Artist Parsing", "Collaborator splits", RhythmIcons.Artist) { openRoute(SettingsRoutes.ARTIST_SEPARATORS) })
+                                                add(OxytocinBentoEntry("Playlists", "Import, sync & rules", MaterialSymbolIcon("playlist_add_check_circle")) { openRoute(SettingsRoutes.PLAYLISTS) })
+                                                add(OxytocinBentoEntry("Library", "Tabs & sorting", RhythmIcons.Library) { openRoute(SettingsRoutes.LIBRARY_SETTINGS) })
+                                                add(OxytocinBentoEntry("Cache & Storage", "Inspect & clear", RhythmIcons.Storage) { openRoute(SettingsRoutes.CACHE_MANAGEMENT) })
+                                                add(OxytocinBentoEntry("Backup & Restore", "Export preferences", MaterialSymbolIcon("backup")) { openRoute(SettingsRoutes.BACKUP_RESTORE) })
+                                            }
+                                            add(OxytocinBentoEntry("Listening Stats", "Play counts & recap", MaterialSymbolIcon("auto_graph")) { openRoute(SettingsRoutes.RHYTHM_STATS) })
+                                        }
+                                    )
+
+                                    OxytocinSettingsSectionLabel("System & Services")
+                                    OxytocinBentoGrid(
+                                        cards = listOf(
+                                            OxytocinBentoEntry("System & HyperOS", "Super Island & 120Hz", MaterialSymbolIcon("smartphone", filled = true)) { openRoute(SettingsRoutes.HYPEROS_SYSTEM) },
+                                            OxytocinBentoEntry("Notifications", "Media card & alerts", RhythmIcons.Notifications) { openRoute(SettingsRoutes.NOTIFICATIONS) },
+                                            OxytocinBentoEntry("Integrations", "APIs & metadata", MaterialSymbolIcon("hub")) { openRoute(SettingsRoutes.API_MANAGEMENT) },
+                                            OxytocinBentoEntry("Guard", "Privacy & diagnostics", RhythmIcons.Security) { openRoute(SettingsRoutes.RHYTHM_GUARD) },
+                                            OxytocinBentoEntry("Labs", "HDR & experiments", MaterialSymbolIcon("science")) { openRoute(SettingsRoutes.LABS) },
+                                            OxytocinBentoEntry("Crash Logs", "Recent error reports", RhythmIcons.BugReport) { openRoute(SettingsRoutes.CRASH_LOG_HISTORY) },
+                                        )
+                                    )
+
+                                    OxytocinSettingsSectionLabel("Updates & Info")
+                                    InfinitySurface(
+                                        variant = InfinitySurfaceVariant.CARD,
+                                        shape = RoundedCornerShape(24.dp),
+                                        customTint = settingsPalette.fillCard,
+                                        borderWidth = 0.5.dp,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clickable { openRoute(SettingsRoutes.UPDATES) }
+                                                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(38.dp)
+                                                        .clip(RoundedCornerShape(13.dp))
+                                                        .background(
+                                                            if (settingsPalette.isDark) Color.White.copy(alpha = 0.08f)
+                                                            else Color(0xFF101218).copy(alpha = 0.06f)
+                                                        ),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = RhythmIcons.Update,
+                                                        contentDescription = null,
+                                                        tint = settingsPalette.foreground,
+                                                        modifier = Modifier.size(20.dp)
+                                                    )
+                                                }
+                                                Spacer(modifier = Modifier.width(14.dp))
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = context.getString(R.string.settings_updates_title),
+                                                        style = MaterialTheme.typography.titleMedium.copy(
+                                                            fontSize = 15.5.sp,
+                                                            fontWeight = FontWeight.SemiBold
+                                                        ),
+                                                        color = settingsPalette.foreground
+                                                    )
+                                                    Text(
+                                                        text = "Check for Oxytocin releases",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = settingsPalette.mutedForeground
+                                                    )
+                                                }
+                                                InfinitySwitch(
+                                                    checked = updatesEnabled,
+                                                    onCheckedChange = { enabled ->
+                                                        if (enabled) {
+                                                            if (BuildConfig.FLAVOR == "fdroid") {
+                                                                showFdroidWarningDialog = true
+                                                            } else {
+                                                                appSettings.setUpdatesEnabled(true)
+                                                            }
+                                                        } else {
+                                                            appSettings.setUpdatesEnabled(false)
+                                                        }
+                                                    }
+                                                )
+                                            }
+                                            OxytocinHairlineInset()
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clickable { openRoute(SettingsRoutes.ABOUT) }
+                                                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(38.dp)
+                                                        .clip(RoundedCornerShape(13.dp))
+                                                        .background(
+                                                            if (settingsPalette.isDark) Color.White.copy(alpha = 0.08f)
+                                                            else Color(0xFF101218).copy(alpha = 0.06f)
+                                                        ),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = RhythmIcons.Info,
+                                                        contentDescription = null,
+                                                        tint = settingsPalette.foreground,
+                                                        modifier = Modifier.size(20.dp)
+                                                    )
+                                                }
+                                                Spacer(modifier = Modifier.width(14.dp))
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = context.getString(R.string.settings_about_title),
+                                                        style = MaterialTheme.typography.titleMedium.copy(
+                                                            fontSize = 15.5.sp,
+                                                            fontWeight = FontWeight.SemiBold
+                                                        ),
+                                                        color = settingsPalette.foreground
+                                                    )
+                                                    Text(
+                                                        text = "Oxytocin v${BuildConfig.VERSION_NAME} · Credits & license",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = settingsPalette.mutedForeground
+                                                    )
+                                                }
+                                                Icon(
+                                                    imageVector = MaterialSymbolIcon("chevron_right"),
+                                                    contentDescription = null,
+                                                    tint = settingsPalette.mutedForeground.copy(alpha = 0.7f),
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
                                         }
                                     }
-
-                                    else -> null
-                                },
-                                isHighlighted = false,
-                                enabled = item.enabled,
-                                onClick = when {
-                                    item.onClick != null -> {
-                                        {
-                                            HapticUtils.performHapticFeedback(
-                                                context,
-                                                hapticFeedback,
-                                                HapticType.HEAVY
-                                            )
-                                            item.onClick.invoke()
-                                        }
-                                    }
-
-                                    item.toggleState != null && item.onToggleChange != null -> {
-                                        {
-                                            HapticUtils.performHapticFeedback(
-                                                context,
-                                                hapticFeedback,
-                                                HapticType.LIGHT
-                                            )
-                                            item.onToggleChange.invoke(!item.toggleState)
-                                        }
-                                    }
-
-                                    else -> null
                                 }
-                            )
+                            } else {
+                                // Unified List Mode using rewritten Material3SettingsGroup
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    settingGroups.forEach { group ->
+                                        val materialItems = group.items.map { item ->
+                                            Material3SettingsItem(
+                                                icon = item.icon,
+                                                palette = item.palette,
+                                                settingKey = item.settingKey,
+                                                settingTitle = item.title,
+                                                title = { Text(item.title) },
+                                                description = item.description?.let { descriptionText ->
+                                                    { Text(descriptionText) }
+                                                },
+                                                trailingContent = when {
+                                                    item.toggleState != null && item.onClick != null -> {
+                                                        {
+                                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                                Icon(
+                                                                    imageVector = MaterialSymbolIcon("chevron_right"),
+                                                                    contentDescription = null,
+                                                                    modifier = Modifier.size(18.dp),
+                                                                    tint = settingsPalette.mutedForeground.copy(alpha = 0.65f)
+                                                                )
+                                                                Spacer(modifier = Modifier.width(10.dp))
+                                                                InfinitySwitch(
+                                                                    checked = item.toggleState,
+                                                                    onCheckedChange = {
+                                                                        HapticUtils.performHapticFeedback(context, hapticFeedback, HapticType.LIGHT)
+                                                                        item.onToggleChange?.invoke(it)
+                                                                    }
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                    item.toggleState != null -> {
+                                                        {
+                                                            InfinitySwitch(
+                                                                checked = item.toggleState,
+                                                                onCheckedChange = {
+                                                                    HapticUtils.performHapticFeedback(context, hapticFeedback, HapticType.LIGHT)
+                                                                    item.onToggleChange?.invoke(it)
+                                                                }
+                                                            )
+                                                        }
+                                                    }
+                                                    item.onClick != null -> {
+                                                        {
+                                                            Icon(
+                                                                imageVector = MaterialSymbolIcon("chevron_right"),
+                                                                contentDescription = null,
+                                                                modifier = Modifier.size(18.dp),
+                                                                tint = settingsPalette.mutedForeground.copy(alpha = 0.65f)
+                                                            )
+                                                        }
+                                                    }
+                                                    else -> null
+                                                },
+                                                isHighlighted = false,
+                                                enabled = item.enabled,
+                                                onClick = when {
+                                                    item.onClick != null -> {
+                                                        {
+                                                            HapticUtils.performHapticFeedback(context, hapticFeedback, HapticType.LIGHT)
+                                                            item.onClick.invoke()
+                                                        }
+                                                    }
+                                                    item.toggleState != null && item.onToggleChange != null -> {
+                                                        {
+                                                            HapticUtils.performHapticFeedback(context, hapticFeedback, HapticType.LIGHT)
+                                                            item.onToggleChange.invoke(!item.toggleState)
+                                                        }
+                                                    }
+                                                    else -> null
+                                                }
+                                            )
+                                        }
+                                        Material3SettingsGroup(
+                                            title = group.title,
+                                            items = materialItems,
+                                            containerColor = settingsPalette.fillCard
+                                        )
+                                    }
+                                }
+                            }
                         }
-
-                        Material3SettingsGroup(
-                            title = group.title,
-                            items = materialItems,
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer
-                        )
                     }
                 }
-            } // End of else branch for search
-        } // End of Column
-        
-        // Default screen selection bottom sheet
+            }
+        }
+
         if (showDefaultScreenDialog) {
             DefaultScreenDialog(
                 onDismiss = { showDefaultScreenDialog = false },
@@ -686,7 +1112,7 @@ fun SettingsScreen(
                 onDismiss = { showLanguageSwitcher = false }
             )
         }
-        
+
         if (showFdroidWarningDialog) {
             FdroidUpdateWarningDialog(
                 onDismiss = { showFdroidWarningDialog = false },
@@ -695,9 +1121,306 @@ fun SettingsScreen(
                 }
             )
         }
-        
-        // App Mode selection dialog
     }
+}
+
+private class OxytocinBentoEntry(
+    val title: String,
+    val subtitle: String,
+    val icon: Any,
+    val onClick: () -> Unit,
+)
+
+@Composable
+private fun OxytocinSettingsSectionLabel(text: String) {
+    Text(
+        text = text.uppercase(),
+        style = MaterialTheme.typography.labelMedium.copy(
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.75.sp
+        ),
+        color = InfinityTokens.palette().mutedForeground,
+        modifier = Modifier.padding(start = 6.dp, top = 12.dp, bottom = 2.dp)
+    )
+}
+
+@Composable
+private fun OxytocinHairlineInset() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 68.dp, end = 18.dp)
+            .height(0.5.dp)
+            .background(InfinityTokens.palette().dividerHairline)
+    )
+}
+
+@Composable
+private fun OxytocinBentoGrid(cards: List<OxytocinBentoEntry>) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        cards.chunked(2).forEach { pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                pair.forEach { entry ->
+                    OxytocinBentoCard(
+                        title = entry.title,
+                        subtitle = entry.subtitle,
+                        icon = entry.icon,
+                        modifier = Modifier.weight(1f),
+                        onClick = entry.onClick
+                    )
+                }
+                if (pair.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OxytocinBentoCard(
+    title: String,
+    subtitle: String,
+    icon: Any,
+    modifier: Modifier = Modifier,
+    featured: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val palette = InfinityTokens.palette()
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) InfinityMotion.PRESS_SCALE else 1f,
+        animationSpec = InfinityMotion.fastTween(),
+        label = "bento_card_scale"
+    )
+    val badgeBg = if (palette.isDark) Color.White.copy(alpha = 0.085f) else Color(0xFF101218).copy(alpha = 0.065f)
+    val ringColor = if (palette.isDark) Color.White.copy(alpha = 0.055f) else Color(0xFF101218).copy(alpha = 0.05f)
+
+    InfinitySurface(
+        variant = InfinitySurfaceVariant.CARD,
+        shape = RoundedCornerShape(24.dp),
+        customTint = palette.fillCard,
+        borderWidth = 0.5.dp,
+        modifier = modifier
+            .height(if (featured) 122.dp else 104.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick
+            )
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Subtle architectural corner arc accent
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val r = size.minDimension * if (featured) 0.58f else 0.46f
+                drawCircle(
+                    color = ringColor,
+                    radius = r,
+                    center = Offset(size.width * 0.96f, size.height * 0.08f),
+                    style = Stroke(width = 1.dp.toPx())
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Surface(
+                    modifier = Modifier.size(if (featured) 38.dp else 34.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = badgeBg,
+                    border = BorderStroke(0.5.dp, palette.borderSubtle),
+                    tonalElevation = 0.dp
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                        when (icon) {
+                            is MaterialSymbolIcon -> Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = palette.foreground.copy(alpha = 0.92f),
+                                modifier = Modifier.size(if (featured) 20.dp else 18.dp)
+                            )
+                            is ImageVector -> Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = palette.foreground.copy(alpha = 0.92f),
+                                modifier = Modifier.size(if (featured) 20.dp else 18.dp)
+                            )
+                        }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontSize = if (featured) 15.5.sp else 14.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.2).sp
+                        ),
+                        color = palette.foreground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 11.5.sp,
+                            lineHeight = 14.sp
+                        ),
+                        color = palette.mutedForeground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OxytocinQuickToggleRow(
+    title: String,
+    subtitle: String,
+    icon: MaterialSymbolIcon,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val palette = InfinityTokens.palette()
+    val badgeBg = if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color(0xFF101218).copy(alpha = 0.06f)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(horizontal = 18.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(
+            modifier = Modifier.size(38.dp),
+            shape = RoundedCornerShape(13.dp),
+            color = badgeBg,
+            border = BorderStroke(0.5.dp, palette.borderSubtle),
+            tonalElevation = 0.dp
+        ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = palette.foreground.copy(alpha = 0.92f),
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                color = palette.foreground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                color = palette.mutedForeground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        InfinitySwitch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun OxytocinSettingsSearchPill(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    hint: String,
+    modifier: Modifier = Modifier,
+) {
+    val palette = InfinityTokens.palette()
+    InfinitySurface(
+        variant = InfinitySurfaceVariant.PILL,
+        shape = CircleShape,
+        customTint = palette.fillCard,
+        borderWidth = 0.5.dp,
+        modifier = modifier.height(48.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = RhythmIcons.Search,
+                contentDescription = null,
+                tint = palette.mutedForeground,
+                modifier = Modifier.size(19.dp)
+            )
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (query.isEmpty()) {
+                    Text(
+                        text = hint,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.5.sp),
+                        color = palette.mutedForeground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    textStyle = TextStyle(
+                        color = palette.foreground,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Normal
+                    ),
+                    cursorBrush = SolidColor(palette.accent),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (query.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (palette.isDark) Color.White.copy(alpha = 0.12f)
+                            else Color(0xFF101218).copy(alpha = 0.08f)
+                        )
+                        .clickable { onQueryChange("") },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = MaterialSymbolIcon("close"),
+                        contentDescription = "Clear search",
+                        tint = palette.foreground,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -1325,7 +2048,7 @@ fun AnimatedSwitch(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    TunerAnimatedSwitch(
+    InfinitySwitch(
         checked = checked,
         onCheckedChange = onCheckedChange,
         modifier = modifier

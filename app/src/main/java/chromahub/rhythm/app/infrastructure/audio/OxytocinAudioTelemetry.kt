@@ -100,8 +100,12 @@ object OxytocinAudioTelemetry {
     private const val ONSET_FRAME_MS = 25L // 40 Hz onset envelope
     private const val ONSET_HZ = 40.0
     private const val ONSET_RING_SIZE = 240 // 6.0 seconds
-    private const val MIN_FRAMES_FOR_BPM = 96 // 2.4 seconds
-    private const val BPM_UPDATE_INTERVAL_MS = 450L
+    private const val MIN_FRAMES_FOR_BPM = 72 // 1.8 seconds
+    private const val BPM_UPDATE_INTERVAL_MS = 400L
+
+    /** Invoked on observer 0<->1 transitions or POV enabled toggles so Audio Offload yields immediately. */
+    @Volatile
+    var onAudioPipelineNeededChanged: (() -> Unit)? = null
 
     private val observerCount = AtomicInteger(0)
 
@@ -116,6 +120,7 @@ object OxytocinAudioTelemetry {
         private set
 
     fun setListenerPov(config: ListenerPovConfig) {
+        val wasEnabled = currentPov.enabled
         val clamped = config.copy(
             x = config.x.coerceIn(-1f, 1f),
             z = config.z.coerceIn(-1f, 1f),
@@ -123,10 +128,16 @@ object OxytocinAudioTelemetry {
         )
         currentPov = clamped
         _listenerPov.value = clamped
+        if (wasEnabled != clamped.enabled) {
+            onAudioPipelineNeededChanged?.invoke()
+        }
     }
 
     fun acquireObserver() {
-        observerCount.incrementAndGet()
+        val count = observerCount.incrementAndGet()
+        if (count == 1) {
+            onAudioPipelineNeededChanged?.invoke()
+        }
     }
 
     fun releaseObserver() {
@@ -135,6 +146,7 @@ object OxytocinAudioTelemetry {
             observerCount.set(0)
             resetAnalysis()
             _state.value = OxytocinAudioTelemetrySnapshot()
+            onAudioPipelineNeededChanged?.invoke()
         }
     }
 
@@ -173,6 +185,9 @@ object OxytocinAudioTelemetry {
     private var estimatedBpm = 0f
     private var bpmConfidence = 0f
     private var bpmSeeded = false
+    private val ioiRing = LongArray(6)
+    private var ioiIdx = 0
+    private var ioiCount = 0
 
     private val smoothZones = FloatArray(7)
 
@@ -228,6 +243,7 @@ object OxytocinAudioTelemetry {
         onsetRing.fill(0f)
         onsetWriteIdx = 0; onsetFilled = 0
         lastBeatMs = 0L; beatPulse = 0f
+        ioiRing.fill(0L); ioiIdx = 0; ioiCount = 0
         smoothZones.fill(0f)
         srcInitialized = false
         srcE.fill(0f)
@@ -365,12 +381,25 @@ object OxytocinAudioTelemetry {
                 fluxAccumCount = 0
                 lastOnsetSampleMs = nowMs
 
-                // Adaptive visual beat trigger driven by multi-band onset flux
-                fluxAvg = fluxAvg * 0.90 + frameFlux * 0.10
+                // Adaptive visual beat trigger + fast IOI warm-up BPM estimate
+                fluxAvg = fluxAvg * 0.88 + frameFlux * 0.12
                 val sinceBeat = nowMs - lastBeatMs
-                if (frameFlux > 0.045f && frameFlux > fluxAvg * 1.48f && sinceBeat >= 250L) {
+                if (frameFlux > 0.014f && frameFlux > fluxAvg * 1.28f && sinceBeat >= 250L) {
+                    if (lastBeatMs > 0L && sinceBeat in 280L..1200L) {
+                        ioiRing[ioiIdx] = sinceBeat
+                        ioiIdx = (ioiIdx + 1) % ioiRing.size
+                        if (ioiCount < ioiRing.size) ioiCount++
+                        if (ioiCount >= 3 && !bpmSeeded && bpmConfidence < 0.20f) {
+                            var sumIoi = 0L
+                            for (i in 0 until ioiCount) sumIoi += ioiRing[i]
+                            val avgIoi = sumIoi.toFloat() / ioiCount
+                            val warmBpm = (60_000f / avgIoi).coerceIn(68f, 176f)
+                            estimatedBpm = if (estimatedBpm <= 0f) warmBpm else estimatedBpm * 0.55f + warmBpm * 0.45f
+                            bpmConfidence = max(bpmConfidence, 0.22f)
+                        }
+                    }
                     lastBeatMs = nowMs
-                    beatPulse = (0.72f + (frameFlux / (fluxAvg.toFloat() + 0.01f) - 1.2f) * 0.25f).coerceIn(0.65f, 1f)
+                    beatPulse = (0.72f + (frameFlux / (fluxAvg.toFloat() + 0.008f) - 1.1f) * 0.25f).coerceIn(0.60f, 1f)
                 } else {
                     beatPulse = (beatPulse * 0.84f).coerceAtLeast(0f)
                 }
@@ -563,7 +592,7 @@ object OxytocinAudioTelemetry {
             seq[i] = d.toFloat()
             variance += d * d
         }
-        if (variance < 1e-4) return
+        if (variance < 1e-6) return
 
         val minLag = (ONSET_HZ * 60.0 / 176.0).roundToInt().coerceAtLeast(10) // ~14 frames
         val maxLag = (ONSET_HZ * 60.0 / 68.0).roundToInt().coerceAtMost(n / 2 - 1) // ~35 frames
@@ -612,7 +641,7 @@ object OxytocinAudioTelemetry {
 
         val avgScore = sumScore / rawScores.size
         val conf = ((bestScore - avgScore) / (bestScore + 1e-4)).toFloat().coerceIn(0f, 1f)
-        if (conf < 0.24f) return
+        if (conf < 0.12f) return
 
         // Parabolic peak interpolation around best lag for sub-frame BPM accuracy
         val bestLag = minLag + bestIdx

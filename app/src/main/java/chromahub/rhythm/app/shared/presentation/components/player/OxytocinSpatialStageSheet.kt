@@ -1,21 +1,23 @@
 /*
+ * SPDX-FileCopyrightText: 2025-2026 realidkroo (Mochy Music)
  * SPDX-FileCopyrightText: 2026 POKO-dev
  * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * 3D wireframe studio room, camera projection, and sculpted listener head adapted from
+ * Mochy Music's Audio Lab Stage (`StageRoom`, `StageDrawing`, `StageScene`).
+ * Instruments remain strictly locked where the song's mix places them; only the
+ * listener head can be moved across the room.
  */
 
 package chromahub.rhythm.app.shared.presentation.components.player
 
-import android.graphics.Paint
-import android.graphics.Typeface
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,27 +38,35 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,6 +74,8 @@ import chromahub.rhythm.app.infrastructure.audio.ListenerPovConfig
 import chromahub.rhythm.app.infrastructure.audio.OxytocinAudioTelemetry
 import chromahub.rhythm.app.infrastructure.audio.StageSourceVector
 import chromahub.rhythm.app.shared.data.model.PlaybackQualityInfo
+import chromahub.rhythm.app.shared.presentation.components.icons.Icon
+import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonSize
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonTone
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityHapticKind
@@ -75,53 +87,135 @@ import chromahub.rhythm.app.shared.presentation.infinity.OxytocinAudioQualityBad
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinIcons
 import chromahub.rhythm.app.shared.presentation.infinity.isDolbyAtmosOrSpatial
 import chromahub.rhythm.app.shared.presentation.infinity.performInfinityHaptic
-import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 
-private enum class StageCameraPreset(
-    val label: String,
-    val yawDeg: Float,
-    val pitchDeg: Float,
-) {
-    STUDIO("Studio 3D", -22f, 29f),
-    OVERHEAD("Overhead", 0f, 74f),
-    FRONT("Stage Front", 0f, 12f),
-}
+private const val DEFAULT_CAM_YAW = -28f
+private const val DEFAULT_CAM_PITCH = 24f
+private const val CAMERA_DISTANCE = 3.4f
+private const val HEAD_SIZE = 0.095f
+private const val DEFAULT_LISTENER_Y = 0.24f
 
-@Immutable
-private data class ProjectedPoint(
+private val ROOM_EDGES = arrayOf(
+    intArrayOf(0, 1), intArrayOf(1, 3), intArrayOf(3, 2), intArrayOf(2, 0),
+    intArrayOf(4, 5), intArrayOf(5, 7), intArrayOf(7, 6), intArrayOf(6, 4),
+    intArrayOf(0, 4), intArrayOf(1, 5), intArrayOf(2, 6), intArrayOf(3, 7),
+)
+
+private class StageProjected(val point: Offset, val depth: Float, val scale: Float)
+
+private class StageRoomBox(val width: Float = 8f, val depth: Float = 7f, val height: Float = 4f)
+
+private class StageMark(
+    val id: String,
     val x: Float,
     val y: Float,
-    val depth: Float,
-    val scale: Float,
+    val z: Float,
+    val label: TextLayoutResult?,
+    val level: Float,
+    val color: Color,
+    val isSubBox: Boolean,
+    val spread: Float,
 )
 
-private data class StageRenderItem(
+private class HeadPart(
+    val point: Offset,
     val depth: Float,
-    val draw: () -> Unit,
+    val radius: Float,
+    val color: Color,
 )
 
-private fun sourceAccentColor(id: String): Color = when (id) {
-    "vocals", "fc" -> Color(0xFFF8FAFC)
-    "sub", "lfe" -> Color(0xFFFF7B5F)
-    "drums" -> Color(0xFFFFD166)
-    "instr_l", "fl" -> Color(0xFF5EEAD4)
-    "instr_r", "fr" -> Color(0xFF818CF8)
-    "sl" -> Color(0xFFA78BFA)
-    "sr" -> Color(0xFF38BDF8)
-    "hl", "hr", "air" -> Color(0xFFE9C46A)
-    else -> Color(0xFFA5B4FC)
+private class LastStageFrame {
+    var view: StageRoomView? = null
+}
+
+private class StageRoomView(
+    size: Size,
+    box: StageRoomBox,
+    yawDegrees: Float,
+    pitchDegrees: Float,
+) {
+    private val unit = 1f / max(box.width, max(box.depth, box.height)) * 2f
+    val halfX = box.width / 2f * unit
+    val halfY = box.height / 2f * unit
+    val halfZ = box.depth / 2f * unit
+
+    private val yawCos = cos(Math.toRadians(yawDegrees.toDouble())).toFloat()
+    private val yawSin = sin(Math.toRadians(yawDegrees.toDouble())).toFloat()
+    private val pitchCos = cos(Math.toRadians(pitchDegrees.toDouble())).toFloat()
+    private val pitchSin = sin(Math.toRadians(pitchDegrees.toDouble())).toFloat()
+    private val center = Offset(size.width / 2f, size.height / 2f)
+
+    private val focal: Float = run {
+        val radius = sqrt(halfX * halfX + halfY * halfY + halfZ * halfZ)
+        min(size.width, size.height) / 2f * 1.06f *
+            sqrt((CAMERA_DISTANCE * CAMERA_DISTANCE - radius * radius).coerceAtLeast(0.5f)) / radius
+    }
+
+    val floorSquash = abs(pitchSin)
+
+    fun pixels(at: StageProjected, worldSize: Float): Float = focal * worldSize / at.depth
+    fun worldX(x: Float): Float = x * halfX
+    fun worldY(y: Float): Float = (y - 0.5f) * 2f * halfY
+    fun worldZ(z: Float): Float = z * halfZ
+
+    fun project(x: Float, y: Float, z: Float): StageProjected =
+        projectWorld(worldX(x), worldY(y), worldZ(z))
+
+    fun projectWorld(wx: Float, wy: Float, wz: Float): StageProjected {
+        val x1 = wx * yawCos + wz * yawSin
+        val z1 = -wx * yawSin + wz * yawCos
+        val y2 = wy * pitchCos + z1 * pitchSin
+        val z2 = -wy * pitchSin + z1 * pitchCos
+        val depth = (z2 + CAMERA_DISTANCE).coerceAtLeast(0.6f)
+        val k = focal / depth
+        return StageProjected(Offset(center.x + x1 * k, center.y - y2 * k), depth, CAMERA_DISTANCE / depth)
+    }
+
+    fun onLevel(point: Offset, y: Float): Pair<Float, Float>? {
+        val planeY = worldY(y)
+        val eye = toWorld(0f, 0f, -CAMERA_DISTANCE)
+        val dir = toWorld((point.x - center.x) / focal, -(point.y - center.y) / focal, 1f)
+        if (abs(dir[1]) < 1e-4f) return null
+        val t = (planeY - eye[1]) / dir[1]
+        if (t <= 0f) return null
+        return (eye[0] + dir[0] * t) / halfX to (eye[2] + dir[2] * t) / halfZ
+    }
+
+    fun heightPixels(x: Float, y: Float, z: Float): Float {
+        val a = project(x, y, z).point
+        val b = project(x, y + 0.5f, z).point
+        return max(1f, (a - b).getDistance() * 2f)
+    }
+
+    private fun toWorld(cx: Float, cy: Float, cz: Float): FloatArray {
+        val y1 = cy * pitchCos - cz * pitchSin
+        val z1 = cy * pitchSin + cz * pitchCos
+        val wx = cx * yawCos - z1 * yawSin
+        val wz = cx * yawSin + z1 * yawCos
+        return floatArrayOf(wx, y1, wz)
+    }
+}
+
+private fun stageSourceColor(id: String): Color = when (id) {
+    "vocals", "fc" -> Color(0xFFF2D46B)
+    "drums" -> Color(0xFFF2A46B)
+    "instr_l", "fl" -> Color(0xFF6BBAF2)
+    "instr_r", "fr" -> Color(0xFFF28BA8)
+    "air", "sl", "sr", "hl", "hr" -> Color(0xFF6BD9C4)
+    "sub", "lfe" -> Color(0xFFB98CF2)
+    else -> Color(0xFFE5E5EA)
 }
 
 /**
- * True perspective 3D acoustic dome renderer for every track:
- * - World coordinates come directly from live PCM analysis (`OxytocinAudioTelemetry.sources`)
- * - Back-to-front Z-sorted orbs with floor shadows, height stems, and beat ripples
- * - Camera presets (Studio 3D, Overhead, Stage Front) with smooth spring transitions
- * - Drag anywhere on the stage floor to shift the Listener POV avatar in real time
+ * Interactive 3D wireframe room soundstage adapted from Mochy Music's Audio Lab Stage.
+ * Instruments/channels remain strictly locked where the song's mix places them.
+ * Drag empty room space to orbit 360°; drag the listener head to shift your POV.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -136,17 +230,16 @@ fun OxytocinSpatialStageSheet(
     val pov by OxytocinAudioTelemetry.listenerPov.collectAsState()
     val isSpatialTrack = qualityInfo?.isDolbyAtmosOrSpatial() == true || telemetry.isMultichannel
 
-    var cameraPreset by remember { mutableStateOf(StageCameraPreset.STUDIO) }
-    val camYawDeg by animateFloatAsState(
-        targetValue = cameraPreset.yawDeg,
-        animationSpec = spring(dampingRatio = 0.86f, stiffness = 220f),
-        label = "stage_cam_yaw",
-    )
-    val camPitchDeg by animateFloatAsState(
-        targetValue = cameraPreset.pitchDeg,
-        animationSpec = spring(dampingRatio = 0.86f, stiffness = 220f),
-        label = "stage_cam_pitch",
-    )
+    var camYaw by rememberSaveable { mutableFloatStateOf(DEFAULT_CAM_YAW) }
+    var camPitch by rememberSaveable { mutableFloatStateOf(DEFAULT_CAM_PITCH) }
+    var listenerY by remember { mutableFloatStateOf(DEFAULT_LISTENER_Y) }
+    var draggingListener by remember { mutableStateOf(false) }
+
+    val frame = remember { LastStageFrame() }
+    val roomBox = remember(isSpatialTrack) {
+        if (isSpatialTrack) StageRoomBox(width = 9f, depth = 8f, height = 5f)
+        else StageRoomBox(width = 8f, depth = 7f, height = 4f)
+    }
 
     DisposableEffect(Unit) {
         OxytocinAudioTelemetry.acquireObserver()
@@ -155,40 +248,48 @@ fun OxytocinSpatialStageSheet(
         }
     }
 
-    var lastTickMs by remember { mutableLongStateOf(0L) }
-    val labelPaint = remember {
-        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.argb(215, 240, 244, 255)
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        }
-    }
-
     val liveSources = remember(telemetry.sources, isSpatialTrack) {
         if (telemetry.sources.isNotEmpty()) {
             telemetry.sources
         } else if (isSpatialTrack) {
             listOf(
-                StageSourceVector("fc", "Center", 0f, 0.34f, 0.78f, 0f, 0.25f),
-                StageSourceVector("lfe", "LFE", 0f, 0.10f, 0.45f, 0f, 0.55f),
-                StageSourceVector("fl", "FL", -0.68f, 0.24f, 0.62f, 0f, 0.35f),
-                StageSourceVector("fr", "FR", 0.68f, 0.24f, 0.62f, 0f, 0.35f),
-                StageSourceVector("sl", "SL", -0.82f, 0.28f, -0.14f, 0f, 0.48f),
-                StageSourceVector("sr", "SR", 0.82f, 0.28f, -0.14f, 0f, 0.48f),
-                StageSourceVector("hl", "Height L", -0.42f, 0.78f, 0.10f, 0f, 0.55f),
-                StageSourceVector("hr", "Height R", 0.42f, 0.78f, 0.10f, 0f, 0.55f),
+                StageSourceVector("fc", "Center", 0f, 0.36f, 0.78f, 0f, 0f),
+                StageSourceVector("lfe", "LFE", 0f, 0.14f, 0.48f, 0f, 0f),
+                StageSourceVector("fl", "FL", -0.68f, 0.28f, 0.62f, 0f, 0f),
+                StageSourceVector("fr", "FR", 0.68f, 0.28f, 0.62f, 0f, 0f),
+                StageSourceVector("sl", "SL", -0.82f, 0.32f, -0.14f, 0f, 0f),
+                StageSourceVector("sr", "SR", 0.82f, 0.32f, -0.14f, 0f, 0f),
+                StageSourceVector("hl", "Height L", -0.44f, 0.78f, 0.12f, 0f, 0f),
+                StageSourceVector("hr", "Height R", 0.44f, 0.78f, 0.12f, 0f, 0f),
             )
         } else {
             listOf(
-                StageSourceVector("sub", "Sub", 0f, 0.08f, 0.42f, 0f, 0.6f),
-                StageSourceVector("drums", "Drums", 0.08f, 0.22f, 0.48f, 0f, 0.32f),
-                StageSourceVector("vocals", "Vocals", 0f, 0.40f, 0.66f, 0f, 0.26f),
-                StageSourceVector("instr_l", "Inst L", -0.62f, 0.30f, 0.22f, 0f, 0.42f),
-                StageSourceVector("instr_r", "Inst R", 0.62f, 0.30f, 0.22f, 0f, 0.42f),
-                StageSourceVector("air", "Air", 0f, 0.68f, -0.34f, 0f, 0.56f),
+                StageSourceVector("sub", "Sub", 0f, 0.14f, 0.42f, 0f, 0f),
+                StageSourceVector("drums", "Drums", 0.10f, 0.26f, 0.48f, 0f, 0f),
+                StageSourceVector("vocals", "Vocals", 0f, 0.42f, 0.66f, 0f, 0f),
+                StageSourceVector("instr_l", "Left", -0.62f, 0.30f, 0.22f, 0f, 0f),
+                StageSourceVector("instr_r", "Right", 0.62f, 0.30f, 0.22f, 0f, 0f),
+                StageSourceVector("air", "Air", 0f, 0.66f, -0.34f, 0f, 0.36f),
             )
         }
     }
+
+    val textMeasurer = rememberTextMeasurer()
+    val labelStyle = remember {
+        TextStyle(
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 10.5.sp,
+            color = Color.White,
+        )
+    }
+    val measuredLabels = remember(liveSources.map { it.id to it.label }) {
+        liveSources.associate { src ->
+            src.id to textMeasurer.measure(src.label, labelStyle)
+        }
+    }
+
+    val currentPovState by rememberUpdatedState(pov)
+    val currentListenerY by rememberUpdatedState(listenerY)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -227,7 +328,7 @@ fun OxytocinSpatialStageSheet(
                             Spacer(modifier = Modifier.width(8.dp))
                         }
                         Text(
-                            text = if (isSpatialTrack) "3D Spatial Stage" else "3D Live Stage",
+                            text = if (isSpatialTrack) "3D Spatial Room" else "3D Soundstage",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = palette.foreground,
@@ -236,9 +337,9 @@ fun OxytocinSpatialStageSheet(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = if (isSpatialTrack) {
-                            "Discrete surround dome · Drag floor to shift perspective"
+                            "Orbit room · Drag your head only (channels locked)"
                         } else {
-                            "Live PCM pan & width map · Drag floor to move POV"
+                            "Orbit room · Drag your head only (mix locked)"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.mutedForeground,
@@ -249,429 +350,232 @@ fun OxytocinSpatialStageSheet(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Camera angle preset pills
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                StageCameraPreset.entries.forEach { preset ->
-                    val selected = cameraPreset == preset
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(CircleShape)
-                            .background(
-                                if (selected) palette.accent.copy(alpha = 0.22f) else palette.fillCard,
-                                CircleShape,
-                            )
-                            .border(
-                                width = if (selected) 1.dp else 0.5.dp,
-                                color = if (selected) palette.accent.copy(alpha = 0.55f) else palette.borderSubtle,
-                                shape = CircleShape,
-                            )
-                            .clickable {
-                                cameraPreset = preset
-                                performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
-                            }
-                            .padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = preset.label,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                fontSize = 11.sp,
-                            ),
-                            color = if (selected) palette.foreground else palette.mutedForeground,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // True 3D perspective stage canvas
+            // Minimalist Mochy-style 3D Wireframe Room
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(308.dp)
+                    .height(332.dp)
                     .clip(RoundedCornerShape(26.dp))
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(
-                                Color(0xFF1A2136),
-                                Color(0xFF0D101B),
-                                Color(0xFF080A11),
-                            ),
-                            radius = 700f,
-                        )
-                    )
+                    .background(Color(0xFF0A0A0C))
                     .border(
-                        BorderStroke(0.5.dp, Color.White.copy(alpha = 0.10f)),
+                        BorderStroke(0.5.dp, Color.White.copy(alpha = 0.09f)),
                         RoundedCornerShape(26.dp),
-                    )
-                    .pointerInput(camYawDeg, camPitchDeg) {
-                        detectTapGestures { pos ->
-                            val (nx, nz) = unprojectToFloor(
-                                pos.x, pos.y,
-                                size.width.toFloat(), size.height.toFloat(),
-                                camYawDeg, camPitchDeg,
-                            )
-                            OxytocinAudioTelemetry.setListenerPov(
-                                pov.copy(enabled = true, x = nx, z = nz),
-                            )
-                            performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
-                        }
-                    }
-                    .pointerInput(camYawDeg, camPitchDeg) {
-                        detectDragGestures(
-                            onDragStart = {
-                                performInfinityHaptic(view, InfinityHapticKind.GESTURE_START)
-                            },
-                            onDrag = { change, _ ->
-                                change.consume()
-                                val (nx, nz) = unprojectToFloor(
-                                    change.position.x, change.position.y,
-                                    size.width.toFloat(), size.height.toFloat(),
-                                    camYawDeg, camPitchDeg,
-                                )
-                                val current = OxytocinAudioTelemetry.currentPov
-                                OxytocinAudioTelemetry.setListenerPov(
-                                    current.copy(enabled = true, x = nx, z = nz),
-                                )
-                                val now = System.currentTimeMillis()
-                                if (now - lastTickMs > 90L) {
-                                    lastTickMs = now
-                                    performInfinityHaptic(view, InfinityHapticKind.TICK)
-                                }
-                            },
-                        )
-                    },
+                    ),
             ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val w = size.width
-                    val h = size.height
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) {
+                            var lastTap = 0L
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val roomView = frame.view ?: return@awaitEachGesture
+                                val curPov = currentPovState
+                                val curY = currentListenerY
+                                // STRICT INSTRUMENT LOCK: only the listener head is draggable.
+                                val headScreen = roomView.project(curPov.x, curY, curPov.z).point
+                                val hitListener = (headScreen - down.position).getDistance() <= 34.dp.toPx()
+                                if (hitListener) {
+                                    draggingListener = true
+                                    performInfinityHaptic(view, InfinityHapticKind.GESTURE_START)
+                                }
 
-                    fun proj(x: Float, y: Float, z: Float): ProjectedPoint =
-                        project3D(x, y, z, camYawDeg, camPitchDeg, w, h)
+                                var dragging = false
+                                var lifting = false
+                                var grab: Pair<Float, Float>? = null
+                                var lastCentroid = Offset.Zero
+                                var liftStartY = curY
+                                var liftX = curPov.x
+                                var liftZ = curPov.z
 
-                    // Draw 3D acoustic floor concentric rings (y = 0)
-                    for (r in listOf(1.0f, 0.68f, 0.36f)) {
-                        val ringPath = Path()
-                        val segs = 48
-                        for (i in 0..segs) {
-                            val a = (i.toFloat() / segs) * (2f * PI.toFloat())
-                            val pt = proj(cos(a) * r, 0f, sin(a) * r)
-                            if (i == 0) ringPath.moveTo(pt.x, pt.y) else ringPath.lineTo(pt.x, pt.y)
-                        }
-                        drawPath(
-                            path = ringPath,
-                            color = Color.White.copy(alpha = if (r == 1f) 0.16f else 0.065f),
-                            style = Stroke(width = if (r == 1f) 1.5f else 1f),
-                        )
-                    }
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val pressed = event.changes.filter { it.pressed }
+                                    if (pressed.isEmpty()) break
 
-                    // Draw radial floor meridians (front, back, left, right, diagonals)
-                    for (k in 0..7) {
-                        val a = k * (PI.toFloat() / 4f)
-                        val p0 = proj(0f, 0f, 0f)
-                        val p1 = proj(cos(a), 0f, sin(a))
-                        drawLine(
-                            color = Color.White.copy(alpha = if (k % 2 == 0) 0.09f else 0.04f),
-                            start = Offset(p0.x, p0.y),
-                            end = Offset(p1.x, p1.y),
-                            strokeWidth = 1f,
-                        )
-                    }
+                                    if (pressed.size >= 2 && hitListener) {
+                                        val centroid = pressed.fold(Offset.Zero) { sum, c -> sum + c.position } /
+                                            pressed.size.toFloat()
+                                        if (!lifting) {
+                                            lifting = true
+                                            lastCentroid = centroid
+                                            liftStartY = listenerY
+                                            liftX = currentPovState.x
+                                            liftZ = currentPovState.z
+                                        }
+                                        val pxPerUnit = roomView.heightPixels(liftX, liftStartY, liftZ)
+                                        liftStartY = (liftStartY - (centroid.y - lastCentroid.y) / pxPerUnit)
+                                            .coerceIn(0.08f, 0.88f)
+                                        listenerY = liftStartY
+                                        lastCentroid = centroid
+                                        event.changes.forEach { it.consume() }
+                                        continue
+                                    }
 
-                    // Curved 3D acoustic dome arcs rising from the horizon
-                    for (meridianDeg in listOf(0f, 45f, 90f, 135f)) {
-                        val mRad = meridianDeg * (PI.toFloat() / 180f)
-                        val arcPath = Path()
-                        val steps = 28
-                        for (s in 0..steps) {
-                            val theta = (s.toFloat() / steps) * PI.toFloat()
-                            val horiz = cos(theta)
-                            val vy = sin(theta) * 0.90f
-                            val vx = horiz * cos(mRad)
-                            val vz = horiz * sin(mRad)
-                            val pt = proj(vx, vy, vz)
-                            if (s == 0) arcPath.moveTo(pt.x, pt.y) else arcPath.lineTo(pt.x, pt.y)
-                        }
-                        drawPath(
-                            path = arcPath,
-                            color = Color.White.copy(alpha = 0.055f),
-                            style = Stroke(width = 1f),
-                        )
-                    }
+                                    if (lifting) {
+                                        event.changes.forEach { it.consume() }
+                                        continue
+                                    }
 
-                    // Dashed overhead Atmos / height canopy ring
-                    if (isSpatialTrack || liveSources.any { it.y > 0.56f }) {
-                        val canopyPath = Path()
-                        val segs = 40
-                        val r = if (isSpatialTrack) 0.72f else 0.54f
-                        val cy = if (isSpatialTrack) 0.78f else 0.68f
-                        for (i in 0..segs) {
-                            val a = (i.toFloat() / segs) * (2f * PI.toFloat())
-                            val pt = proj(cos(a) * r, cy, sin(a) * r)
-                            if (i == 0) canopyPath.moveTo(pt.x, pt.y) else canopyPath.lineTo(pt.x, pt.y)
-                        }
-                        drawPath(
-                            path = canopyPath,
-                            color = Color(0xFFFFD166).copy(alpha = if (isSpatialTrack) 0.24f else 0.12f),
-                            style = Stroke(
-                                width = 1.2f,
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(9f, 7f)),
-                            ),
-                        )
-                    }
+                                    val change = pressed.first()
+                                    if (!dragging && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                                        dragging = true
+                                    }
+                                    if (!dragging) continue
 
-                    // Beat ripple ring expanding on the floor plane from bass pulse
-                    val beat = telemetry.beatPulse
-                    if (beat > 0.05f) {
-                        val rippleR = (0.28f + (1f - beat) * 0.78f).coerceIn(0.1f, 1.05f)
-                        val ripplePath = Path()
-                        for (i in 0..36) {
-                            val a = (i.toFloat() / 36f) * (2f * PI.toFloat())
-                            val pt = proj(cos(a) * rippleR, 0.005f, sin(a) * rippleR)
-                            if (i == 0) ripplePath.moveTo(pt.x, pt.y) else ripplePath.lineTo(pt.x, pt.y)
-                        }
-                        drawPath(
-                            path = ripplePath,
-                            color = palette.accent.copy(alpha = (beat * 0.42f).coerceIn(0f, 0.42f)),
-                            style = Stroke(width = 2.2f),
-                        )
-                    }
+                                    if (hitListener) {
+                                        val now = roomView.onLevel(change.position, listenerY)
+                                        if (now != null) {
+                                            val offset = grab ?: (
+                                                roomView.onLevel(down.position, listenerY)?.let {
+                                                    (currentPovState.x - it.first) to (currentPovState.z - it.second)
+                                                } ?: (0f to 0f)
+                                                ).also { grab = it }
+                                            val nx = (now.first + offset.first).coerceIn(-0.95f, 0.95f)
+                                            val nz = (now.second + offset.second).coerceIn(-0.95f, 0.95f)
+                                            OxytocinAudioTelemetry.setListenerPov(
+                                                currentPovState.copy(enabled = true, x = nx, z = nz),
+                                            )
+                                        }
+                                    } else {
+                                        val delta = change.positionChange()
+                                        camYaw = (camYaw - delta.x * 0.35f).let {
+                                            if (it > 180f) it - 360f else if (it < -180f) it + 360f else it
+                                        }
+                                        camPitch = (camPitch + delta.y * 0.30f).coerceIn(4f, 88f)
+                                    }
+                                    change.consume()
+                                }
 
-                    // Floor stage front marker glow arc
-                    val frontMarker = proj(0f, 0f, 1.0f)
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(Color.White.copy(alpha = 0.26f), Color.Transparent),
-                            center = Offset(frontMarker.x, frontMarker.y),
-                            radius = 18.dp.toPx() * frontMarker.scale,
-                        ),
-                        radius = 18.dp.toPx() * frontMarker.scale,
-                        center = Offset(frontMarker.x, frontMarker.y),
-                    )
-
-                    // Project listener + all sound sources, then render strictly back-to-front by depth!
-                    val listenerGround = proj(pov.x, 0f, pov.z)
-                    val listenerHead = proj(pov.x, 0.14f, pov.z)
-
-                    // Draw Listener directional hearing cone on the floor first
-                    val yawRad = ((pov.yawDeg) * PI / 180.0).toFloat()
-                    val coneLen = 0.44f
-                    val coneSpread = 0.48f
-                    val pTip = proj(pov.x, 0.01f, pov.z)
-                    val pLeft = proj(
-                        pov.x + sin(yawRad - coneSpread) * coneLen,
-                        0.01f,
-                        pov.z + cos(yawRad - coneSpread) * coneLen,
-                    )
-                    val pRight = proj(
-                        pov.x + sin(yawRad + coneSpread) * coneLen,
-                        0.01f,
-                        pov.z + cos(yawRad + coneSpread) * coneLen,
-                    )
-                    val conePath = Path().apply {
-                        moveTo(pTip.x, pTip.y)
-                        lineTo(pLeft.x, pLeft.y)
-                        lineTo(pRight.x, pRight.y)
-                        close()
-                    }
-                    drawPath(
-                        path = conePath,
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                (if (pov.enabled) palette.accent else Color.White).copy(alpha = 0.34f),
-                                Color.Transparent,
-                            ),
-                            center = Offset(pTip.x, pTip.y),
-                            radius = maxOf(24f, hypot(pLeft.x - pTip.x, pLeft.y - pTip.y) * 1.1f),
-                        ),
-                    )
-
-                    val items = ArrayList<StageRenderItem>(liveSources.size + 1)
-
-                    liveSources.forEach { src ->
-                        val ground = proj(src.x, 0f, src.z)
-                        val orb = proj(src.x, src.y, src.z)
-                        val accent = sourceAccentColor(src.id)
-                        items.add(
-                            StageRenderItem(depth = orb.depth) {
-                                val e = src.energy.coerceIn(0f, 1f)
-                                val sc = orb.scale.coerceIn(0.62f, 1.35f)
-                                val shadowR = (9.dp.toPx() + e * 8.dp.toPx()) * ground.scale.coerceIn(0.6f, 1.3f)
-
-                                // Soft floor shadow
-                                drawOval(
-                                    color = accent.copy(alpha = 0.14f + e * 0.18f),
-                                    topLeft = Offset(ground.x - shadowR, ground.y - shadowR * 0.48f),
-                                    size = Size(shadowR * 2f, shadowR * 0.96f),
-                                )
-
-                                // Vertical elevation stem
-                                drawLine(
-                                    color = accent.copy(alpha = 0.22f + e * 0.28f),
-                                    start = Offset(ground.x, ground.y),
-                                    end = Offset(orb.x, orb.y),
-                                    strokeWidth = 1.4f * sc,
-                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 4f)),
-                                )
-
-                                // Luminous radial aura
-                                val glowR = (15.dp.toPx() + e * 22.dp.toPx() + src.spread * 6.dp.toPx()) * sc
-                                drawCircle(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            accent.copy(alpha = 0.30f + e * 0.40f),
-                                            accent.copy(alpha = 0.08f),
-                                            Color.Transparent,
-                                        ),
-                                        center = Offset(orb.x, orb.y),
-                                        radius = glowR,
-                                    ),
-                                    radius = glowR,
-                                    center = Offset(orb.x, orb.y),
-                                )
-
-                                // Specular 3D sphere orb
-                                val coreR = (6.5.dp.toPx() + e * 5.dp.toPx()) * sc
-                                drawCircle(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            Color.White.copy(alpha = 0.95f),
-                                            accent.copy(alpha = 0.92f),
-                                            accent.copy(alpha = 0.45f),
-                                        ),
-                                        center = Offset(orb.x - coreR * 0.28f, orb.y - coreR * 0.32f),
-                                        radius = coreR * 1.4f,
-                                    ),
-                                    radius = coreR,
-                                    center = Offset(orb.x, orb.y),
-                                )
-
-                                // Crisp floating source label
-                                labelPaint.textSize = (9.5.sp.toPx() * sc).coerceIn(18f, 34f)
-                                labelPaint.alpha = (165 + (e * 85).roundToInt()).coerceIn(165, 250)
-                                drawContext.canvas.nativeCanvas.drawText(
-                                    src.label,
-                                    orb.x,
-                                    orb.y - coreR - 6.dp.toPx(),
-                                    labelPaint,
-                                )
+                                draggingListener = false
+                                if (!dragging && !lifting && !hitListener) {
+                                    if (down.uptimeMillis - lastTap < 320L) {
+                                        camYaw = DEFAULT_CAM_YAW
+                                        camPitch = DEFAULT_CAM_PITCH
+                                        performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
+                                    }
+                                    lastTap = down.uptimeMillis
+                                }
                             }
+                        },
+                ) {
+                    val roomView = StageRoomView(size, roomBox, camYaw, camPitch)
+                    frame.view = roomView
+
+                    val marks = liveSources.map { src ->
+                        StageMark(
+                            id = src.id,
+                            x = src.x.coerceIn(-1f, 1f),
+                            y = src.y.coerceIn(0f, 1f),
+                            z = src.z.coerceIn(-1f, 1f),
+                            label = measuredLabels[src.id],
+                            level = sqrt(src.energy.coerceIn(0f, 1f)),
+                            color = stageSourceColor(src.id),
+                            isSubBox = src.id == "sub" || src.id == "lfe",
+                            spread = if (src.id == "air") src.spread.coerceIn(0f, 0.55f) else 0f,
                         )
                     }
-
-                    // Listener POV Avatar
-                    items.add(
-                        StageRenderItem(depth = listenerHead.depth) {
-                            val sc = listenerHead.scale.coerceIn(0.68f, 1.38f)
-                            val accent = if (pov.enabled) palette.accent else Color.White.copy(alpha = 0.85f)
-                            drawLine(
-                                color = accent.copy(alpha = 0.45f),
-                                start = Offset(listenerGround.x, listenerGround.y),
-                                end = Offset(listenerHead.x, listenerHead.y),
-                                strokeWidth = 2f * sc,
-                            )
-                            val headR = 11.dp.toPx() * sc
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(accent.copy(alpha = 0.35f), Color.Transparent),
-                                    center = Offset(listenerHead.x, listenerHead.y),
-                                    radius = headR * 2.2f,
-                                ),
-                                radius = headR * 2.2f,
-                                center = Offset(listenerHead.x, listenerHead.y),
-                            )
-                            drawCircle(
-                                color = accent,
-                                radius = headR,
-                                center = Offset(listenerHead.x, listenerHead.y),
-                            )
-                            drawCircle(
-                                color = Color(0xFF0B0E17),
-                                radius = headR * 0.62f,
-                                center = Offset(listenerHead.x, listenerHead.y),
-                            )
-                            val noseTip = proj(
-                                pov.x + sin(yawRad) * 0.08f,
-                                0.14f,
-                                pov.z + cos(yawRad) * 0.08f,
-                            )
-                            drawCircle(
-                                color = Color.White,
-                                radius = 2.8.dp.toPx() * sc,
-                                center = Offset(noseTip.x, noseTip.y),
-                            )
-                        }
+                    drawMochyStage(
+                        view = roomView,
+                        marks = marks,
+                        listener = pov,
+                        listenerY = listenerY,
+                        selectedListener = draggingListener || pov.enabled,
                     )
-
-                    items.sortByDescending { it.depth }
-                    items.forEach { it.draw() }
                 }
 
-                // Minimal corner stage badge + real autocorrelation BPM pill
+                // Minimal corner badge + BPM pill
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(12.dp)
                         .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.40f), CircleShape)
-                        .border(0.5.dp, Color.White.copy(alpha = 0.08f), CircleShape)
+                        .background(Color.White.copy(alpha = 0.08f), CircleShape)
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = if (isSpatialTrack) "3D DOME · ATMOS" else "3D STAGE · LIVE",
+                        text = if (isSpatialTrack) "3D ROOM · ATMOS" else "3D ROOM · LIVE",
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, letterSpacing = 0.8.sp),
                         color = Color.White.copy(alpha = 0.78f),
                     )
                 }
 
-                val bpmText = if (telemetry.estimatedBpm >= 58f) {
-                    "${telemetry.estimatedBpm.roundToInt()} BPM"
-                } else {
-                    "Analyzing…"
-                }
-                val dotColor = when {
-                    telemetry.bpmConfidence >= 0.45f -> Color(0xFF4ADE80)
-                    telemetry.estimatedBpm >= 58f -> Color(0xFFFBBF24)
-                    else -> Color.White.copy(alpha = 0.42f)
-                }
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(12.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.40f), CircleShape)
-                        .border(0.5.dp, Color.White.copy(alpha = 0.08f), CircleShape)
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                        .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    val bpmText = if (telemetry.estimatedBpm >= 58f) {
+                        "${telemetry.estimatedBpm.roundToInt()} BPM"
+                    } else {
+                        "Analyzing…"
+                    }
+                    val dotColor = when {
+                        telemetry.bpmConfidence >= 0.40f -> Color(0xFF4ADE80)
+                        telemetry.estimatedBpm >= 58f -> Color(0xFFFBBF24)
+                        else -> Color.White.copy(alpha = 0.42f)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.08f), CircleShape)
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(5.dp)
+                                .clip(CircleShape)
+                                .background(dotColor),
+                        )
+                        Text(
+                            text = bpmText,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                fontFeatureSettings = "tnum",
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = Color.White.copy(alpha = 0.90f),
+                        )
+                    }
+
                     Box(
                         modifier = Modifier
-                            .size(5.dp)
+                            .size(30.dp)
                             .clip(CircleShape)
-                            .background(dotColor),
-                    )
-                    Text(
-                        text = bpmText,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 10.sp,
-                            fontFeatureSettings = "tnum",
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                        color = Color.White.copy(alpha = 0.90f),
-                    )
+                            .background(Color.White.copy(alpha = 0.08f), CircleShape)
+                            .clickable {
+                                camYaw = DEFAULT_CAM_YAW
+                                camPitch = DEFAULT_CAM_PITCH
+                                performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = MaterialSymbolIcon("refresh"),
+                            contentDescription = "Reset view",
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
+
+                Text(
+                    text = "Drag room to orbit · Drag head to move POV · 2 fingers to lift",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                    color = Color.White.copy(alpha = 0.42f),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             // Head rotation control using pure Oxytocin InfinitySlider
             Row(
@@ -717,7 +621,7 @@ fun OxytocinSpatialStageSheet(
                     )
                     Text(
                         text = if (isSpatialTrack) {
-                            "Stereo downmix/head-shadow shift (object XYZ is locked inside Dolby decoders)"
+                            "Head-shadow perspective shift (object XYZ stays locked by decoder)"
                         } else {
                             "Real-time balance, crossfeed, distance warmth & width"
                         },
@@ -740,6 +644,9 @@ fun OxytocinSpatialStageSheet(
 
             InfinityPillButton(
                 onClick = {
+                    listenerY = DEFAULT_LISTENER_Y
+                    camYaw = DEFAULT_CAM_YAW
+                    camPitch = DEFAULT_CAM_PITCH
                     OxytocinAudioTelemetry.setListenerPov(ListenerPovConfig(enabled = false))
                     performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
                 },
@@ -758,77 +665,220 @@ fun OxytocinSpatialStageSheet(
     }
 }
 
-private fun project3D(
-    x: Float,
-    y: Float,
-    z: Float,
-    yawDeg: Float,
-    pitchDeg: Float,
-    w: Float,
-    h: Float,
-): ProjectedPoint {
-    val yaw = (yawDeg * PI / 180.0).toFloat()
-    val pitch = (pitchDeg * PI / 180.0).toFloat()
-    val cy = cos(yaw); val sy = sin(yaw)
-    val cp = cos(pitch); val sp = sin(pitch)
+private fun DrawScope.drawMochyStage(
+    view: StageRoomView,
+    marks: List<StageMark>,
+    listener: ListenerPovConfig,
+    listenerY: Float,
+    selectedListener: Boolean,
+) {
+    drawRoomBox(view)
+    if (selectedListener) {
+        drawFloorGuides(view, listener.x, listener.z, Color.White)
+    }
+    drawHeadFacingCone(view, listener)
 
-    // Rotate around Y axis (yaw)
-    val rx = x * cy - z * sy
-    val rz0 = x * sy + z * cy
-    // Invert Z so positive Z points toward front of stage (away from viewer at -Z)
-    val wz = rz0
-    // Rotate around X axis (pitch)
-    val ry = y * cp - wz * sp
-    val depth = y * sp + wz * cp
+    val headDepth = view.project(listener.x, listenerY, listener.z).depth
+    val ordered = marks.sortedByDescending { view.project(it.x, it.y, it.z).depth }
+    var headDrawn = false
+    for (mark in ordered) {
+        if (!headDrawn && view.project(mark.x, mark.y, mark.z).depth < headDepth) {
+            drawListenerHead(view, listener, listenerY, selectedListener)
+            headDrawn = true
+        }
+        drawSourceMark(view, mark)
+    }
+    if (!headDrawn) {
+        drawListenerHead(view, listener, listenerY, selectedListener)
+    }
+}
 
-    val camDist = 3.15f
-    val fov = 2.65f
-    val denom = (camDist + depth).coerceAtLeast(0.65f)
-    val persp = fov / denom
-    val scale = minOf(w * 0.43f, h * 0.56f)
+private fun DrawScope.drawRoomBox(view: StageRoomView) {
+    val gridColor = Color.White.copy(alpha = 0.06f)
+    for (i in 0..4) {
+        val t = -1f + i * 0.5f
+        drawLine(gridColor, view.project(t, 0f, -1f).point, view.project(t, 0f, 1f).point, 1.dp.toPx())
+        drawLine(gridColor, view.project(-1f, 0f, t).point, view.project(1f, 0f, t).point, 1.dp.toPx())
+    }
+    val corners = Array(8) { i ->
+        view.project(
+            if (i and 1 == 0) -1f else 1f,
+            if (i and 4 == 0) 0f else 1f,
+            if (i and 2 == 0) -1f else 1f,
+        )
+    }
+    val farthest = corners.maxOf { it.depth }
+    for ((a, b) in ROOM_EDGES) {
+        val isBack = corners[a].depth == farthest || corners[b].depth == farthest
+        val alpha = if (isBack) 0.16f else 0.34f
+        drawLine(Color.White.copy(alpha = alpha), corners[a].point, corners[b].point, 1.dp.toPx(), cap = StrokeCap.Round)
+    }
+}
 
-    return ProjectedPoint(
-        x = w * 0.5f + rx * persp * scale,
-        y = h * 0.62f - ry * persp * scale,
-        depth = depth,
-        scale = persp,
+private fun DrawScope.drawFloorGuides(view: StageRoomView, x: Float, z: Float, color: Color) {
+    val lineColor = color.copy(alpha = 0.22f)
+    val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
+    drawLine(lineColor, view.project(-1f, 0f, z).point, view.project(1f, 0f, z).point, 1.dp.toPx(), pathEffect = dash)
+    drawLine(lineColor, view.project(x, 0f, -1f).point, view.project(x, 0f, 1f).point, 1.dp.toPx(), pathEffect = dash)
+}
+
+private fun DrawScope.drawHeadFacingCone(view: StageRoomView, listener: ListenerPovConfig) {
+    val base = Math.toRadians(listener.yawDeg.toDouble())
+    val reach = 0.56f
+    val path = Path()
+    val start = view.projectWorld(view.worldX(listener.x), view.worldY(0f), view.worldZ(listener.z)).point
+    path.moveTo(start.x, start.y)
+    for (step in -4..4) {
+        val angle = base + Math.toRadians(step * 6.0)
+        val wx = view.worldX(listener.x) + sin(angle).toFloat() * reach
+        val wz = view.worldZ(listener.z) + cos(angle).toFloat() * reach
+        val p = view.projectWorld(wx, view.worldY(0f), wz).point
+        path.lineTo(p.x, p.y)
+    }
+    path.close()
+    drawPath(
+        path = path,
+        brush = Brush.radialGradient(
+            colors = listOf(Color.White.copy(alpha = if (listener.enabled) 0.16f else 0.08f), Color.Transparent),
+            center = start,
+            radius = view.pixels(view.project(listener.x, 0f, listener.z), reach) + 1f,
+        ),
     )
 }
 
-/**
- * Finds the (x, z) floor point (y = 0) whose projected screen coordinate best matches (sx, sy)
- * via damped Gauss-Newton steps so dragging feels exact under every camera angle.
- */
-private fun unprojectToFloor(
-    sx: Float,
-    sy: Float,
-    w: Float,
-    h: Float,
-    yawDeg: Float,
-    pitchDeg: Float,
-): Pair<Float, Float> {
-    var gx = 0f
-    var gz = 0f
-    val eps = 0.02f
-    repeat(8) {
-        val p = project3D(gx, 0f, gz, yawDeg, pitchDeg, w, h)
-        val px = project3D(gx + eps, 0f, gz, yawDeg, pitchDeg, w, h)
-        val pz = project3D(gx, 0f, gz + eps, yawDeg, pitchDeg, w, h)
-        val j00 = (px.x - p.x) / eps
-        val j10 = (px.y - p.y) / eps
-        val j01 = (pz.x - p.x) / eps
-        val j11 = (pz.y - p.y) / eps
-        val det = j00 * j11 - j01 * j10
-        if (kotlin.math.abs(det) < 1e-3f) return@repeat
-        val dx = sx - p.x
-        val dy = sy - p.y
-        gx += (j11 * dx - j01 * dy) / det * 0.85f
-        gz += (-j10 * dx + j00 * dy) / det * 0.85f
+private fun DrawScope.drawSourceStem(
+    view: StageRoomView,
+    x: Float,
+    y: Float,
+    z: Float,
+    color: Color,
+    alpha: Float,
+) {
+    val top = view.project(x, y, z)
+    val floor = view.project(x, 0f, z)
+    val rx = 8.dp.toPx() * floor.scale
+    val ry = rx * (0.2f + 0.7f * view.floorSquash)
+    drawOval(
+        color = color.copy(alpha = 0.22f * alpha),
+        topLeft = Offset(floor.point.x - rx, floor.point.y - ry),
+        size = Size(rx * 2f, ry * 2f),
+    )
+    drawLine(
+        color = color.copy(alpha = 0.34f * alpha),
+        start = floor.point,
+        end = top.point,
+        strokeWidth = 1.dp.toPx(),
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())),
+    )
+}
+
+private fun DrawScope.drawSourceMark(view: StageRoomView, mark: StageMark) {
+    val p = view.project(mark.x, mark.y, mark.z)
+    drawSourceStem(view, mark.x, mark.y, mark.z, mark.color, 1f)
+
+    if (mark.spread > 0f) {
+        val left = view.project((mark.x - mark.spread).coerceIn(-1f, 1f), mark.y, mark.z).point
+        val right = view.project((mark.x + mark.spread).coerceIn(-1f, 1f), mark.y, mark.z).point
+        drawLine(mark.color.copy(alpha = 0.30f), left, right, 1.5.dp.toPx(), cap = StrokeCap.Round)
+        drawCircle(mark.color.copy(alpha = 0.55f), 2.5.dp.toPx() * p.scale, left)
+        drawCircle(mark.color.copy(alpha = 0.55f), 2.5.dp.toPx() * p.scale, right)
     }
-    val mag = hypot(gx, gz)
-    if (mag > 0.96f) {
-        gx = gx / mag * 0.96f
-        gz = gz / mag * 0.96f
+
+    val base = 6.dp.toPx() * p.scale
+    val r = base * (1f + 0.6f * mark.level)
+    val glow = r * (2.2f + 1.4f * mark.level)
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(mark.color.copy(alpha = 0.42f), Color.Transparent),
+            center = p.point,
+            radius = glow,
+        ),
+        radius = glow,
+        center = p.point,
+    )
+    if (mark.isSubBox) {
+        drawRoundRect(
+            color = mark.color,
+            topLeft = Offset(p.point.x - r, p.point.y - r),
+            size = Size(r * 2f, r * 2f),
+            cornerRadius = CornerRadius(r * 0.38f),
+        )
+    } else {
+        drawCircle(mark.color, r, p.point)
     }
-    return gx.coerceIn(-1f, 1f) to gz.coerceIn(-1f, 1f)
+    drawCircle(Color.White.copy(alpha = 0.55f), r * 0.30f, p.point + Offset(-r * 0.28f, -r * 0.28f))
+
+    mark.label?.let { label ->
+        drawText(
+            textLayoutResult = label,
+            color = Color.White.copy(alpha = 0.86f),
+            topLeft = Offset(p.point.x - label.size.width / 2f, p.point.y + r + 4.dp.toPx()),
+        )
+    }
+}
+
+private fun DrawScope.drawListenerHead(
+    view: StageRoomView,
+    listener: ListenerPovConfig,
+    listenerY: Float,
+    selected: Boolean,
+) {
+    drawSourceStem(view, listener.x, listenerY, listener.z, Color.White, 1f)
+    val cx = view.worldX(listener.x)
+    val cy = view.worldY(listenerY)
+    val cz = view.worldZ(listener.z)
+    val center = view.projectWorld(cx, cy, cz)
+    val radius = max(view.pixels(center, HEAD_SIZE), 10.dp.toPx())
+    val yaw = Math.toRadians(listener.yawDeg.toDouble())
+    val fx = sin(yaw).toFloat()
+    val fz = cos(yaw).toFloat()
+    val rx = fz
+    val rz = -fx
+
+    fun part(forward: Float, right: Float, up: Float, partRadius: Float, color: Color): HeadPart {
+        val p = view.projectWorld(
+            cx + (fx * forward + rx * right) * HEAD_SIZE,
+            cy + up * HEAD_SIZE,
+            cz + (fz * forward + rz * right) * HEAD_SIZE,
+        )
+        return HeadPart(p.point, p.depth, radius * partRadius, color)
+    }
+
+    val cup = Color(0xFFE5E5EA)
+    val parts = listOf(
+        part(0f, -1.02f, 0f, 0.36f, cup),
+        part(0f, 1.02f, 0f, 0.36f, cup),
+        part(1.02f, 0f, -0.05f, 0.20f, Color(0xFFF2C6B4)),
+        part(0.86f, -0.36f, 0.22f, 0.09f, Color(0xFF1C1C1E)),
+        part(0.86f, 0.36f, 0.22f, 0.09f, Color(0xFF1C1C1E)),
+    )
+    val (behind, front) = parts.partition { it.depth > center.depth }
+    behind.forEach { drawCircle(it.color, it.radius, it.point) }
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFFF7F7F9), Color(0xFF8E8E96)),
+            center = center.point + Offset(-radius * 0.35f, -radius * 0.4f),
+            radius = radius * 1.7f,
+        ),
+        radius = radius,
+        center = center.point,
+    )
+    front.forEach { drawCircle(it.color, it.radius, it.point) }
+
+    // Headphone band arching over the top from earcup to earcup
+    val leftCup = part(0f, -1.02f, 0.25f, 0f, cup).point
+    val rightCup = part(0f, 1.02f, 0.25f, 0f, cup).point
+    val topArc = part(0f, 0f, 1.25f, 0f, cup).point
+    val control = topArc * 2f - (leftCup + rightCup) / 2f
+    drawPath(
+        path = Path().apply {
+            moveTo(leftCup.x, leftCup.y)
+            quadraticTo(control.x, control.y, rightCup.x, rightCup.y)
+        },
+        color = Color.White.copy(alpha = 0.92f),
+        style = Stroke(max(1.5.dp.toPx(), radius * 0.16f), cap = StrokeCap.Round),
+    )
+    if (selected) {
+        drawCircle(Color.White.copy(alpha = 0.90f), radius + 5.dp.toPx(), center.point, style = Stroke(1.4.dp.toPx()))
+    }
 }

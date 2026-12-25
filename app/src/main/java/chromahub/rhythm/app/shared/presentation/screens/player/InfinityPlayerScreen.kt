@@ -71,7 +71,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -140,6 +142,8 @@ import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 
 @SuppressLint("RestrictedApi")
 @Composable
@@ -402,7 +406,7 @@ fun InfinityPlayerScreen(
                 )
             }
 
-            // === Layer 2: Artwork / Live Animated Cover (Portrait Full-Screen OR Uncropped 1:1 with Soft DstIn Dissolves) ===
+            // === Layer 2: Artwork / Live Animated Cover (Portrait Full-Screen OR Smart Tall Cover with Soft DstIn Dissolve) ===
             AnimatedVisibility(
                 visible = !lyricsVisible,
                 enter = fadeIn(InfinityMotion.baseTween()),
@@ -412,12 +416,13 @@ fun InfinityPlayerScreen(
                     .fillMaxWidth()
                     .then(
                         if (isFullScreenLiveCanvas) Modifier.fillMaxHeight()
-                        else Modifier.aspectRatio(1f)
+                        else Modifier.fillMaxHeight(0.66f)
                     ),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .clipToBounds()
                         .then(
                             if (isCleanFullScreenMode) {
                                 Modifier.clickable(
@@ -469,10 +474,11 @@ fun InfinityPlayerScreen(
                             if (!isFullScreenLiveCanvas) {
                                 drawRect(
                                     brush = Brush.verticalGradient(
-                                        0.0f to Color.Black.copy(alpha = 0.88f),
-                                        0.08f to Color.Black,
-                                        0.68f to Color.Black,
-                                        0.86f to Color.Black.copy(alpha = 0.42f),
+                                        0.0f to Color.Black,
+                                        0.06f to Color.Black,
+                                        0.60f to Color.Black,
+                                        0.82f to Color.Black.copy(alpha = 0.50f),
+                                        0.98f to Color.Transparent,
                                         1.0f to Color.Transparent,
                                     ),
                                     blendMode = BlendMode.DstIn,
@@ -510,6 +516,9 @@ fun InfinityPlayerScreen(
                         label = "np_art_switch",
                     ) { (artUri, artTitle) ->
                         if (artUri != null) {
+                            var coverIntrinsicSize by remember(artUri) {
+                                mutableStateOf(androidx.compose.ui.geometry.Size.Unspecified)
+                            }
                             AsyncImage(
                                 model = ImageRequest.Builder(context)
                                     .data(artUri)
@@ -519,12 +528,40 @@ fun InfinityPlayerScreen(
                                     .build(),
                                 contentDescription = artTitle,
                                 contentScale = if (isFullScreenLiveCanvas) ContentScale.Crop else ContentScale.Fit,
+                                onSuccess = { state ->
+                                    coverIntrinsicSize = state.painter.intrinsicSize
+                                },
                                 onError = {
                                     if (!artLoadFailed && song?.artworkUri != null && artUri != song.artworkUri) {
                                         artLoadFailed = true
                                     }
                                 },
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        if (!isFullScreenLiveCanvas &&
+                                            coverIntrinsicSize.isSpecified &&
+                                            coverIntrinsicSize.width > 0f &&
+                                            coverIntrinsicSize.height > 0f &&
+                                            size.width > 0f &&
+                                            size.height > 0f
+                                        ) {
+                                            val fitPxScale = min(
+                                                size.width / coverIntrinsicSize.width,
+                                                size.height / coverIntrinsicSize.height,
+                                            )
+                                            val cropPxScale = max(
+                                                size.width / coverIntrinsicSize.width,
+                                                size.height / coverIntrinsicSize.height,
+                                            )
+                                            val targetScale = fitPxScale + (cropPxScale - fitPxScale) * 0.68f
+                                            val maxAllowedScale = max(fitPxScale, 1.38f)
+                                            val layerScale = (min(targetScale, maxAllowedScale) / fitPxScale)
+                                                .coerceIn(1f, 2.2f)
+                                            scaleX = layerScale
+                                            scaleY = layerScale
+                                        }
+                                    },
                             )
                         } else {
                             M3ImageUtils.TrackImage(
@@ -1133,11 +1170,9 @@ fun InfinityPlayerScreen(
                                 modifier = Modifier.weight(1f),
                             )
                         } else {
-                            Icon(
-                                imageVector = MaterialSymbolIcon("lyrics", filled = true),
-                                contentDescription = null,
-                                tint = if (activePeekLyric != null) Color.White else Color.White.copy(alpha = 0.72f),
+                            OxytocinIcons.Lyrics(
                                 modifier = Modifier.size(18.dp),
+                                tint = if (activePeekLyric != null) Color.White else Color.White.copy(alpha = 0.72f),
                             )
                             MochyMiniLyricsTicker(
                                 text = activePeekLyric ?: if (lyrics?.hasLyrics() == true) "Pull to peek · Tap for lyrics" else "Lyrics",

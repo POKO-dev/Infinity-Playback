@@ -32,6 +32,7 @@ import android.os.Build
 import androidx.media3.common.TrackSelectionParameters
 import chromahub.rhythm.app.shared.data.model.AppSettings
 import android.net.Uri
+import chromahub.rhythm.app.infrastructure.audio.OxytocinAudioTelemetry
 import chromahub.rhythm.app.infrastructure.audio.RhythmBassBoostProcessor
 import chromahub.rhythm.app.infrastructure.audio.RhythmSpatializationProcessor
 import chromahub.rhythm.app.infrastructure.audio.RhythmMonoAudioProcessor
@@ -343,6 +344,9 @@ class RhythmPlayerEngine(
         if (!scope.isActive) {
             scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
         }
+        OxytocinAudioTelemetry.onAudioPipelineNeededChanged = {
+            updateTrackSelectionParameters()
+        }
 
         if (::playerA.isInitialized) {
             try {
@@ -367,7 +371,7 @@ class RhythmPlayerEngine(
         val aDownmix = SurroundDownmixAudioProcessor()
         val aRateCap = SampleRateCapAudioProcessor()
         val aDeckEq = DeckEqAudioProcessor()
-        val aHapticsTap = hapticsController?.let { MusicHapticsTapProcessor(it) }
+        val aHapticsTap = MusicHapticsTapProcessor(hapticsController)
         val aReplayGain = ReplayGainAudioProcessor()
         playerABassBoost = aBass
         playerASpatialization = aSpatial
@@ -391,7 +395,7 @@ class RhythmPlayerEngine(
         val bDownmix = SurroundDownmixAudioProcessor()
         val bRateCap = SampleRateCapAudioProcessor()
         val bDeckEq = DeckEqAudioProcessor()
-        val bHapticsTap = hapticsController?.let { MusicHapticsTapProcessor(it) }
+        val bHapticsTap = MusicHapticsTapProcessor(hapticsController)
         val bReplayGain = ReplayGainAudioProcessor()
         playerBBassBoost = bBass
         playerBSpatialization = bSpatial
@@ -1415,6 +1419,8 @@ class RhythmPlayerEngine(
         val isOffloadSupported = !isBitPerfectRouting &&
             !isOffloadDisabledByFailure &&
             !offloadFailedOnBuild &&
+            !OxytocinAudioTelemetry.hasObservers() &&
+            !OxytocinAudioTelemetry.currentPov.enabled &&
             appSettings.isAudioOffloadActive.value &&
             (!isCrossfadeEnabled && !isEqualizerEnabled && !isReplayGainEnabled &&
              !isBassBoostEnabled && !isVirtualizerEnabled && !isReverbEnabled && !isMonoAudioEnabled &&
@@ -1478,6 +1484,7 @@ class RhythmPlayerEngine(
     }
 
     fun release() {
+        OxytocinAudioTelemetry.onAudioPipelineNeededChanged = null
         setPauseAtEndOfMediaItems(false)
         transitionJob?.cancel()
         // Cancel the engine scope so long-running StateFlow collections

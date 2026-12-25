@@ -1567,22 +1567,23 @@ private fun ModernScrollableContent(
             currentFeaturedAlbums = emptyList()
             return@LaunchedEffect
         }
+        val eligibleAlbums = albums.filter { it.artworkUri != null }.ifEmpty { albums }
         val targetCount = discoverItemCount.coerceAtLeast(1)
         if (currentFeaturedAlbums.isEmpty()) {
-            currentFeaturedAlbums = albums.shuffled().take(targetCount)
+            currentFeaturedAlbums = eligibleAlbums.shuffled().take(targetCount)
         } else {
-            val albumsById = albums.associateBy { it.id }
+            val albumsById = eligibleAlbums.associateBy { it.id }
             val updated = currentFeaturedAlbums.mapNotNull { albumsById[it.id] }
-            if (updated.size < targetCount && albums.size > updated.size) {
+            if (updated.size < targetCount && eligibleAlbums.size > updated.size) {
                 val existingIds = updated.map { it.id }.toSet()
-                val remaining = albums.filter { it.id !in existingIds }.shuffled()
+                val remaining = eligibleAlbums.filter { it.id !in existingIds }.shuffled()
                 currentFeaturedAlbums = (updated + remaining).take(targetCount)
             } else if (updated.size > targetCount) {
                 currentFeaturedAlbums = updated.take(targetCount)
             } else if (updated.isNotEmpty()) {
                 currentFeaturedAlbums = updated
             } else {
-                currentFeaturedAlbums = albums.shuffled().take(targetCount)
+                currentFeaturedAlbums = eligibleAlbums.shuffled().take(targetCount)
             }
         }
     }
@@ -1594,7 +1595,7 @@ private fun ModernScrollableContent(
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 delay(45000)
-                val currentList = latestAlbums
+                val currentList = latestAlbums.filter { it.artworkUri != null }.ifEmpty { latestAlbums }
                 val targetCount = latestDiscoverItemCount.coerceAtLeast(1)
                 if (currentList.isNotEmpty()) {
                     currentFeaturedAlbums = if (currentList.size > targetCount) {
@@ -2611,13 +2612,25 @@ private fun ModernFeaturedSection(
                         applyExpressiveShape = false,
                     )
 
+                    // Dedicated protective scrim behind the white status bar clock
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    0.0f to Color.Black.copy(alpha = 0.46f),
+                                    0.24f to Color.Transparent,
+                                )
+                            ),
+                    )
+
                     if (showGradient) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(
                                     Brush.verticalGradient(
-                                        0.0f to Color.Black.copy(alpha = 0.24f),
+                                        0.0f to Color.Black.copy(alpha = 0.16f),
                                         0.38f to Color.Transparent,
                                         0.72f to Color.Black.copy(alpha = 0.56f),
                                         1.0f to Color.Transparent,

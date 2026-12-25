@@ -352,6 +352,37 @@ object OxytocinIcons {
             drawPath(rightD, color = tint)
         }
     }
+
+    /**
+     * Softly-rounded staggered horizontal lyrics lines glyph
+     * (replaces bundled Material "lyrics" symbol which renders as a flag).
+     */
+    @Composable
+    fun Lyrics(
+        modifier: Modifier = Modifier.size(20.dp),
+        tint: Color = LocalContentColor.current,
+    ) {
+        Canvas(modifier = modifier) {
+            val w = size.width
+            val h = size.height
+            val barH = h * 0.135f
+            val cr = CornerRadius(barH * 0.5f, barH * 0.5f)
+            val left = w * 0.12f
+            val specs = arrayOf(
+                Triple(0.24f, 0.76f, 0.96f),
+                Triple(0.50f, 0.54f, 1.00f),
+                Triple(0.76f, 0.66f, 0.78f),
+            )
+            for ((cyFrac, widthFrac, alphaFrac) in specs) {
+                drawRoundRect(
+                    color = tint.copy(alpha = tint.alpha * alphaFrac),
+                    topLeft = Offset(left, h * cyFrac - barH * 0.5f),
+                    size = Size(w * widthFrac, barH),
+                    cornerRadius = cr,
+                )
+            }
+        }
+    }
 }
 
 /**
