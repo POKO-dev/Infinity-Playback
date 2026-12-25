@@ -43,9 +43,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 private const val GRID_SIDE = 4
 private const val GRID_COUNT = GRID_SIDE * GRID_SIDE
@@ -67,6 +69,9 @@ data class LivingAmbientPalette(
     val accent: Color,
     val topGlare: Float,
     val grid: List<Color>,
+    val chromeTint: Color = Color(0xFF171A24),
+    val chromeBorder: Color = Color.White.copy(alpha = 0.20f),
+    val badgeTint: Color = Color(0xFF12141C).copy(alpha = 0.58f),
 ) {
     fun gridInto(out: FloatArray) {
         for (i in 0 until GRID_COUNT) {
@@ -102,30 +107,143 @@ data class LivingAmbientPalette(
                     else -> Color(0xFF282E4A)
                 }
             },
+            chromeTint = Color(0xFF1A1E2D),
+            chromeBorder = Color.White.copy(alpha = 0.20f),
+            badgeTint = Color(0xFF11131B).copy(alpha = 0.58f),
         )
     }
 }
 
-private fun vividGridTone(color: Color): Color {
+/**
+ * Protects warm skin/peach/beige tones (hues 8..42 deg with moderate saturation)
+ * from turning into garish brick-orange, turning them into velvety warm tones instead.
+ */
+private fun harmonizeMoodTone(color: Color, minL: Float, maxL: Float, satBoost: Float): Color {
     val hsl = FloatArray(3)
     ColorUtils.colorToHSL(color.toArgb(), hsl)
-    val colourful = ((hsl[1] - 0.06f) / 0.20f).coerceIn(0f, 1f)
-    hsl[1] = (hsl[1] * (1f + 0.48f * colourful) + 0.08f * colourful).coerceAtMost(0.90f)
-    hsl[2] = (0.11f + 0.42f * hsl[2]).coerceIn(0.09f, 0.50f)
+    val hue = hsl[0]
+    val rawSat = hsl[1]
+    val isWarmSkinBand = hue in 8f..42f && rawSat < 0.55f
+    if (isWarmSkinBand) {
+        hsl[1] = (rawSat * 0.78f).coerceIn(0.18f, 0.42f)
+        hsl[2] = (0.14f + hsl[2] * 0.22f).coerceIn(minL, minOf(maxL, 0.26f))
+    } else {
+        val colourful = ((rawSat - 0.06f) / 0.22f).coerceIn(0f, 1f)
+        hsl[1] = (rawSat * (satBoost + 0.16f * colourful)).coerceIn(0f, 0.74f)
+        hsl[2] = (0.10f + hsl[2] * 0.34f).coerceIn(minL, maxL)
+    }
     return Color(ColorUtils.HSLToColor(hsl))
 }
 
 private fun calmTone(color: Color, minLight: Float, maxLight: Float, saturation: Float): Color {
     val hsl = FloatArray(3)
     ColorUtils.colorToHSL(color.toArgb(), hsl)
-    hsl[1] = (hsl[1] * saturation).coerceAtMost(0.68f)
-    hsl[2] = hsl[2].coerceIn(minLight, maxLight)
+    val hue = hsl[0]
+    val isWarmSkinBand = hue in 8f..42f && hsl[1] < 0.55f
+    val capSat = if (isWarmSkinBand) 0.42f else 0.62f
+    hsl[1] = (hsl[1] * saturation).coerceAtMost(capSat)
+    hsl[2] = hsl[2].coerceIn(minLight, if (isWarmSkinBand) minOf(maxLight, 0.26f) else maxLight)
     return Color(ColorUtils.HSLToColor(hsl))
+}
+
+private fun hueDistance(a: Float, b: Float): Float {
+    val d = abs(a - b) % 360f
+    return if (d > 180f) 360f - d else d
+}
+
+private fun shiftHue(color: Color, degrees: Float, lightnessDelta: Float): Color {
+    val hsl = FloatArray(3)
+    ColorUtils.colorToHSL(color.toArgb(), hsl)
+    hsl[0] = (hsl[0] + degrees + 360f) % 360f
+    hsl[1] = hsl[1].coerceAtMost(0.62f)
+    hsl[2] = (hsl[2] + lightnessDelta).coerceIn(0.10f, 0.44f)
+    return Color(ColorUtils.HSLToColor(hsl))
+}
+
+private class LabCluster(
+    var l: Double,
+    var a: Double,
+    var b: Double,
+    var weight: Int = 0,
+)
+
+private fun perceptualLabKMeans(pixels: IntArray, k: Int = 5, iterations: Int = 8): List<Pair<Color, Int>> {
+    if (pixels.isEmpty()) return listOf(FALLBACK_BASE to 1)
+    // Sample evenly up to ~576 pixels for crisp speed on any device
+    val step = maxOf(1, pixels.size / 576)
+    val sampleCount = (pixels.size + step - 1) / step
+    val labPts = DoubleArray(sampleCount * 3)
+    val tmp = DoubleArray(3)
+    var n = 0
+    var i = 0
+    while (i < pixels.size && n < sampleCount) {
+        ColorUtils.colorToLAB(pixels[i], tmp)
+        labPts[n * 3] = tmp[0]
+        labPts[n * 3 + 1] = tmp[1]
+        labPts[n * 3 + 2] = tmp[2]
+        n++
+        i += step
+    }
+    if (n == 0) return listOf(FALLBACK_BASE to 1)
+
+    // Deterministic spread initialization
+    val clusters = Array(k) { ci ->
+        val p = ((ci * 2 + 1) * n / (k * 2)).coerceIn(0, n - 1)
+        LabCluster(labPts[p * 3], labPts[p * 3 + 1], labPts[p * 3 + 2])
+    }
+    val assign = IntArray(n)
+    val sumL = DoubleArray(k)
+    val sumA = DoubleArray(k)
+    val sumB = DoubleArray(k)
+    val counts = IntArray(k)
+
+    repeat(iterations) {
+        sumL.fill(0.0)
+        sumA.fill(0.0)
+        sumB.fill(0.0)
+        counts.fill(0)
+        for (idx in 0 until n) {
+            val l = labPts[idx * 3]
+            val a = labPts[idx * 3 + 1]
+            val b = labPts[idx * 3 + 2]
+            var best = 0
+            var bestDist = Double.MAX_VALUE
+            for (c in 0 until k) {
+                val dl = l - clusters[c].l
+                val da = a - clusters[c].a
+                val db = b - clusters[c].b
+                val d = dl * dl + da * da + db * db
+                if (d < bestDist) {
+                    bestDist = d
+                    best = c
+                }
+            }
+            assign[idx] = best
+            sumL[best] += l
+            sumA[best] += a
+            sumB[best] += b
+            counts[best]++
+        }
+        for (c in 0 until k) {
+            if (counts[c] > 0) {
+                clusters[c].l = sumL[c] / counts[c]
+                clusters[c].a = sumA[c] / counts[c]
+                clusters[c].b = sumB[c] / counts[c]
+                clusters[c].weight = counts[c]
+            }
+        }
+    }
+
+    return clusters
+        .filter { it.weight > 0 }
+        .sortedByDescending { it.weight }
+        .map { c -> Color(ColorUtils.LABToColor(c.l, c.a, c.b)) to c.weight }
+        .ifEmpty { listOf(FALLBACK_BASE to 1) }
 }
 
 fun extractLivingAmbientPalette(bitmap: Bitmap): LivingAmbientPalette {
     val scaled = if (bitmap.width > 48 || bitmap.height > 48) {
-        Bitmap.createScaledBitmap(bitmap, 32, 32, true)
+        Bitmap.createScaledBitmap(bitmap, 48, 48, true)
     } else {
         bitmap
     }
@@ -170,28 +288,78 @@ fun extractLivingAmbientPalette(bitmap: Bitmap): LivingAmbientPalette {
         return ((bright.toFloat() / n - GLARE_FROM) / (GLARE_TO - GLARE_FROM)).coerceIn(0f, 1f)
     }
 
-    val midX = w / 2
-    val seamTop = (h * 0.55f).toInt().coerceIn(0, h - 1)
-    val topBandEnd = (h * 0.25f).toInt().coerceIn(1, h)
-    val accentBottom = (h * 0.45f).toInt().coerceIn(1, h)
+    val clusters = perceptualLabKMeans(pixels, k = 5, iterations = 8)
+    val hslBuf = FloatArray(3)
+    val totalWeight = clusters.sumOf { it.second }.coerceAtLeast(1).toFloat()
 
+    // Role 1: Deep Canvas Anchor (dark moody base for crisp white text & depth)
+    val darkestCluster = clusters.minByOrNull { (c, _) ->
+        ColorUtils.colorToHSL(c.toArgb(), hslBuf)
+        hslBuf[2]
+    }?.first ?: FALLBACK_BASE
+    val deep = calmTone(darkestCluster, minLight = 0.07f, maxLight = 0.15f, saturation = 0.72f)
+
+    // Role 2: Primary Mood Glow (prominent chromatic cluster with skin/peach protection)
+    val primaryRaw = clusters.maxByOrNull { (c, weight) ->
+        ColorUtils.colorToHSL(c.toArgb(), hslBuf)
+        val prominence = weight / totalWeight
+        val chromaScore = (hslBuf[1] * 1.4f + 0.15f)
+        val midLightBonus = 1f - abs(hslBuf[2] - 0.45f).coerceAtMost(0.45f)
+        prominence * chromaScore * (0.65f + 0.5f * midLightBonus)
+    }?.first ?: darkestCluster
+    val primaryMood = harmonizeMoodTone(primaryRaw, minL = 0.16f, maxL = 0.34f, satBoost = 0.96f)
+
+    // Role 3: Secondary Depth Highlight (distinct hue >= 25 deg or lightness delta >= 0.16)
+    val primaryHsl = FloatArray(3)
+    ColorUtils.colorToHSL(primaryRaw.toArgb(), primaryHsl)
+    val secondaryCandidate = clusters.firstOrNull { (c, _) ->
+        ColorUtils.colorToHSL(c.toArgb(), hslBuf)
+        val hDist = hueDistance(hslBuf[0], primaryHsl[0])
+        val lDist = abs(hslBuf[2] - primaryHsl[2])
+        hDist >= 25f || lDist >= 0.16f
+    }?.first
+    val secondaryAccent = if (secondaryCandidate != null) {
+        harmonizeMoodTone(secondaryCandidate, minL = 0.14f, maxL = 0.36f, satBoost = 0.90f)
+    } else {
+        shiftHue(primaryMood, degrees = 22f, lightnessDelta = 0.07f)
+    }
+
+    // Role 4: Seam Bridge Tone (bottom 18% of cover artwork left/right for seamless fade)
+    val midX = w / 2
+    val seamTop = (h * 0.82f).toInt().coerceIn(0, h - 1)
+    val topBandEnd = (h * 0.25f).toInt().coerceIn(1, h)
+    val seamLeft = harmonizeMoodTone(average(0, midX.coerceAtLeast(1), seamTop, h), minL = 0.11f, maxL = 0.28f, satBoost = 0.86f)
+    val seamRight = harmonizeMoodTone(average(midX, w, seamTop, h), minL = 0.11f, maxL = 0.28f, satBoost = 0.86f)
+
+    // Build 4x4 mesh: top rows anchor to seam bridge & mood, lower rows melt into deep anchor + secondary depth
     val grid = List(GRID_COUNT) { cell ->
         val col = cell % GRID_SIDE
         val row = cell / GRID_SIDE
-        val x0 = w * col / GRID_SIDE
-        val x1 = maxOf(w * (col + 1) / GRID_SIDE, x0 + 1)
-        val y0 = h * row / GRID_SIDE
-        val y1 = maxOf(h * (row + 1) / GRID_SIDE, y0 + 1)
-        vividGridTone(average(x0, x1, y0, y1))
+        val sideBlend = col.toFloat() / (GRID_SIDE - 1).toFloat()
+        val seamBlend = lerp(seamLeft, seamRight, sideBlend)
+        when (row) {
+            0 -> lerp(seamBlend, primaryMood, 0.26f)
+            1 -> lerp(primaryMood, seamBlend, if (col % 2 == 0) 0.38f else 0.18f)
+            2 -> lerp(deep, if (col < 2) primaryMood else secondaryAccent, 0.42f)
+            else -> lerp(deep, secondaryAccent, if (col % 2 == 0) 0.24f else 0.12f)
+        }
     }
 
+    // Harmonized chrome tints so buttons, lyrics handle & badges belong to the cover
+    val chromeTint = lerp(deep, primaryMood, 0.22f)
+    val chromeBorder = lerp(Color.White, secondaryAccent, 0.30f).copy(alpha = 0.22f)
+    val badgeTint = deep.copy(alpha = 0.56f)
+
     return LivingAmbientPalette(
-        seamLeft = calmTone(average(0, midX.coerceAtLeast(1), seamTop, h), 0.14f, 0.44f, 1.1f),
-        seamRight = calmTone(average(midX, w, seamTop, h), 0.14f, 0.44f, 1.1f),
-        deep = calmTone(average(0, w, 0, h), 0.09f, 0.26f, 0.95f),
-        accent = calmTone(average(0, w, 0, accentBottom), 0.18f, 0.46f, 1.3f),
+        seamLeft = seamLeft,
+        seamRight = seamRight,
+        deep = deep,
+        accent = primaryMood,
         topGlare = glare(0, topBandEnd),
         grid = grid,
+        chromeTint = chromeTint,
+        chromeBorder = chromeBorder,
+        badgeTint = badgeTint,
     )
 }
 

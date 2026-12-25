@@ -117,7 +117,7 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
 
     LaunchedEffect(Unit) {
         if (latestVersion == null && !isChecking) {
-            updaterViewModel.checkForUpdates(force = false)
+            updaterViewModel.checkForUpdates(force = true)
         }
     }
 

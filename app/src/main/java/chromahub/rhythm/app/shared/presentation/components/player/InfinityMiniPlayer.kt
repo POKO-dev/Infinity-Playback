@@ -54,6 +54,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -72,6 +73,7 @@ import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinIcons
+import chromahub.rhythm.app.shared.presentation.infinity.infinityPress
 import chromahub.rhythm.app.shared.presentation.infinity.rememberLivingAmbientPalette
 import chromahub.rhythm.app.util.HapticType
 import chromahub.rhythm.app.util.HapticUtils
@@ -473,7 +475,53 @@ fun InfinityMiniPlayer(
             shape = cardShape,
             borderWidth = 0.5.dp,
         ) {
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(cardShape),
+            ) {
+                // Full-height feathered ambient glass progress sweep + edge-flush bottom hairline
+                val pct = progress().coerceIn(0f, 1f)
+                androidx.compose.foundation.Canvas(
+                    modifier = Modifier.matchParentSize(),
+                ) {
+                    if (pct > 0.001f) {
+                        val w = size.width
+                        val h = size.height
+                        val fillX = (w * pct).coerceIn(1f, w)
+                        val featherPx = minOf(22.dp.toPx(), fillX)
+                        val sweepColor = lerp(Color.White, glowColor, 0.35f)
+                        val sweepAlpha = if (palette.isDark) 0.11f + bpmPulse * 0.04f else 0.09f
+                        val solidEndFrac = ((fillX - featherPx) / fillX).coerceIn(0.01f, 0.98f)
+                        drawRect(
+                            brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                0.0f to sweepColor.copy(alpha = sweepAlpha * 0.65f),
+                                solidEndFrac to sweepColor.copy(alpha = sweepAlpha),
+                                1.0f to Color.Transparent,
+                                startX = 0f,
+                                endX = fillX,
+                            ),
+                            size = androidx.compose.ui.geometry.Size(fillX, h),
+                        )
+                        val lineY = h - 0.75.dp.toPx()
+                        val strokeW = 1.5.dp.toPx()
+                        drawLine(
+                            brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                0.0f to Color.Transparent,
+                                0.06f to glowColor.copy(alpha = 0.55f),
+                                0.85f to glowColor.copy(alpha = 0.78f + bpmPulse * 0.22f),
+                                1.0f to lerp(glowColor, Color.White, 0.45f).copy(alpha = 0.92f),
+                                startX = 0f,
+                                endX = fillX.coerceAtLeast(2f),
+                            ),
+                            start = androidx.compose.ui.geometry.Offset(0f, lineY),
+                            end = androidx.compose.ui.geometry.Offset(fillX, lineY),
+                            strokeWidth = strokeW,
+                            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                        )
+                    }
+                }
+
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
@@ -543,6 +591,7 @@ fun InfinityMiniPlayer(
                         Box(
                             modifier = Modifier
                                 .size(34.dp)
+                                .infinityPress(interactionSource = prevSrc, pressedScale = 0.86f)
                                 .clip(CircleShape)
                                 .clickable(
                                     interactionSource = prevSrc,
@@ -565,6 +614,7 @@ fun InfinityMiniPlayer(
                         Box(
                             modifier = Modifier
                                 .size(38.dp)
+                                .infinityPress(interactionSource = playSrc, pressedScale = 0.86f)
                                 .clip(CircleShape)
                                 .clickable(
                                     interactionSource = playSrc,
@@ -586,6 +636,7 @@ fun InfinityMiniPlayer(
                         Box(
                             modifier = Modifier
                                 .size(34.dp)
+                                .infinityPress(interactionSource = nextSrc, pressedScale = 0.86f)
                                 .clip(CircleShape)
                                 .clickable(
                                     interactionSource = nextSrc,
@@ -604,26 +655,6 @@ fun InfinityMiniPlayer(
                             )
                         }
                     }
-                }
-
-                // Luminous 2.5dp hairline progress glow along bottom inner curve
-                val pct = progress().coerceIn(0f, 1f)
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 3.dp)
-                        .height(2.5.dp)
-                        .clip(CircleShape)
-                        .background(palette.dividerHairline),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(pct)
-                            .clip(CircleShape)
-                            .background(glowColor.copy(alpha = 0.72f + bpmPulse * 0.28f)),
-                    )
                 }
             }
         }

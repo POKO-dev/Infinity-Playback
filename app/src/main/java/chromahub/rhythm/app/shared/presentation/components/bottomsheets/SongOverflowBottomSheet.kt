@@ -10,7 +10,11 @@ import android.widget.Toast
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+import chromahub.rhythm.app.shared.presentation.infinity.infinityPress
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -130,14 +134,9 @@ fun SongOverflowBottomSheet(
 
     val canEditSong = onEditSong != null && !isStreamingSong
 
-    val artworkShape = rememberExpressiveShapeFor(
-        ExpressiveShapeTarget.SONG_ART,
-        fallbackShape = RoundedCornerShape(12.dp)
-    )
-    val playButtonShape = rememberExpressiveShapeFor(
-        ExpressiveShapeTarget.PLAYER_CONTROLS,
-        fallbackShape = rememberExpressiveShape("SUNNY")
-    )
+    val palette = InfinityTokens.palette()
+    val artworkShape = RoundedCornerShape(14.dp)
+    val playButtonShape = CircleShape
 
     val songShareHandler = LocalSongShareHandler.current
     val finalOnShare = onShare ?: {
@@ -149,10 +148,10 @@ fun SongOverflowBottomSheet(
         }
     }
 
-    val primaryIconColor = MaterialTheme.colorScheme.onPrimaryContainer
-    val secondaryIconColor = MaterialTheme.colorScheme.onSecondaryContainer
-    val tertiaryIconColor = MaterialTheme.colorScheme.onTertiaryContainer
-    val errorIconColor = MaterialTheme.colorScheme.error
+    val primaryIconColor = palette.foreground.copy(alpha = 0.90f)
+    val secondaryIconColor = palette.foreground.copy(alpha = 0.80f)
+    val tertiaryIconColor = palette.accent
+    val errorIconColor = Color(0xFFFF6B6B)
 
     val actionVisibility = remember(isStreamingSong, hideDeleteAction, hideBlacklistAction) {
         SongOverflowActionPolicy.resolveVisibility(
@@ -314,11 +313,11 @@ fun SongOverflowBottomSheet(
         sheetState = sheetState,
         dragHandle = {
             BottomSheetDefaults.DragHandle(
-                color = MaterialTheme.colorScheme.primary
+                color = palette.borderSubtle
             )
         },
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = palette.fallbackSheet,
         modifier = Modifier
             .widthIn(max = 640.dp)
             .fillMaxWidth()
@@ -346,8 +345,10 @@ fun SongOverflowBottomSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        modifier = Modifier.size(68.dp),
+                        modifier = Modifier.size(62.dp),
                         shape = artworkShape,
+                        border = BorderStroke(0.5.dp, palette.borderSubtle),
+                        color = Color.Transparent,
                         tonalElevation = 0.dp
                     ) {
                         AsyncImage(
@@ -367,39 +368,29 @@ fun SongOverflowBottomSheet(
                         )
                     }
 
-                    Spacer(modifier = Modifier.width(16.dp))
+                    Spacer(modifier = Modifier.width(14.dp))
 
                     Column(
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text(
-                            text = stringResource(
-                                if (isStreamingSong) R.string.playlistsongoptions_streaming_song else R.string.playlistsongoptions_local_song
+                        MarqueeText(
+                            text = song.title,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = palette.foreground
                             ),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1
+                            gradientEdgeColor = palette.fallbackSheet,
+                            modifier = Modifier.fillMaxWidth()
                         )
 
                         Spacer(modifier = Modifier.height(2.dp))
 
                         MarqueeText(
-                            text = song.title,
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            ),
-                            gradientEdgeColor = MaterialTheme.colorScheme.surfaceContainer,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        MarqueeText(
                             text = song.artist,
                             style = MaterialTheme.typography.bodyMedium.copy(
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = palette.mutedForeground
                             ),
-                            gradientEdgeColor = MaterialTheme.colorScheme.surfaceContainer,
+                            gradientEdgeColor = palette.fallbackSheet,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -451,10 +442,10 @@ fun SongOverflowBottomSheet(
                             onPlay()
                             onDismiss()
                         },
-                        modifier = Modifier.size(52.dp),
+                        modifier = Modifier.size(46.dp),
                         shape = playButtonShape,
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        color = if (palette.isDark) Color.White else palette.foreground,
+                        contentColor = if (palette.isDark) Color(0xFF101218) else Color.White,
                         tonalElevation = 0.dp
                     ) {
                         Box(
@@ -464,8 +455,8 @@ fun SongOverflowBottomSheet(
                             Icon(
                                 imageVector = RhythmIcons.Play,
                                 contentDescription = stringResource(R.string.action_play),
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(24.dp)
+                                tint = if (palette.isDark) Color(0xFF101218) else Color.White,
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
@@ -491,11 +482,8 @@ fun SongOverflowBottomSheet(
                         val interactionSource = remember { MutableInteractionSource() }
                         val isPressed by interactionSource.collectIsPressedAsState()
                         val scale by animateFloatAsState(
-                            targetValue = if (isPressed) 0.98f else 1f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessLow
-                            ),
+                            targetValue = if (isPressed) InfinityMotion.PRESS_SCALE else 1f,
+                            animationSpec = InfinityMotion.pressSpring(),
                             label = "overflow_item_scale"
                         )
 
@@ -512,8 +500,9 @@ fun SongOverflowBottomSheet(
                                     scaleY = scale
                                 },
                             shape = groupedBottomSheetItemShape(index, menuItems.size),
+                            border = BorderStroke(0.5.dp, palette.borderSubtle),
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surface
+                                containerColor = palette.fillCard
                             ),
                             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                             interactionSource = interactionSource
@@ -521,25 +510,25 @@ fun SongOverflowBottomSheet(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 24.dp, vertical = 14.dp),
+                                    .padding(horizontal = 20.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
                                     imageVector = item.icon,
                                     contentDescription = null,
-                                    tint = if (item.iconColor == Color.Unspecified) MaterialTheme.colorScheme.onSurface else item.iconColor,
-                                    modifier = Modifier.size(24.dp)
+                                    tint = if (item.iconColor == Color.Unspecified) palette.foreground else item.iconColor,
+                                    modifier = Modifier.size(21.dp)
                                 )
 
-                                Spacer(modifier = Modifier.width(16.dp))
+                                Spacer(modifier = Modifier.width(14.dp))
 
                                 MarqueeText(
                                     text = item.title,
                                     style = MaterialTheme.typography.bodyLarge.copy(
                                         fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = if (item.iconColor == errorIconColor) errorIconColor else palette.foreground
                                     ),
-                                    gradientEdgeColor = MaterialTheme.colorScheme.surface,
+                                    gradientEdgeColor = palette.fallbackSheet,
                                     modifier = Modifier.weight(1f)
                                 )
                             }

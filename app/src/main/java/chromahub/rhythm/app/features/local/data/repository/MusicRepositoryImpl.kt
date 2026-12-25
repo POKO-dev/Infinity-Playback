@@ -63,7 +63,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.yield
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -2370,22 +2373,25 @@ class MusicRepository(context: Context) {
     suspend fun refreshMusicData(
         allowedFormats: Set<String>? = null,
         minimumBitrate: Int = 0,
-        minimumDuration: Long = 0L
+        minimumDuration: Long = 0L,
+        forceFullRescan: Boolean = false
     ): Triple<List<Song>, List<Album>, List<Artist>> {
-        Log.d(TAG, "Refreshing music data...")
+        Log.d(TAG, "Refreshing music data (forceFullRescan=$forceFullRescan)...")
         
-        // Invalidate in-memory cache to force fresh query
+        // Invalidate in-memory cache so we run a fresh differential MediaStore pass
         cachedSongs = null
         cacheTimestamp = 0L
-        try {
-            roomDb.artistDao().deleteAll()
-            roomDb.songArtistDao().deleteAll()
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed to clear artist cache on refresh", e)
+        if (forceFullRescan) {
+            try {
+                roomDb.artistDao().deleteAll()
+                roomDb.songArtistDao().deleteAll()
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to clear artist cache on refresh", e)
+            }
         }
         
         val songs = loadSongs(
-            forceRefresh = true,
+            forceRefresh = forceFullRescan,
             allowedFormats = allowedFormats,
             minimumBitrate = minimumBitrate,
             minimumDuration = minimumDuration
@@ -6454,91 +6460,72 @@ class MusicRepository(context: Context) {
                 return@withContext
             }
 
-            Log.d(TAG, "Starting background genre detection for ${songsWithoutGenres.size} songs out of ${songs.size} total")
+            Log.d(TAG, "Starting fast parallel genre detection for ${songsWithoutGenres.size} songs out of ${songs.size} total")
             val updatedSongs = mutableListOf<Song>()
-            val batchSize = 50 // Process in smaller batches for better responsiveness
+            val batchSize = 60
             var processedCount = 0
+            val maxParallel = minOf(6, Runtime.getRuntime().availableProcessors().coerceAtLeast(2))
+            val sem = Semaphore(maxParallel)
 
             songsWithoutGenres.chunked(batchSize).forEach { batch ->
                 val batchStartTime = System.currentTimeMillis()
+                val pendingPrefs = java.util.concurrent.ConcurrentHashMap<String, String>()
 
-                batch.forEach { song ->
-                    try {
-                        val songId = song.id.toLongOrNull()
-                        if (songId == null) {
-                            Log.w(TAG, "Invalid song ID for ${song.title}, skipping")
-                            updatedSongs.add(song)
-                            processedCount++
-                            onProgress?.invoke(processedCount, songsWithoutGenres.size)
-                            return@forEach
-                        }
-                        
-                        val contentUri = song.uri
-                        val genre = getGenreForSong(context, contentUri, songId.toInt())
+                val batchResults = coroutineScope {
+                    batch.map { song ->
+                        async(Dispatchers.IO) {
+                            sem.withPermit {
+                                try {
+                                    val songId = song.id.toLongOrNull() ?: return@withPermit song
+                                    val cacheKey = "genre_$songId"
+                                    val cachedRaw = try {
+                                        genrePrefs.getString(cacheKey, null)?.trim()
+                                    } catch (_: Exception) {
+                                        null
+                                    }
+                                    // Check cache BEFORE hitting MediaStore / file tags
+                                    if (!cachedRaw.isNullOrBlank()) {
+                                        return@withPermit if (!cachedRaw.equals("unknown", ignoreCase = true) && cachedRaw != "-") {
+                                            song.copy(genre = cachedRaw)
+                                        } else {
+                                            song.copy(genre = "-")
+                                        }
+                                    }
 
-                        val cacheKey = "genre_$songId"
-                        val existingCachedGenre = try {
-                            genrePrefs.getString(cacheKey, null)
-                                ?.trim()
-                                ?.takeIf {
-                                    it.isNotBlank() &&
-                                        !it.equals("unknown", ignoreCase = true) &&
-                                        it != "-"
+                                    val genre = getGenreForSong(context, song.uri, songId.toInt())
+                                    if (!genre.isNullOrBlank() && !genre.equals("unknown", ignoreCase = true)) {
+                                        pendingPrefs[cacheKey] = genre
+                                        song.copy(genre = genre)
+                                    } else {
+                                        pendingPrefs[cacheKey] = "-"
+                                        song.copy(genre = "-")
+                                    }
+                                } catch (e: Exception) {
+                                    Log.w(TAG, "Error detecting genre for song ${song.title}", e)
+                                    song
                                 }
-                        } catch (e: Exception) {
-                            Log.e(TAG, "Failed to read existing genre cache for song ID $songId", e)
-                            null
-                        }
-
-                        if (existingCachedGenre != null) {
-                            // Keep previously cached valid genre (e.g., user-edited) and avoid overwriting it
-                            val updatedSong = song.copy(genre = existingCachedGenre)
-                            updatedSongs.add(updatedSong)
-                            Log.d(TAG, "Keeping existing cached genre '$existingCachedGenre' for song ID $songId")
-                        } else if (genre != null && genre.isNotBlank() && !genre.equals("unknown", ignoreCase = true)) {
-                            val updatedSong = song.copy(genre = genre)
-                            updatedSongs.add(updatedSong)
-                            // Cache the detected genre using async apply() to prevent blocking
-                            try {
-                                genrePrefs.edit { putString(cacheKey, genre) }
-                                Log.d(TAG, "Detected and cached genre '$genre' for song ID $songId: ${song.title}")
-                            } catch (e: Exception) {
-                                Log.e(TAG, "Failed to cache genre for song ID $songId", e)
-                            }
-                        } else {
-                            // Cache sentinel genre "-" to avoid infinite retries on startups
-                            Log.d(TAG, "No genre found for $songId, caching minus sign sentinel")
-                            val updatedSong = song.copy(genre = "-")
-                            updatedSongs.add(updatedSong)
-                            try {
-                                genrePrefs.edit { putString(cacheKey, "-") }
-                            } catch (e: Exception) {
-                                Log.e(TAG, "Failed to cache negative genre sentinel", e)
                             }
                         }
+                    }.awaitAll()
+                }
 
-                        processedCount++
-                        onProgress?.invoke(processedCount, songsWithoutGenres.size)
-
+                if (pendingPrefs.isNotEmpty()) {
+                    try {
+                        genrePrefs.edit {
+                            pendingPrefs.forEach { (k, v) -> putString(k, v) }
+                        }
                     } catch (e: Exception) {
-                        Log.w(TAG, "Error detecting genre for song ${song.title}", e)
-                        updatedSongs.add(song) // Keep original song on error
-                        processedCount++
-                        onProgress?.invoke(processedCount, songsWithoutGenres.size)
+                        Log.e(TAG, "Failed to batch-cache genres", e)
                     }
                 }
 
-                val batchEndTime = System.currentTimeMillis()
-                val batchDuration = batchEndTime - batchStartTime
-                Log.d(TAG, "Processed batch of ${batch.size} songs in ${batchDuration}ms")
+                updatedSongs.addAll(batchResults)
+                processedCount += batchResults.size
+                onProgress?.invoke(processedCount, songsWithoutGenres.size)
 
-                // Yield control to allow other coroutines to run
+                val batchDuration = System.currentTimeMillis() - batchStartTime
+                Log.d(TAG, "Processed genre batch of ${batch.size} songs in ${batchDuration}ms")
                 yield()
-
-                // Small delay between batches to prevent overwhelming the system
-                if (batchDuration < 100) { // If batch processed quickly, add a small delay
-                    delay(50)
-                }
             }
 
             val updatedMap = updatedSongs.associateBy { it.id }
@@ -6580,37 +6567,51 @@ class MusicRepository(context: Context) {
 
         Log.d(TAG, "Starting fast parallel audio metadata extraction for ${songsWithoutMetadata.size} songs")
         val updatedSongs = mutableListOf<Song>()
-        val batchSize = 25
+        val batchSize = 60
         var processedCount = 0
+        var batchIndex = 0
+        val pendingUiBatch = mutableListOf<Song>()
+        val chunks = songsWithoutMetadata.chunked(batchSize)
+        val maxParallel = minOf(6, Runtime.getRuntime().availableProcessors().coerceAtLeast(2))
+        val sem = Semaphore(maxParallel)
 
-        songsWithoutMetadata.chunked(batchSize).forEach { batch ->
+        chunks.forEach { batch ->
+            batchIndex++
             val batchStartTime = System.currentTimeMillis()
 
-            val batchResults = batch.map { song ->
-                async(Dispatchers.IO) {
-                    try {
-                        val formatInfo = AudioFormatDetector.detectFormat(context, song.uri, song)
-                        song.copy(
-                            bitrate = if (formatInfo.bitrateKbps > 0) formatInfo.bitrateKbps * 1000 else -1,
-                            sampleRate = if (formatInfo.sampleRateHz > 0) formatInfo.sampleRateHz else -1,
-                            channels = if (formatInfo.channelCount > 0) formatInfo.channelCount else -1,
-                            codec = if (formatInfo.codec != "Unknown") formatInfo.codec else "-"
-                        )
-                    } catch (e: Exception) {
-                        song.copy(bitrate = -1, sampleRate = -1, channels = -1, codec = "-")
+            val batchResults = coroutineScope {
+                batch.map { song ->
+                    async(Dispatchers.IO) {
+                        sem.withPermit {
+                            try {
+                                val formatInfo = AudioFormatDetector.detectFormat(context, song.uri, song)
+                                song.copy(
+                                    bitrate = if (formatInfo.bitrateKbps > 0) formatInfo.bitrateKbps * 1000 else -1,
+                                    sampleRate = if (formatInfo.sampleRateHz > 0) formatInfo.sampleRateHz else -1,
+                                    channels = if (formatInfo.channelCount > 0) formatInfo.channelCount else -1,
+                                    codec = if (formatInfo.codec != "Unknown") formatInfo.codec else "-"
+                                )
+                            } catch (e: Exception) {
+                                song.copy(bitrate = -1, sampleRate = -1, channels = -1, codec = "-")
+                            }
+                        }
                     }
-                }
-            }.awaitAll()
+                }.awaitAll()
+            }
 
             updatedSongs.addAll(batchResults)
+            pendingUiBatch.addAll(batchResults)
             processedCount += batchResults.size
             onProgress?.invoke(processedCount, songsWithoutMetadata.size)
 
             val batchEntities = batchResults.map { it.toEntity() }
-
-            // Immediately persist batch metadata to Room DB & update memory cache
             roomDb.songDao().upsertAll(batchEntities)
-            onBatchComplete?.invoke(batchResults)
+
+            // Throttle UI recompositions: push every 3 batches (~180 songs) or on final batch
+            if (batchIndex % 3 == 0 || batchIndex == chunks.size) {
+                onBatchComplete?.invoke(pendingUiBatch.toList())
+                pendingUiBatch.clear()
+            }
 
             val batchDuration = System.currentTimeMillis() - batchStartTime
             Log.d(TAG, "Processed and persisted metadata batch of ${batch.size} songs in ${batchDuration}ms")

@@ -673,6 +673,8 @@ fun OxytocinAudioQualityBadge(
     onClick: (() -> Unit)? = null,
     heightPadVertical: Dp = 5.dp,
     heightPadHorizontal: Dp = 11.dp,
+    backdropTint: Color? = null,
+    borderColor: Color? = null,
 ) {
     if (qualityInfo == null) return
     val resolved = remember(qualityInfo) { resolveQualityPresentation(qualityInfo) }
@@ -682,12 +684,14 @@ fun OxytocinAudioQualityBadge(
     } else {
         Modifier
     }
+    val resolvedBg = backdropTint ?: resolved.bgTint
+    val resolvedBorder = borderColor ?: resolved.accent.copy(alpha = 0.28f)
 
     Row(
         modifier = modifier
             .clip(shape)
-            .background(resolved.bgTint, shape)
-            .border(BorderStroke(0.5.dp, resolved.accent.copy(alpha = 0.28f)), shape)
+            .background(resolvedBg, shape)
+            .border(BorderStroke(0.5.dp, resolvedBorder), shape)
             .then(clickableModifier)
             .padding(horizontal = heightPadHorizontal, vertical = heightPadVertical),
         verticalAlignment = Alignment.CenterVertically,

@@ -282,6 +282,23 @@ fun ExpressiveScrollBar(
         val indicatorRightCornerRadiusPx = with(LocalDensity.current) { indicatorRightCornerRadius.toPx() }
 
         val isInteracting = isPressed || isDragging
+        val isScrolling = listState?.isScrollInProgress == true ||
+            gridState?.isScrollInProgress == true ||
+            scrollState?.isScrollInProgress == true
+        var showBar by remember(listState, gridState, scrollState) { mutableStateOf(false) }
+        LaunchedEffect(isScrolling, isInteracting) {
+            if (isScrolling || isInteracting) {
+                showBar = true
+            } else {
+                kotlinx.coroutines.delay(1100L)
+                showBar = false
+            }
+        }
+        val barAlpha by animateFloatAsState(
+            targetValue = if (showBar || isInteracting) 1f else 0f,
+            animationSpec = tween(durationMillis = if (showBar || isInteracting) 120 else 320),
+            label = "ScrollBarAutoFade"
+        )
         
         val animatedWidth by animateDpAsState(
             targetValue = if (isInteracting) expandedIndicatorWidth else thickness,
@@ -577,6 +594,7 @@ fun ExpressiveScrollBar(
                 .align(Alignment.CenterEnd)
                 .fillMaxHeight()
                 .width(animatedOuterWidth)
+                .graphicsLayer { alpha = barAlpha }
                 .pointerInput(Unit) {
                     detectTapGestures(
                         onPress = {
@@ -657,7 +675,7 @@ fun ExpressiveScrollBar(
 
                 val currentIndicatorX = rightAnchorX - indicatorWidthPx
 
-                if (handleY > gapPx) {
+                if (isInteracting && handleY > gapPx) {
                     drawLine(
                         color = surfaceVariantColor,
                         start = Offset(trackX, 0f),
@@ -667,7 +685,7 @@ fun ExpressiveScrollBar(
                     )
                 }
 
-                if (handleY + handleHeightPx + gapPx < size.height) {
+                if (isInteracting && handleY + handleHeightPx + gapPx < size.height) {
                     drawLine(
                         color = surfaceVariantColor,
                         start = Offset(trackX, handleY + handleHeightPx + gapPx),

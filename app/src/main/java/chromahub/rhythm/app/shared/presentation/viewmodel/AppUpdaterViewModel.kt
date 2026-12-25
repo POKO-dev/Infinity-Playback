@@ -500,7 +500,8 @@ class AppUpdaterViewModel(
 
     private fun calculateVersionCode(versionString: String): Int {
         val cleaned = versionString.trim().removePrefix("v").removePrefix("V")
-        val versionBase = cleaned.split(" ")[0].split("-")[0].split("_")[0]
+        val extracted = Regex("""(\d+\.\d+(?:\.\d+){0,2})""").find(cleaned)?.groupValues?.get(1)
+        val versionBase = extracted ?: cleaned.split(" ")[0].split("-")[0].split("_")[0]
         val versionParts = versionBase.split(".")
         val codeString =
             buildString {
@@ -556,8 +557,8 @@ class AppUpdaterViewModel(
             }
 
         return filteredReleases.maxWithOrNull { r1, r2 ->
-            val v1 = r1.name.ifEmpty { r1.tag_name }
-            val v2 = r2.name.ifEmpty { r2.tag_name }
+            val v1 = r1.tag_name.ifBlank { r1.name }
+            val v2 = r2.tag_name.ifBlank { r2.name }
             VersionComparator.compare(v1, v2, isPreRelease1 = r1.prerelease, isPreRelease2 = r2.prerelease)
         }
     }
@@ -587,7 +588,7 @@ class AppUpdaterViewModel(
         val apkAsset = selectReleaseApkAsset(release)
         val downloadUrl = apkAsset?.browser_download_url ?: release.html_url
         val apkSize = apkAsset?.size ?: 0
-        val versionName = release.name.ifEmpty { release.tag_name }
+        val versionName = release.tag_name.ifBlank { release.name }.removePrefix("v").removePrefix("V")
 
         return AppVersion(
             versionName = versionName,
@@ -666,13 +667,17 @@ class AppUpdaterViewModel(
             val trimmedLine = line.trim()
 
             when {
-                trimmedLine.startsWith("**What's New:**") -> {
+                trimmedLine.startsWith("**What's New:**", ignoreCase = true) ||
+                    trimmedLine.startsWith("### What's New", ignoreCase = true) ||
+                    trimmedLine.startsWith("## What's New", ignoreCase = true) -> {
                     currentState = ParsingState.WHATS_NEW
                 }
-                trimmedLine.startsWith("**Known Issues") -> { // Matches "Known Issues (Will be fixed on a later build):"
+                trimmedLine.startsWith("**Known Issues", ignoreCase = true) ||
+                    trimmedLine.startsWith("### Known Issues", ignoreCase = true) ||
+                    trimmedLine.startsWith("## Known Issues", ignoreCase = true) -> { // Matches "Known Issues (Will be fixed on a later build):"
                     currentState = ParsingState.KNOWN_ISSUES
                 }
-                trimmedLine.startsWith("**Build Information:**") -> {
+                trimmedLine.startsWith("**Build Information:**", ignoreCase = true) -> {
                     currentState = ParsingState.NONE // Stop parsing for these sections
                 }
                 // If we are in a section and encounter another heading, stop parsing the current section

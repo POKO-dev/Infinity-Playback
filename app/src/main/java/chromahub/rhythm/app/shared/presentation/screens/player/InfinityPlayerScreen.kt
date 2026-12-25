@@ -31,7 +31,9 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -284,8 +286,30 @@ fun InfinityPlayerScreen(
         animationSpec = InfinityMotion.baseTween(),
         label = "np_ambient_accent",
     )
+    val animatedChromeTint by animateColorAsState(
+        targetValue = ambientPalette.chromeTint,
+        animationSpec = InfinityMotion.baseTween(),
+        label = "np_chrome_tint",
+    )
+    val animatedChromeBorder by animateColorAsState(
+        targetValue = ambientPalette.chromeBorder,
+        animationSpec = InfinityMotion.baseTween(),
+        label = "np_chrome_border",
+    )
+    val animatedBadgeTint by animateColorAsState(
+        targetValue = ambientPalette.badgeTint,
+        animationSpec = InfinityMotion.baseTween(),
+        label = "np_badge_tint",
+    )
     val glare = ambientPalette.topGlare
-    val topChromeFill = lerp(Color.White.copy(alpha = 0.14f), Color.Black.copy(alpha = 0.44f), glare)
+    val topChromeFill = animatedChromeTint.copy(alpha = (0.42f + glare * 0.22f).coerceIn(0.36f, 0.66f))
+    val lowerChromeFill = animatedChromeTint.copy(alpha = 0.38f)
+    var coverIntrinsicSize by remember(highResArtworkUri) {
+        mutableStateOf(androidx.compose.ui.geometry.Size.Unspecified)
+    }
+    val isLowResStaticCover = !isFullScreenLiveCanvas &&
+        coverIntrinsicSize.isSpecified &&
+        coverIntrinsicSize.width in 1f..599f
 
     val progressValue = progress().coerceIn(0f, 1f)
     val resolvedDurationMs = musicViewModel?.duration?.collectAsState()?.value ?: 0L
@@ -382,12 +406,13 @@ fun InfinityPlayerScreen(
                     } else Modifier
                 ),
         ) {
-            // === Layer 1: Living 4x4 AGSL Ambient Backdrop ===
+            // === Shared Live Blur Source (Ambient Backdrop + Actual Artwork / Canvas behind chrome) ===
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .hazeSource(state = playerHazeState),
             ) {
+                // Layer 1: Living 4x4 AGSL Ambient Backdrop
                 InfinityLivingAmbientBackdrop(
                     palette = ambientPalette,
                     running = isPlaying || lyricsVisible,
@@ -399,205 +424,180 @@ fun InfinityPlayerScreen(
                         .background(
                             Brush.verticalGradient(
                                 0f to Color.Black.copy(alpha = 0.08f),
-                                0.52f to Color.Black.copy(alpha = if (lyricsVisible) 0.28f else 0.16f),
-                                1f to Color.Black.copy(alpha = 0.44f),
+                                0.52f to Color.Black.copy(alpha = if (lyricsVisible) 0.28f else 0.14f),
+                                1f to Color.Black.copy(alpha = 0.42f),
                             )
                         ),
                 )
-            }
 
-            // === Layer 2: Artwork / Live Animated Cover (Portrait Full-Screen OR Smart Tall Cover with Soft DstIn Dissolve) ===
-            AnimatedVisibility(
-                visible = !lyricsVisible,
-                enter = fadeIn(InfinityMotion.baseTween()),
-                exit = fadeOut(InfinityMotion.fastTween()),
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .then(
-                        if (isFullScreenLiveCanvas) Modifier.fillMaxHeight()
-                        else Modifier.fillMaxHeight(0.66f)
-                    ),
-            ) {
-                Box(
+                // Layer 2: Artwork / Live Animated Cover (flush at y=0, direct DstIn dissolve)
+                AnimatedVisibility(
+                    visible = !lyricsVisible,
+                    enter = fadeIn(InfinityMotion.baseTween()),
+                    exit = fadeOut(InfinityMotion.fastTween()),
                     modifier = Modifier
-                        .fillMaxSize()
-                        .clipToBounds()
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
                         .then(
-                            if (isCleanFullScreenMode) {
-                                Modifier.clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                ) {
-                                    performInfinityHaptic(view, InfinityHapticKind.TICK)
-                                    isCleanFullScreenMode = false
-                                }
-                            } else Modifier
-                        )
-                        .then(
-                            if (gesturePlayerSwipeTracks) {
-                                Modifier.pointerInput(song?.id) {
-                                    detectHorizontalDragGestures(
-                                        onDragEnd = {
-                                            when {
-                                                horizontalSwipeOffset < -swipeTrackThresholdPx -> {
-                                                    trackSwitchDirection = 1
-                                                    performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
-                                                    onSkipNext()
-                                                }
-                                                horizontalSwipeOffset > swipeTrackThresholdPx -> {
-                                                    trackSwitchDirection = -1
-                                                    performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
-                                                    onSkipPrevious()
-                                                }
-                                            }
-                                            horizontalSwipeOffset = 0f
-                                        },
-                                        onDragCancel = { horizontalSwipeOffset = 0f },
-                                        onHorizontalDrag = { change, dragAmount ->
-                                            change.consume()
-                                            horizontalSwipeOffset += dragAmount
-                                        },
-                                    )
-                                }
-                            } else Modifier
-                        )
-                        .graphicsLayer {
-                            compositingStrategy = if (isFullScreenLiveCanvas) {
-                                CompositingStrategy.Auto
-                            } else {
-                                CompositingStrategy.Offscreen
+                            when {
+                                isFullScreenLiveCanvas -> Modifier.fillMaxHeight()
+                                isLowResStaticCover -> Modifier.aspectRatio(1f)
+                                else -> Modifier.fillMaxHeight(0.62f)
                             }
-                        }
-                        .drawWithContent {
-                            drawContent()
-                            if (!isFullScreenLiveCanvas) {
-                                drawRect(
-                                    brush = Brush.verticalGradient(
-                                        0.0f to Color.Black,
-                                        0.06f to Color.Black,
-                                        0.60f to Color.Black,
-                                        0.82f to Color.Black.copy(alpha = 0.50f),
-                                        0.98f to Color.Transparent,
-                                        1.0f to Color.Transparent,
-                                    ),
-                                    blendMode = BlendMode.DstIn,
-                                )
-                            } else {
-                                // Bottom legibility scrim over portrait full-screen live artwork
-                                drawRect(
-                                    brush = Brush.verticalGradient(
-                                        0.0f to Color.Black.copy(alpha = 0.18f),
-                                        0.44f to Color.Transparent,
-                                        0.68f to Color.Black.copy(alpha = 0.42f),
-                                        1.0f to Color.Black.copy(alpha = 0.78f),
-                                    ),
-                                )
-                            }
-                        },
+                        ),
                 ) {
-                    // Animated modern track switch for static cover art (sharp original resolution, uncropped square)
-                    AnimatedContent(
-                        targetState = highResArtworkUri to song?.title,
-                        transitionSpec = {
-                            val sign = if (trackSwitchDirection >= 0) 1 else -1
-                            (fadeIn(tween(340, easing = InfinityMotion.EasePhysical)) +
-                                slideInHorizontally(tween(360, easing = InfinityMotion.EasePhysical)) { (it * 0.08f * sign).toInt() } +
-                                scaleIn(initialScale = 0.96f, animationSpec = tween(360))) togetherWith
-                                (fadeOut(tween(240, easing = InfinityMotion.EaseExit)) +
-                                    slideOutHorizontally(tween(240)) { (-it * 0.08f * sign).toInt() } +
-                                    scaleOut(targetScale = 1.03f, animationSpec = tween(240)))
-                        },
+                    Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .graphicsLayer {
-                                translationX = (horizontalSwipeOffset * 0.22f).coerceIn(-84f, 84f)
-                            },
-                        label = "np_art_switch",
-                    ) { (artUri, artTitle) ->
-                        if (artUri != null) {
-                            var coverIntrinsicSize by remember(artUri) {
-                                mutableStateOf(androidx.compose.ui.geometry.Size.Unspecified)
-                            }
-                            AsyncImage(
-                                model = ImageRequest.Builder(context)
-                                    .data(artUri)
-                                    .size(Size.ORIGINAL)
-                                    .precision(Precision.INEXACT)
-                                    .crossfade(260)
-                                    .build(),
-                                contentDescription = artTitle,
-                                contentScale = if (isFullScreenLiveCanvas) ContentScale.Crop else ContentScale.Fit,
-                                onSuccess = { state ->
-                                    coverIntrinsicSize = state.painter.intrinsicSize
-                                },
-                                onError = {
-                                    if (!artLoadFailed && song?.artworkUri != null && artUri != song.artworkUri) {
-                                        artLoadFailed = true
+                            .clipToBounds()
+                            .then(
+                                if (isCleanFullScreenMode) {
+                                    Modifier.clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                    ) {
+                                        performInfinityHaptic(view, InfinityHapticKind.TICK)
+                                        isCleanFullScreenMode = false
                                     }
+                                } else Modifier
+                            )
+                            .then(
+                                if (gesturePlayerSwipeTracks) {
+                                    Modifier.pointerInput(song?.id) {
+                                        detectHorizontalDragGestures(
+                                            onDragEnd = {
+                                                when {
+                                                    horizontalSwipeOffset < -swipeTrackThresholdPx -> {
+                                                        trackSwitchDirection = 1
+                                                        performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
+                                                        onSkipNext()
+                                                    }
+                                                    horizontalSwipeOffset > swipeTrackThresholdPx -> {
+                                                        trackSwitchDirection = -1
+                                                        performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
+                                                        onSkipPrevious()
+                                                    }
+                                                }
+                                                horizontalSwipeOffset = 0f
+                                            },
+                                            onDragCancel = { horizontalSwipeOffset = 0f },
+                                            onHorizontalDrag = { change, dragAmount ->
+                                                change.consume()
+                                                horizontalSwipeOffset += dragAmount
+                                            },
+                                        )
+                                    }
+                                } else Modifier
+                            )
+                            .graphicsLayer {
+                                compositingStrategy = if (isFullScreenLiveCanvas) {
+                                    CompositingStrategy.Auto
+                                } else {
+                                    CompositingStrategy.Offscreen
+                                }
+                            }
+                            .drawWithContent {
+                                drawContent()
+                                if (!isFullScreenLiveCanvas) {
+                                    drawRect(
+                                        brush = Brush.verticalGradient(
+                                            0.0f to Color.Black,
+                                            0.54f to Color.Black,
+                                            0.78f to Color.Black.copy(alpha = 0.44f),
+                                            0.97f to Color.Transparent,
+                                            1.0f to Color.Transparent,
+                                        ),
+                                        blendMode = BlendMode.DstIn,
+                                    )
+                                } else {
+                                    // Bottom legibility scrim over portrait full-screen live artwork
+                                    drawRect(
+                                        brush = Brush.verticalGradient(
+                                            0.0f to Color.Black.copy(alpha = 0.18f),
+                                            0.44f to Color.Transparent,
+                                            0.68f to Color.Black.copy(alpha = 0.42f),
+                                            1.0f to Color.Black.copy(alpha = 0.78f),
+                                        ),
+                                    )
+                                }
+                            },
+                    ) {
+                        // Animated modern track switch for static cover art (flush top-center crop, zero flat bands)
+                        AnimatedContent(
+                            targetState = highResArtworkUri to song?.title,
+                            transitionSpec = {
+                                val sign = if (trackSwitchDirection >= 0) 1 else -1
+                                (fadeIn(tween(340, easing = InfinityMotion.EasePhysical)) +
+                                    slideInHorizontally(tween(360, easing = InfinityMotion.EasePhysical)) { (it * 0.08f * sign).toInt() } +
+                                    scaleIn(initialScale = 0.96f, animationSpec = tween(360))) togetherWith
+                                    (fadeOut(tween(240, easing = InfinityMotion.EaseExit)) +
+                                        slideOutHorizontally(tween(240)) { (-it * 0.08f * sign).toInt() } +
+                                        scaleOut(targetScale = 1.03f, animationSpec = tween(240)))
+                            },
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    translationX = (horizontalSwipeOffset * 0.22f).coerceIn(-84f, 84f)
                                 },
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer {
-                                        if (!isFullScreenLiveCanvas &&
-                                            coverIntrinsicSize.isSpecified &&
-                                            coverIntrinsicSize.width > 0f &&
-                                            coverIntrinsicSize.height > 0f &&
-                                            size.width > 0f &&
-                                            size.height > 0f
-                                        ) {
-                                            val fitPxScale = min(
-                                                size.width / coverIntrinsicSize.width,
-                                                size.height / coverIntrinsicSize.height,
-                                            )
-                                            val cropPxScale = max(
-                                                size.width / coverIntrinsicSize.width,
-                                                size.height / coverIntrinsicSize.height,
-                                            )
-                                            val targetScale = fitPxScale + (cropPxScale - fitPxScale) * 0.68f
-                                            val maxAllowedScale = max(fitPxScale, 1.38f)
-                                            val layerScale = (min(targetScale, maxAllowedScale) / fitPxScale)
-                                                .coerceIn(1f, 2.2f)
-                                            scaleX = layerScale
-                                            scaleY = layerScale
+                            label = "np_art_switch",
+                        ) { (artUri, artTitle) ->
+                            if (artUri != null) {
+                                AsyncImage(
+                                    model = ImageRequest.Builder(context)
+                                        .data(artUri)
+                                        .size(Size.ORIGINAL)
+                                        .precision(Precision.INEXACT)
+                                        .crossfade(260)
+                                        .build(),
+                                    contentDescription = artTitle,
+                                    contentScale = ContentScale.Crop,
+                                    alignment = Alignment.TopCenter,
+                                    onSuccess = { state ->
+                                        coverIntrinsicSize = state.painter.intrinsicSize
+                                    },
+                                    onError = {
+                                        if (!artLoadFailed && song?.artworkUri != null && artUri != song.artworkUri) {
+                                            artLoadFailed = true
                                         }
                                     },
-                            )
-                        } else {
-                            M3ImageUtils.TrackImage(
-                                imageUrl = null,
-                                trackName = artTitle,
-                                applyExpressiveShape = false,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else {
+                                M3ImageUtils.TrackImage(
+                                    imageUrl = null,
+                                    trackName = artTitle,
+                                    applyExpressiveShape = false,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
+
+                        if (appleCanvasEnabled && canvasArtwork?.preferredAnimationUrl != null) {
+                            CanvasArtworkPlayer(
+                                primaryUrl = canvasArtwork.animated,
+                                fallbackUrl = canvasArtwork.videoUrl,
+                                isPlaying = isPlaying,
+                                alwaysPlay = true,
+                                onAspectRatioResolved = { ratio ->
+                                    canvasAspectRatio = ratio
+                                },
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
-                    }
 
-                    if (appleCanvasEnabled && canvasArtwork?.preferredAnimationUrl != null) {
-                        CanvasArtworkPlayer(
-                            primaryUrl = canvasArtwork.animated,
-                            fallbackUrl = canvasArtwork.videoUrl,
-                            isPlaying = isPlaying,
-                            alwaysPlay = true,
-                            onAspectRatioResolved = { ratio ->
-                                canvasAspectRatio = ratio
-                            },
-                            modifier = Modifier.fillMaxSize(),
+                        // Adaptive top glare scrim
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(104.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        0f to Color.Black.copy(alpha = 0.20f + glare * 0.32f),
+                                        1f to Color.Transparent,
+                                    )
+                                ),
                         )
                     }
-
-                    // Adaptive top glare scrim
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(104.dp)
-                            .background(
-                                Brush.verticalGradient(
-                                    0f to Color.Black.copy(alpha = 0.16f + glare * 0.34f),
-                                    1f to Color.Transparent,
-                                )
-                            ),
-                    )
                 }
             }
 
@@ -680,7 +680,8 @@ fun InfinityPlayerScreen(
                         }
                         OxytocinGlassCircle(
                             size = 40.dp,
-                            fillColor = Color.White.copy(alpha = 0.14f),
+                            fillColor = topChromeFill,
+                            borderColor = animatedChromeBorder,
                             useLiveBlur = true,
                             onClick = {
                                 showFullMenuOptions = false
@@ -694,7 +695,8 @@ fun InfinityPlayerScreen(
                         }
                         OxytocinGlassCircle(
                             size = 40.dp,
-                            fillColor = Color.White.copy(alpha = 0.14f),
+                            fillColor = topChromeFill,
+                            borderColor = animatedChromeBorder,
                             useLiveBlur = true,
                             onClick = onToggleLyrics,
                         ) {
@@ -737,6 +739,7 @@ fun InfinityPlayerScreen(
                         OxytocinGlassCircle(
                             size = 42.dp,
                             fillColor = topChromeFill,
+                            borderColor = animatedChromeBorder,
                             useLiveBlur = true,
                             onClick = onBack,
                         ) {
@@ -751,6 +754,7 @@ fun InfinityPlayerScreen(
                         OxytocinGlassCircle(
                             size = 42.dp,
                             fillColor = topChromeFill,
+                            borderColor = animatedChromeBorder,
                             useLiveBlur = true,
                             onClick = {
                                 showFullMenuOptions = false
@@ -782,8 +786,8 @@ fun InfinityPlayerScreen(
                                 .background(
                                     Brush.verticalGradient(
                                         0.0f to Color.Transparent,
-                                        0.28f to Color.Black.copy(alpha = 0.18f),
-                                        0.72f to Color.Black.copy(alpha = 0.18f),
+                                        0.28f to animatedDeep.copy(alpha = 0.34f),
+                                        0.72f to animatedDeep.copy(alpha = 0.34f),
                                         1.0f to Color.Transparent,
                                     )
                                 )
@@ -861,6 +865,8 @@ fun InfinityPlayerScreen(
                             ) {
                                 OxytocinAudioQualityBadge(
                                     qualityInfo = currentPlaybackQuality,
+                                    backdropTint = animatedBadgeTint,
+                                    borderColor = animatedChromeBorder,
                                     onClick = {
                                         performInfinityHaptic(view, InfinityHapticKind.TICK)
                                         showSpatialStageSheet = true
@@ -1013,7 +1019,9 @@ fun InfinityPlayerScreen(
 
                         OxytocinGlassCircle(
                             size = 58.dp,
-                            fillColor = Color.White.copy(alpha = 0.13f),
+                            fillColor = lowerChromeFill,
+                            borderColor = animatedChromeBorder.copy(alpha = 0.18f),
+                            useLiveBlur = true,
                             onClick = {
                                 trackSwitchDirection = -1
                                 onSkipPrevious()
@@ -1071,7 +1079,9 @@ fun InfinityPlayerScreen(
 
                         OxytocinGlassCircle(
                             size = 58.dp,
-                            fillColor = Color.White.copy(alpha = 0.13f),
+                            fillColor = lowerChromeFill,
+                            borderColor = animatedChromeBorder.copy(alpha = 0.18f),
+                            useLiveBlur = true,
                             onClick = {
                                 trackSwitchDirection = 1
                                 onSkipNext()
@@ -1109,13 +1119,14 @@ fun InfinityPlayerScreen(
                 InfinitySurface(
                     variant = InfinitySurfaceVariant.PILL,
                     shape = CircleShape,
-                    customTint = Color.White.copy(alpha = if (showInlineLyricsPeek) 0.20f else 0.12f),
-                    borderWidth = 0.5.dp,
+                    customTint = animatedChromeTint.copy(alpha = if (showInlineLyricsPeek) 0.56f else 0.44f),
+                    borderWidth = 0.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp)
                         .padding(bottom = 14.dp)
                         .height(48.dp)
+                        .border(BorderStroke(0.5.dp, animatedChromeBorder), CircleShape)
                         .pointerInput(lyricsVisible, showLyrics) {
                             if (lyricsVisible || !showLyrics) return@pointerInput
                             detectVerticalDragGestures(
@@ -1619,6 +1630,7 @@ private fun OxytocinGlassCircle(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     fillColor: Color = Color.White.copy(alpha = 0.14f),
+    borderColor: Color = Color.White.copy(alpha = 0.16f),
     useLiveBlur: Boolean = false,
     content: @Composable () -> Unit,
 ) {
@@ -1634,9 +1646,10 @@ private fun OxytocinGlassCircle(
             variant = InfinitySurfaceVariant.PILL,
             shape = CircleShape,
             customTint = bg,
-            borderWidth = 0.5.dp,
+            borderWidth = 0.dp,
             modifier = modifier
                 .size(size)
+                .border(BorderStroke(0.5.dp, borderColor), CircleShape)
                 .infinityPress(src, pressedScale = 0.89f)
                 .clickable(interactionSource = src, indication = null) {
                     performInfinityHaptic(view, InfinityHapticKind.TICK)
@@ -1654,6 +1667,7 @@ private fun OxytocinGlassCircle(
                 .infinityPress(src, pressedScale = 0.89f)
                 .clip(CircleShape)
                 .background(bg, CircleShape)
+                .border(BorderStroke(0.5.dp, borderColor), CircleShape)
                 .clickable(interactionSource = src, indication = null) {
                     performInfinityHaptic(view, InfinityHapticKind.TICK)
                     onClick()

@@ -121,11 +121,16 @@ object VersionComparator {
             // Extract explicit build number (e.g. b-1200)
             val explicitBuildNumber = BUILD_REGEX.find(cleaned)?.groupValues?.get(1)?.toIntOrNull() ?: 0
 
-            // Extract numeric base: split by space, hyphen, underscore
-            val baseWithoutSuffix = cleaned
-                .split(" ")[0]
-                .split("-")[0]
-                .split("_")[0]
+            // Extract semantic version token anywhere in the string (e.g. "Oxytocin v2.5.0", "v2.5.0", "2.5.0-beta.1")
+            val semVerMatch = Regex(
+                """(?:^|[\s_-])v?(\d+\.\d+(?:\.\d+){0,2})""",
+                RegexOption.IGNORE_CASE,
+            ).find(cleaned)
+            val baseWithoutSuffix = semVerMatch?.groupValues?.get(1)
+                ?: cleaned
+                    .split(" ")[0]
+                    .split("-")[0]
+                    .split("_")[0]
 
             val parts = baseWithoutSuffix.split(".")
             val major = parts.getOrNull(0)?.filter { it.isDigit() }?.toIntOrNull() ?: 0

@@ -20,7 +20,13 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -149,6 +155,7 @@ fun MultiSelectionBottomSheet(
         }
     }
     
+    val palette = InfinityTokens.palette()
     val scrollState = rememberScrollState()
 
     RhythmAdaptiveModalSheet(
@@ -159,12 +166,12 @@ fun MultiSelectionBottomSheet(
         sheetState = sheetState,
         dragHandle = {
             BottomSheetDefaults.DragHandle(
-                color = MaterialTheme.colorScheme.primary
+                color = palette.borderSubtle
             )
         },
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        contentColor = MaterialTheme.colorScheme.onBackground,
+        containerColor = palette.fallbackSheet,
+        contentColor = palette.foreground,
         tonalElevation = 0.dp
     ) {
         Column(
@@ -189,14 +196,14 @@ fun MultiSelectionBottomSheet(
                             .verticalScroll(scrollState),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                    val primaryContainer = MaterialTheme.colorScheme.primaryContainer
-                    val onPrimaryContainer = MaterialTheme.colorScheme.onPrimaryContainer
-                    val secondaryContainer = MaterialTheme.colorScheme.secondaryContainer
-                    val onSecondaryContainer = MaterialTheme.colorScheme.onSecondaryContainer
-                    val tertiaryContainer = MaterialTheme.colorScheme.tertiaryContainer
-                    val onTertiaryContainer = MaterialTheme.colorScheme.onTertiaryContainer
-                    val errorContainer = MaterialTheme.colorScheme.errorContainer
-                    val errorColor = MaterialTheme.colorScheme.error
+                    val primaryContainer = palette.fillCard
+                    val onPrimaryContainer = palette.foreground.copy(alpha = 0.92f)
+                    val secondaryContainer = palette.fillCard
+                    val onSecondaryContainer = palette.foreground.copy(alpha = 0.86f)
+                    val tertiaryContainer = palette.fillCard
+                    val onTertiaryContainer = palette.accent
+                    val errorContainer = palette.fillCard
+                    val errorColor = Color(0xFFFF6B6B)
 
                     val gridItems = remember(
                         allAreLiked,
@@ -395,19 +402,20 @@ private fun MultiSelectionHeader(
 ) {
     val context = LocalContext.current
     
+    val palette = InfinityTokens.palette()
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .padding(horizontal = 24.dp, vertical = 12.dp)
     ) {
         Text(
-            text = stringResource(R.string.multiselectionbottomsheet_multiselection),
-            style = MaterialTheme.typography.displayMedium,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface
+            text = pluralStringResource(R.plurals.ui_songs_count, selectedSongs.size, selectedSongs.size),
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = palette.foreground
         )
         
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(14.dp))
         
         // Selection info
         Row(
@@ -417,8 +425,8 @@ private fun MultiSelectionHeader(
             verticalAlignment = Alignment.CenterVertically
         ) {
                 // Stacked album arts
-                val stackedImageSize = 56.dp
-                val stackedOverlap = 28.dp
+                val stackedImageSize = 52.dp
+                val stackedOverlap = 26.dp
                 val stackedCount = selectedSongs.take(4).size
                 val stackedWidth = if (stackedCount > 0) {
                     (stackedImageSize - stackedOverlap) * (stackedCount - 1) + stackedImageSize
@@ -427,40 +435,31 @@ private fun MultiSelectionHeader(
                 StackedAlbumArts(
                     songs = selectedSongs.take(4),
                     modifier = Modifier
-                        .height(56.dp)
+                        .height(52.dp)
                         .width(stackedWidth)
                 )
                 
-                Spacer(modifier = Modifier.width(16.dp))
+                Spacer(modifier = Modifier.width(14.dp))
                 
                 // Song count
                 Column(
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
-                        text = pluralStringResource(R.plurals.ui_songs_count, selectedSongs.size, selectedSongs.size),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    
-                    Spacer(modifier = Modifier.height(4.dp))
-                    
-                    Text(
                         text = stringResource(R.string.streaming_selected),
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = palette.foreground
                     )
                     
                     if (selectedSongs.isNotEmpty()) {
                         MarqueeText(
-                            text = "${selectedSongs.first().artist} • ${selectedSongs.first().album}",
+                            text = "${selectedSongs.first().artist} · ${selectedSongs.first().album}",
                             style = MaterialTheme.typography.bodyMedium.copy(
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = palette.mutedForeground
                             ),
-                            gradientEdgeColor = MaterialTheme.colorScheme.surfaceContainer,
+                            gradientEdgeColor = palette.fallbackSheet,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -482,11 +481,26 @@ private fun SongOptionGridItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val palette = InfinityTokens.palette()
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) InfinityMotion.PRESS_SCALE else 1f,
+        animationSpec = InfinityMotion.pressSpring(),
+        label = "multi_option_scale"
+    )
     Card(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
+        interactionSource = interactionSource,
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
+        border = BorderStroke(0.5.dp, palette.borderSubtle),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = palette.fillCard
         ),
         shape = shape,
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
@@ -500,18 +514,18 @@ private fun SongOptionGridItem(
                 imageVector = icon,
                 contentDescription = null,
                 tint = iconColor,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(22.dp)
             )
             
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             
             Text(
                 text = text,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.onSurface
+                color = if (iconColor == Color(0xFFFF6B6B)) iconColor else palette.foreground
             )
         }
     }
@@ -525,10 +539,10 @@ private fun StackedAlbumArts(
     songs: List<Song>,
     modifier: Modifier = Modifier
 ) {
-    val imageSize = 56.dp
-    val overlap = 28.dp
-    val borderWidth = 3.dp
-    val borderColor = MaterialTheme.colorScheme.surfaceContainer
+    val imageSize = 52.dp
+    val overlap = 26.dp
+    val borderWidth = 2.dp
+    val borderColor = InfinityTokens.palette().fallbackSheet
     
     Box(
         modifier = modifier,
