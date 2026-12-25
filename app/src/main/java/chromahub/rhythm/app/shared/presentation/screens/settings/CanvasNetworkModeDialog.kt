@@ -13,6 +13,7 @@ import chromahub.rhythm.app.shared.presentation.components.bottomsheets.RhythmAd
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.SheetAdaptiveType
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.StandardBottomSheetHeader
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.groupedBottomSheetItemShape
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 
@@ -94,38 +95,37 @@ fun CanvasNetworkModeDialog(
                     )
                 )
 
+                val dialogPalette = InfinityTokens.palette()
                 sourceOptions.forEachIndexed { index, (preference, info) ->
                     val (title, description, icon) = info
                     val isSelected = canvasNetworkMode == preference
 
-                    Card(
+                    Surface(
                         onClick = {
                             HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
                             appSettings.setAppleCanvasNetworkMode(preference)
                         },
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (isSelected)
-                                MaterialTheme.colorScheme.primaryContainer
-                            else
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                        ),
+                        color = if (isSelected)
+                            dialogPalette.accent.copy(alpha = 0.16f)
+                        else
+                            dialogPalette.fillCard,
                         shape = if (isSelected) ActiveItemShape else groupedBottomSheetItemShape(index, sourceOptions.size),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(20.dp),
+                                .padding(18.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
                                 tint = if (isSelected)
-                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                    dialogPalette.accent
                                 else
-                                    MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(if (isSelected) 30.dp else 26.dp)
+                                    dialogPalette.mutedForeground,
+                                modifier = Modifier.size(if (isSelected) 28.dp else 24.dp)
                             )
 
                             Spacer(modifier = Modifier.width(16.dp))
@@ -136,17 +136,14 @@ fun CanvasNetworkModeDialog(
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (isSelected)
-                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                        dialogPalette.accent
                                     else
-                                        MaterialTheme.colorScheme.onSurface
+                                        dialogPalette.foreground
                                 )
                                 Text(
                                     text = description,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = if (isSelected)
-                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                                    else
-                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = dialogPalette.mutedForeground
                                 )
                             }
 
@@ -154,7 +151,7 @@ fun CanvasNetworkModeDialog(
                                 Icon(
                                     imageVector = RhythmIcons.CheckCircle,
                                     contentDescription = context.getString(R.string.cd_selected),
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    tint = dialogPalette.accent,
                                     modifier = Modifier.size(24.dp)
                                 )
                             }
@@ -162,14 +159,12 @@ fun CanvasNetworkModeDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
-                // Info card
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer
-                    ),
-                    shape = RoundedCornerShape(24.dp),
+                // Info note on clean borderless tonal well
+                Surface(
+                    color = dialogPalette.fillControl,
+                    shape = RoundedCornerShape(22.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -179,7 +174,7 @@ fun CanvasNetworkModeDialog(
                         Icon(
                             imageVector = MaterialSymbolIcon("lightbulb", filled = true),
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            tint = dialogPalette.accent,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(12.dp))
@@ -187,7 +182,7 @@ fun CanvasNetworkModeDialog(
                             Text(
                                 text = context.getString(R.string.canvas_network_note),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                color = dialogPalette.foreground.copy(alpha = 0.88f)
                             )
                         }
                     }

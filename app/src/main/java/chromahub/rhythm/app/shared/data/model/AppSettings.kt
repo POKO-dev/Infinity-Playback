@@ -186,6 +186,7 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_AMOLED_THEME = "amoled_theme"
         private const val KEY_SAKURA_PINK_THEME = "sakura_pink_theme"
         private const val KEY_FONT_MIGRATED_INTER_V25 = "font_migrated_inter_v25"
+        private const val KEY_FONT_MIGRATED_JAKARTA_V210 = "font_migrated_jakarta_v210"
         private const val KEY_FLOATING_NAVIGATION_BAR = "floating_navigation_bar"
         private const val KEY_FLOATING_NAV_SEARCH_LEFT = "floating_nav_search_left"
         private const val KEY_USE_DYNAMIC_COLORS = "use_dynamic_colors"
@@ -976,17 +977,18 @@ class AppSettings private constructor(context: Context) {
     private val _customFont = MutableStateFlow(
         run {
             val saved = prefs.getString(KEY_CUSTOM_FONT, null)
-            val migrated = prefs.getBoolean(KEY_FONT_MIGRATED_INTER_V25, false)
-            if (!migrated) {
+            val migratedJakarta = prefs.getBoolean(KEY_FONT_MIGRATED_JAKARTA_V210, false)
+            if (!migratedJakarta) {
                 prefs.edit {
                     putBoolean(KEY_FONT_MIGRATED_INTER_V25, true)
-                    if (saved == null || saved == "Geom") {
-                        putString(KEY_CUSTOM_FONT, "Inter")
+                    putBoolean(KEY_FONT_MIGRATED_JAKARTA_V210, true)
+                    if (saved == null || saved == "Geom" || saved == "Inter") {
+                        putString(KEY_CUSTOM_FONT, "PlusJakarta")
                     }
                 }
-                if (saved == null || saved == "Geom") "Inter" else saved
+                if (saved == null || saved == "Geom" || saved == "Inter") "PlusJakarta" else saved
             } else {
-                saved ?: "Inter"
+                saved ?: "PlusJakarta"
             }
         }
     )

@@ -84,7 +84,26 @@ fun Modifier.infinitySurfaceModifier(
             }
         )
 
+    val sheenAlpha = when {
+        variant == InfinitySurfaceVariant.SHEET -> 0.14f
+        palette.isDark -> 0.24f
+        else -> 0.42f
+    }
+
     return base
+        .drawWithContent {
+            drawContent()
+            val sheenHeightPx = 1.5.dp.toPx()
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0f to topEdgeColor.copy(alpha = sheenAlpha),
+                    1f to Color.Transparent,
+                    startY = 0f,
+                    endY = sheenHeightPx,
+                ),
+                size = size.copy(height = sheenHeightPx),
+            )
+        }
         .then(
             if (borderWidth > 0.dp) {
                 Modifier.border(BorderStroke(borderWidth, borderColor), shape)

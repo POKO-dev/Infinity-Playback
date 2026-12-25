@@ -8,7 +8,9 @@
 package chromahub.rhythm.app.features.local.presentation.screens
 
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityAmbientHeaderGlow
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonTone
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityHapticKind
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityPillButton
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
@@ -3424,8 +3426,9 @@ private fun ModernRecommendedSection(
 
             val artistName = recommendedArtist?.name ?: primaryArtistName
             val artistArtworkUri = recommendedArtist?.artworkUri ?: firstSong?.artworkUri
-            val cardBgColor = MaterialTheme.colorScheme.surfaceContainerHigh
-            val onCardBgColor = MaterialTheme.colorScheme.onSurface
+            val homePalette = InfinityTokens.palette()
+            val cardBgColor = homePalette.fallbackCard
+            val onCardBgColor = homePalette.foreground
 
             val artistNameLength = artistName.length
             val artistNameStyle = when {
@@ -3505,17 +3508,13 @@ private fun ModernRecommendedSection(
                             }
                         }
 
-                        Button(
+                        InfinityPillButton(
                             onClick = {
                                 HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
                                 onPlayClick(recommendedSongs)
                             },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            ),
-                            contentPadding = PaddingValues(horizontal = 32.dp, vertical = 14.dp),
-                            shape = RoundedCornerShape(24.dp)
+                            tone = InfinityButtonTone.ACCENT,
+                            contentPadding = PaddingValues(horizontal = 28.dp, vertical = 12.dp),
                         ) {
                             Text(
                                 text = stringResource(R.string.cd_play),
@@ -3674,15 +3673,13 @@ private fun ModernEmptyState(
     subtitle: String,
     iconSize: Dp = 32.dp
 ) {
-    val cookieShape = rememberExpressiveShape(ExpressiveMaterialShape.COOKIE_12)
-    ExpressiveCard(
+    val emptyPalette = InfinityTokens.palette()
+    InfinitySurface(
+        variant = InfinitySurfaceVariant.CARD,
+        shape = RoundedCornerShape(24.dp),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        ),
-        shape = ExpressiveShapes.SquircleLarge
     ) {
         Row(
             modifier = Modifier
@@ -3691,22 +3688,19 @@ private fun ModernEmptyState(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Surface(
-                shape = cookieShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.size(iconSize + 16.dp)
+            Box(
+                modifier = Modifier
+                    .size(iconSize + 16.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(emptyPalette.accent.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(iconSize)
-                    )
-                }
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = emptyPalette.accent,
+                    modifier = Modifier.size(iconSize)
+                )
             }
 
             Column(modifier = Modifier.weight(1f)) {
@@ -3714,7 +3708,7 @@ private fun ModernEmptyState(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = emptyPalette.foreground
                 )
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -3722,7 +3716,7 @@ private fun ModernEmptyState(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = emptyPalette.mutedForeground,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )

@@ -101,12 +101,11 @@ jobs:
         - **Universal installer:** `Oxytocin-*-githubRelease.apk`
 
         ### What's New in {tag}
-        - **Hardware OpenGL ES 3.0 3D Stage:** Replaced flat 2D shapes with a real-time GPU-lit 3D studio featuring matte obsidian acoustics, stereo and 5.1/7.1 surround monitors with overhead ceiling pods, a sculpted listener head with brushed-aluminum headphones, and strictly uncrowded top active instruments with collision-avoided labels
-        - **Live 3D Acoustic Drum Kit:** Fixed the drum transient detector using loudness-adaptive raw-FFT log-flux analysis and built an orbitable 3D 8-piece studio kit with recoiling shells, chrome hoops, and brushed-bronze cymbals that physically wobble on every hit
-        - **Live 3D Grand Piano Keybed:** Replaced coarse FFT pitch bins with an exact Constant-Q Goertzel analyzer across C3–B5 (single-semitone precision with harmonic overtone suppression and Major/Minor/7th chord detection) driving 36 fulcrum-hinged 3D ivory and ebony keys with crimson felt and rising pitch bars
-        - **Redesigned Editorial Library:** Streamlined the Library chrome down to two clean rows by moving Sort and View controls into the collapsing artwork header, added an inline scrollable Play, Shuffle, and toggleable Filter strip inside Songs, and turned Albums, Artists, and Playlists into frameless borderless galleries
-        - **Polished Custom Dock & Icons:** Eliminated transparent cutout artifacts inside blurred glass across the bottom dock and all 100+ custom vector icons using true compound-path subtraction, refined the selected Home, Library, and Search icons with subtle spring scale pop, and swapped the remaining legacy app logos
-        - **Smooth Blur-Reveal Navigation:** Replaced abrupt legacy full-width slide transitions across Home, Library, Search, Settings, and detail pages with unified gentle glide, scale, and optical blur-reveal transitions
+        - **New Editorial Typography (Plus Jakarta Sans):** Replaced the default font across the entire app with multi-weight static Plus Jakarta Sans (Regular, Medium, SemiBold, Bold, and ExtraBold) calibrated with tighter display tracking, balanced line heights, and tabular numerals so playback timers never shift horizontally. Inter and other fonts remain selectable in Settings
+        - **Refined Surface Sheen & Glass Polish:** Added a subtle architectural top light catch across cards, pills, bars, and sheets without outlines or heavy borders, keeping dark obsidian and light frost surfaces crisp and dimensional
+        - **Unified Bottom Sheets & Dialogs:** Polished every modal sheet header, scroll blend seam, close button, action button, and grouped card radius across Font Picker, Color Source, Motion Network, Queue, and Playlist sheets for seamless visual consistency
+        - **Player, Mini-Player & Search Polish:** Refined centered track title and artist proportions inside the Now Playing screen, concentric artwork rounding in the Mini-Player, tabular timestamps, and a taller rounded Search input wired cleanly to the new typeface
+        - **Cleaner Home & Settings:** Removed remaining legacy container cards and button styles inside Home recommendations, empty states, and Settings icon wells so every screen feels cohesive and thoughtfully crafted
         """
         open("release_notes.md", "w").write("\n".join(line[8:] if line.startswith("        ") else line for line in notes.splitlines()) + "\n")
         PY

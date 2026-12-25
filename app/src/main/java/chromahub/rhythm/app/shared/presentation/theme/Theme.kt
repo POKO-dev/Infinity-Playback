@@ -393,7 +393,7 @@ fun RhythmTheme(
     amoledTheme: Boolean = false,
     dynamicColor: Boolean = false,
     customColorScheme: String = "Default",
-    customFont: String = "Inter",
+    customFont: String = "PlusJakarta",
     fontSource: String = "SYSTEM",
     customFontPath: String? = null,
     colorSource: String = "CUSTOM",

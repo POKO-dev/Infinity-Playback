@@ -134,7 +134,7 @@ fun AdaptiveSheetCloseButton(
     val palette = InfinityTokens.palette()
     val containerColor by animateColorAsState(
         targetValue = if (isActive)
-            MaterialTheme.colorScheme.errorContainer
+            palette.danger.copy(alpha = 0.16f)
         else
             palette.fillControl,
         animationSpec = InfinityMotion.fastTween(),
@@ -143,7 +143,7 @@ fun AdaptiveSheetCloseButton(
 
     val iconColor by animateColorAsState(
         targetValue = if (isActive)
-            MaterialTheme.colorScheme.onErrorContainer
+            palette.danger
         else
             palette.foreground,
         animationSpec = InfinityMotion.fastTween(),
@@ -203,10 +203,10 @@ fun AdaptiveSheetActionButton(
     icon: chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon,
     contentDescription: String?,
     modifier: Modifier = Modifier,
-    normalContainerColor: Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.9f),
-    normalContentColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
-    activeContainerColor: Color = MaterialTheme.colorScheme.primaryContainer,
-    activeContentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    normalContainerColor: Color = InfinityTokens.palette().fillControl,
+    normalContentColor: Color = InfinityTokens.palette().foreground,
+    activeContainerColor: Color = InfinityTokens.palette().accent.copy(alpha = 0.18f),
+    activeContentColor: Color = InfinityTokens.palette().accent,
     enabled: Boolean = true
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -284,10 +284,10 @@ fun AdaptiveSheetActionButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     contentDescription: String?,
     modifier: Modifier = Modifier,
-    normalContainerColor: Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.9f),
-    normalContentColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
-    activeContainerColor: Color = MaterialTheme.colorScheme.primaryContainer,
-    activeContentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    normalContainerColor: Color = InfinityTokens.palette().fillControl,
+    normalContentColor: Color = InfinityTokens.palette().foreground,
+    activeContainerColor: Color = InfinityTokens.palette().accent.copy(alpha = 0.18f),
+    activeContentColor: Color = InfinityTokens.palette().accent,
     enabled: Boolean = true
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -460,7 +460,8 @@ fun RhythmAdaptiveModalSheet(
                     shape = dialogShape,
                     customTint = resolvedSheetColor,
                     contentColor = contentColor,
-                    strongBorder = true,
+                    borderWidth = 0.dp,
+                    strongBorder = false,
                     modifier = modifier
                         .widthIn(max = effectiveMaxWidth)
                         .fillMaxWidth()

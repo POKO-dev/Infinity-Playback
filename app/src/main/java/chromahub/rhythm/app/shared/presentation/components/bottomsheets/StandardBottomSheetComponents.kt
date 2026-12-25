@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -70,10 +71,11 @@ fun StandardBottomSheetHeader(
     trailingContent: (@Composable () -> Unit)? = null
 ) {
     if (visible) {
+        val palette = InfinityTokens.palette()
         Row(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 16.dp),
+                .padding(start = 24.dp, end = 24.dp, top = 10.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -83,24 +85,21 @@ fun StandardBottomSheetHeader(
             ) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.displayMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.4).sp,
+                    ),
+                    color = palette.foreground,
                     textAlign = TextAlign.Start
                 )
                 if (subtitle.isNotEmpty()) {
-                    InfinitySurface(
-                        variant = InfinitySurfaceVariant.PILL,
-                        modifier = Modifier.padding(top = 6.dp),
-                    ) {
-                        Text(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            style = MaterialTheme.typography.labelLarge,
-                            text = subtitle,
-                            color = InfinityTokens.palette().foreground,
-                            textAlign = TextAlign.Start
-                        )
-                    }
+                    Text(
+                        modifier = Modifier.padding(top = 4.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        text = subtitle,
+                        color = palette.mutedForeground,
+                        textAlign = TextAlign.Start
+                    )
                 }
             }
             if (trailingContent != null) {
@@ -172,6 +171,12 @@ fun AdaptiveSheetScrollContainer(
         label = "BottomBlendAlpha"
     )
 
+    val resolvedBlendColor = if (blendColor == MaterialTheme.colorScheme.surfaceContainer) {
+        InfinityTokens.palette().fallbackSheet
+    } else {
+        blendColor
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -191,9 +196,9 @@ fun AdaptiveSheetScrollContainer(
                         .background(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
-                                    blendColor,
-                                    blendColor.copy(alpha = 0.72f),
-                                    blendColor.copy(alpha = 0.32f),
+                                    resolvedBlendColor,
+                                    resolvedBlendColor.copy(alpha = 0.72f),
+                                    resolvedBlendColor.copy(alpha = 0.32f),
                                     Color.Transparent
                                 )
                             )
@@ -214,9 +219,9 @@ fun AdaptiveSheetScrollContainer(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
                                     Color.Transparent,
-                                    blendColor.copy(alpha = 0.32f),
-                                    blendColor.copy(alpha = 0.72f),
-                                    blendColor
+                                    resolvedBlendColor.copy(alpha = 0.32f),
+                                    resolvedBlendColor.copy(alpha = 0.72f),
+                                    resolvedBlendColor
                                 )
                             )
                         )
@@ -242,11 +247,11 @@ fun AdaptiveSheetScrollContainer(
 }
 
 fun groupedBottomSheetItemShape(index: Int, totalCount: Int): RoundedCornerShape {
-    if (totalCount <= 1) return RoundedCornerShape(20.dp)
+    if (totalCount <= 1) return RoundedCornerShape(22.dp)
     return when (index) {
-        0 -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
-        totalCount - 1 -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
-        else -> RoundedCornerShape(6.dp)
+        0 -> RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 12.dp, bottomEnd = 12.dp)
+        totalCount - 1 -> RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 22.dp, bottomEnd = 22.dp)
+        else -> RoundedCornerShape(12.dp)
     }
 }
 

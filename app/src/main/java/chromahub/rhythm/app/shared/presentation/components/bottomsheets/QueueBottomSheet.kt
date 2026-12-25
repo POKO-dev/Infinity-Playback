@@ -1418,11 +1418,12 @@ private fun AnimateIn(
 private fun EmptyQueueContent(
     modifier: Modifier = Modifier
 ) {
+    val palette = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette()
     QueueEmptyState(
         title = stringResource(R.string.queue_empty),
         subtitle = stringResource(R.string.queue_add_songs),
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        containerColor = palette.accent.copy(alpha = 0.16f),
+        contentColor = palette.accent,
         modifier = modifier
     )
 }
@@ -1431,11 +1432,12 @@ private fun EmptyQueueContent(
 private fun EmptyUpNextContent(
     modifier: Modifier = Modifier
 ) {
+    val palette = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette()
     QueueEmptyState(
         title = stringResource(R.string.queue_no_more),
         subtitle = stringResource(R.string.queue_add_more),
-        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        containerColor = palette.fillControl,
+        contentColor = palette.foreground,
         modifier = modifier,
         height = 260.dp
     )

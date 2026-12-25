@@ -1018,11 +1018,12 @@ fun SettingRow(item: SettingItem) {
         label = "setting_scale"
     )
     
+    val palette = InfinityTokens.palette()
     val iconBackgroundColor by animateColorAsState(
         targetValue = when {
-            item.toggleState == true -> MaterialTheme.colorScheme.primaryContainer
-            isPressed -> MaterialTheme.colorScheme.secondaryContainer
-            else -> MaterialTheme.colorScheme.surfaceContainerHighest
+            item.toggleState == true -> palette.accent.copy(alpha = 0.16f)
+            isPressed -> palette.accent.copy(alpha = 0.12f)
+            else -> palette.fillControl
         },
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
@@ -1033,8 +1034,8 @@ fun SettingRow(item: SettingItem) {
     
     val iconTintColor by animateColorAsState(
         targetValue = when {
-            item.toggleState == true -> MaterialTheme.colorScheme.onPrimaryContainer
-            else -> MaterialTheme.colorScheme.onSurfaceVariant
+            item.toggleState == true -> palette.accent
+            else -> palette.foreground.copy(alpha = 0.86f)
         },
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
@@ -1050,28 +1051,24 @@ fun SettingRow(item: SettingItem) {
                 scaleX = scale
                 scaleY = scale
             }
-            .padding(horizontal = 18.dp, vertical = 16.dp),
+            .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Icon container with expressive design
+        // Icon container with borderless rounded tonal well
         item.icon?.let { icon ->
-            Surface(
-                modifier = Modifier.size(40.dp),
-                shape = RoundedCornerShape(24.dp),
-                color = iconBackgroundColor,
-                tonalElevation = if (item.toggleState == true) 2.dp else 0.dp
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(iconBackgroundColor),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = item.title,
-                        modifier = Modifier.size(24.dp),
-                        tint = iconTintColor
-                    )
-                }
+                Icon(
+                    imageVector = icon,
+                    contentDescription = item.title,
+                    modifier = Modifier.size(21.dp),
+                    tint = iconTintColor
+                )
             }
             
             Spacer(modifier = Modifier.width(16.dp))

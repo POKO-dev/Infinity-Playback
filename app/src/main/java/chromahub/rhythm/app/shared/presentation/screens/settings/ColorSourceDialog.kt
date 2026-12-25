@@ -12,6 +12,7 @@ import chromahub.rhythm.app.ui.theme.ActiveItemShape
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.RhythmAdaptiveModalSheet
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.SheetAdaptiveType
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.groupedBottomSheetItemShape
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 
 
 
@@ -212,7 +213,8 @@ fun ColorSourceDialog(
                 ) {
                     ColorSource.entries.forEachIndexed { index, source ->
                         val isSelected = selectedColorSource == source
-                        Card(
+                        val dialogPalette = InfinityTokens.palette()
+                        Surface(
                             onClick = {
                                 HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
                                 onColorSourceSelected(source)
@@ -232,29 +234,27 @@ fun ColorSourceDialog(
                                 }
                                 onDismiss()
                             },
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (isSelected)
-                                    MaterialTheme.colorScheme.primaryContainer
-                                else
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                            ),
+                            color = if (isSelected)
+                                dialogPalette.accent.copy(alpha = 0.16f)
+                            else
+                                dialogPalette.fillCard,
                             shape = if (isSelected) ActiveItemShape else groupedBottomSheetItemShape(index, ColorSource.entries.size),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(20.dp),
+                                    .padding(18.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
                                     imageVector = source.icon,
                                     contentDescription = null,
                                     tint = if (isSelected)
-                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                        dialogPalette.accent
                                     else
-                                        MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(if (isSelected) 30.dp else 26.dp)
+                                        dialogPalette.mutedForeground,
+                                    modifier = Modifier.size(if (isSelected) 28.dp else 24.dp)
                                 )
 
                                 Spacer(modifier = Modifier.width(16.dp))
@@ -265,18 +265,15 @@ fun ColorSourceDialog(
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (isSelected)
-                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                            dialogPalette.accent
                                         else
-                                            MaterialTheme.colorScheme.onSurface
+                                            dialogPalette.foreground
                                     )
-                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Spacer(modifier = Modifier.height(3.dp))
                                     Text(
                                         text = source.getDescription(context),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = if (isSelected)
-                                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                                        else
-                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = dialogPalette.mutedForeground
                                     )
                                 }
 
@@ -284,8 +281,8 @@ fun ColorSourceDialog(
                                     Icon(
                                         imageVector = RhythmIcons.CheckCircle,
                                         contentDescription = stringResource(R.string.streaming_selected),
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.size(28.dp)
+                                        tint = dialogPalette.accent,
+                                        modifier = Modifier.size(24.dp)
                                     )
                                 }
                             }

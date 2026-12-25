@@ -8986,10 +8986,11 @@ private fun ThemingCustomizationSection(
 
     val fontOptions = remember(context) {
         listOf(
+            FontOption("PlusJakarta", "Plus Jakarta Sans", context.getString(R.string.font_plus_jakarta_desc)),
+            FontOption("Inter", "Inter", context.getString(R.string.font_inter_desc)),
             FontOption("Geom", "Geom", context.getString(R.string.font_geom_desc)),
             FontOption("System", context.getString(R.string.font_system_title), context.getString(R.string.font_system_desc)),
             FontOption("Slate", "Slate", context.getString(R.string.font_slate_desc)),
-            FontOption("Inter", "Inter", context.getString(R.string.font_inter_desc)),
             FontOption("JetBrains", "JetBrains Mono", context.getString(R.string.font_jetbrains_desc)),
             FontOption("Quicksand", "Quicksand", context.getString(R.string.font_quicksand_desc))
         )

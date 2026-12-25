@@ -961,7 +961,8 @@ fun InfinityPlayerScreen(
                         OxytocinBlurAnimatedText(
                             text = song?.title ?: stringResource(R.string.unknown_track),
                             style = MaterialTheme.typography.headlineSmall.copy(
-                                fontSize = 26.sp,
+                                fontSize = 24.sp,
+                                lineHeight = 30.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = (-0.5).sp,
                             ),
@@ -982,10 +983,12 @@ fun InfinityPlayerScreen(
                         OxytocinBlurAnimatedText(
                             text = song?.artist ?: stringResource(R.string.unknown_artist),
                             style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 15.5.sp,
+                                fontSize = 15.sp,
+                                lineHeight = 20.sp,
                                 fontWeight = FontWeight.Medium,
+                                letterSpacing = (-0.1).sp,
                             ),
-                            color = Color.White.copy(alpha = 0.80f),
+                            color = Color.White.copy(alpha = 0.78f),
                             maxLines = 1,
                             textAlign = TextAlign.Center,
                             direction = trackSwitchDirection,
@@ -1318,9 +1321,9 @@ fun InfinityPlayerScreen(
                                 M3ImageUtils.TrackImage(
                                     imageUrl = song.artworkUri,
                                     trackName = song.album,
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     applyExpressiveShape = false,
-                                    modifier = Modifier.size(38.dp),
+                                    modifier = Modifier.size(40.dp),
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(

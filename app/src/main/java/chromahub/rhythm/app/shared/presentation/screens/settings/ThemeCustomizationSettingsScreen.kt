@@ -363,9 +363,14 @@ fun ThemeCustomizationSettingsScreen(
         getPresetColorSchemeOptions(context, isCurrentDarkTheme, themeIntensity)
     }
 
-    // Font options - Inter is default, Geom and others stay selectable
+    // Font options - Plus Jakarta Sans is default, Inter, Geom and others stay selectable
     val fontOptions = remember(context) {
         listOf(
+            FontOption(
+                name = "PlusJakarta",
+                displayName = "Plus Jakarta Sans",
+                description = context.getString(R.string.font_plus_jakarta_desc)
+            ),
             FontOption(
                 name = "Inter",
                 displayName = "Inter",
@@ -1118,24 +1123,24 @@ fun ColorSchemeCircle(
 fun FontCard(
     option: FontOption,
     isSelected: Boolean,
-    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(24.dp),
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(22.dp),
     onSelect: () -> Unit
 ) {
-    Card(
+    val palette = InfinityTokens.palette()
+    val containerColor = if (isSelected) palette.accent.copy(alpha = 0.16f) else palette.fillCard
+    val titleColor = if (isSelected) palette.accent else palette.foreground
+    val subtitleColor = palette.mutedForeground
+
+    Surface(
         onClick = onSelect,
-        colors = CardDefaults.cardColors(
-            containerColor = if (isSelected)
-                MaterialTheme.colorScheme.primaryContainer
-            else
-                MaterialTheme.colorScheme.surfaceContainerHigh
-        ),
+        color = containerColor,
         shape = shape,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp)
+                .padding(18.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1146,19 +1151,13 @@ fun FontCard(
                         text = option.displayName,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (isSelected)
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        else
-                            MaterialTheme.colorScheme.onSurface
+                        color = titleColor
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(3.dp))
                     Text(
                         text = option.description,
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (isSelected)
-                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                        else
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                        color = subtitleColor
                     )
                 }
 
@@ -1166,36 +1165,29 @@ fun FontCard(
                     Icon(
                         imageVector = RhythmIcons.CheckCircle,
                         contentDescription = stringResource(R.string.streaming_selected),
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(28.dp)
+                        tint = palette.accent,
+                        modifier = Modifier.size(24.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // Font preview text
+            // Font preview line on clean borderless tonal well
             Surface(
                 color = if (isSelected)
-                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f)
+                    palette.accent.copy(alpha = 0.10f)
                 else
-                    MaterialTheme.colorScheme.surfaceContainerLowest,
-                shape = RoundedCornerShape(12.dp),
-                border = if (isSelected)
-                    BorderStroke(1.dp, MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.24f))
-                else
-                    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                    palette.fillControl,
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
                     text = stringResource(R.string.settings_quick_brown_fox),
                     fontFamily = getFontFamilyByName(option.name),
                     style = getFontPreviewStyle(option.name),
-                    color = if (isSelected)
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    else
-                        MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(16.dp)
+                    color = palette.foreground,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
                 )
             }
         }

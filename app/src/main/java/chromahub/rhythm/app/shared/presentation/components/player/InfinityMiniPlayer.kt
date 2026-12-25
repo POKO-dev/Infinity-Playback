@@ -496,7 +496,7 @@ fun InfinityMiniPlayer(
                                 song = song,
                                 direction = trackDirection,
                                 isExpressive = true,
-                                cornerRadius = 14,
+                                cornerRadius = 18,
                                 size = InfinityTokens.MiniPlayerArtSize,
                             )
                         }
@@ -650,12 +650,12 @@ fun InfinityMiniPlayer(
                 ) {
                     InfinitySurface(
                         variant = InfinitySurfaceVariant.PILL,
-                        customTint = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f),
+                        customTint = palette.danger.copy(alpha = 0.22f),
                     ) {
                         Text(
                             text = context.getString(R.string.miniplayer_swipe_down_hint),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            color = palette.danger,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         )
                     }

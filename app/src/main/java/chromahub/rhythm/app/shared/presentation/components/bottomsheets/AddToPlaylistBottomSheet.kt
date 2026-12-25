@@ -479,6 +479,7 @@ private fun EmptyPlaylistsState(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val palette = InfinityTokens.palette()
 
     Box(
         modifier = modifier
@@ -492,8 +493,8 @@ private fun EmptyPlaylistsState(
             mainIcon = RhythmIcons.Playlist,
             accentIcon = RhythmIcons.MusicNote,
             cornerIcon = RhythmIcons.MusicNote,
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            containerColor = palette.accent.copy(alpha = 0.16f),
+            contentColor = palette.accent,
             catMood = OxytocinCatMood.BOX
         )
     }

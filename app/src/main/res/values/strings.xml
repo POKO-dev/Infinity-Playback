@@ -2074,6 +2074,7 @@
     <string name="font_geom_desc">Modern, clean sans-serif font from Google</string>
     <string name="font_slate_desc">Elegant serif font with a classic, traditional appearance</string>
     <string name="font_inter_desc">Clean and modern sans-serif font, highly readable</string>
+    <string name="font_plus_jakarta_desc">Warm geometric precision crafted for Oxytocin</string>
     <string name="font_jetbrains_desc">Monospace font perfect for technical content</string>
     <string name="font_quicksand_desc">Rounded font with a softer, friendlier appearance</string>
 <string name="color_scheme_default_title">Infinity Obsidian</string>

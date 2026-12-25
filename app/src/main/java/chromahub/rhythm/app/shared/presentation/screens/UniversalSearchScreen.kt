@@ -1124,7 +1124,7 @@ fun UniversalSearchScreen(
                     icon = RhythmIcons.Back,
                     contentDescription = stringResource(R.string.cd_back),
                     onClick = handleBack,
-                    size = 46.dp,
+                    size = 50.dp,
                     iconSize = 20.dp,
                 )
 
@@ -1132,24 +1132,32 @@ fun UniversalSearchScreen(
                     variant = InfinitySurfaceVariant.BAR,
                     shape = CircleShape,
                     borderWidth = 0.dp,
-                    modifier = Modifier.weight(1f).height(46.dp),
+                    modifier = Modifier.weight(1f).height(50.dp),
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(RhythmIcons.Search, contentDescription = null, modifier = Modifier.size(19.dp), tint = palette.mutedForeground)
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(10.dp))
                         BasicTextField(
                             state = searchTextFieldState,
                             modifier = Modifier.weight(1f).focusRequester(focusRequester),
-                            textStyle = TextStyle(color = palette.foreground, fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                color = palette.foreground,
+                                fontWeight = FontWeight.Medium,
+                                letterSpacing = (-0.1).sp,
+                            ),
                             lineLimits = TextFieldLineLimits.SingleLine,
                             cursorBrush = SolidColor(palette.accent),
                             decorator = { innerTextField ->
                                 Box(contentAlignment = Alignment.CenterStart) {
                                     if (searchTextFieldState.text.isEmpty()) {
-                                        Text(stringResource(R.string.universalsearchscreen_search_everywhere), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp), color = palette.mutedForeground)
+                                        Text(
+                                            stringResource(R.string.universalsearchscreen_search_everywhere),
+                                            style = MaterialTheme.typography.bodyLarge.copy(letterSpacing = (-0.05).sp),
+                                            color = palette.mutedForeground,
+                                        )
                                     }
                                     innerTextField()
                                 }
@@ -1159,7 +1167,7 @@ fun UniversalSearchScreen(
                             IconButton(onClick = {
                                 HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
                                 query = ""
-                            }, modifier = Modifier.size(30.dp)) {
+                            }, modifier = Modifier.size(32.dp)) {
                                 Icon(MaterialSymbolIcon("close", filled = true), contentDescription = stringResource(R.string.ui_clear), modifier = Modifier.size(17.dp), tint = palette.mutedForeground)
                             }
                         }
@@ -1173,7 +1181,7 @@ fun UniversalSearchScreen(
                         HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
                         showFilters = !showFilters
                     },
-                    size = 46.dp,
+                    size = 50.dp,
                     iconSize = 20.dp,
                     tone = if (showFilters) InfinityButtonTone.ACCENT else InfinityButtonTone.SURFACE,
                 )

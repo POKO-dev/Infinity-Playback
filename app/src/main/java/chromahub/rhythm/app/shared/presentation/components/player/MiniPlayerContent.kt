@@ -59,6 +59,7 @@ fun MiniPlayerContent(
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.Bold,
                     fontSize = titleFontSize.sp,
+                    letterSpacing = (-0.25).sp,
                 ),
                 color = textColor,
                 textAlign = TextAlign.Start,
@@ -77,6 +78,7 @@ fun MiniPlayerContent(
                     text = song.artist,
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontSize = artistFontSize.sp,
+                        letterSpacing = (-0.05).sp,
                     ),
                     color = subtextColor,
                     textAlign = TextAlign.Start,
@@ -92,6 +94,7 @@ fun MiniPlayerContent(
                         text = "${formatDuration(currentPos, useHoursFormat)} / ${formatDuration(song.duration, useHoursFormat)}",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 10.sp,
+                            fontFeatureSettings = "tnum",
                             color = subtextColor
                         ),
                         maxLines = 1
