@@ -313,25 +313,21 @@ fun Material3SettingsGroup(
     Column(modifier = Modifier.fillMaxWidth()) {
         title?.let {
             Text(
-                text = it.uppercase(),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontSize = 11.5.sp,
+                text = it,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.75.sp,
+                    letterSpacing = 0.1.sp,
                 ),
                 color = InfinityTokens.palette().mutedForeground,
-                modifier = Modifier.padding(start = 8.dp, bottom = 10.dp, top = 16.dp)
+                modifier = Modifier.padding(start = 8.dp, bottom = 8.dp, top = 16.dp)
             )
         }
 
         val groupPalette = InfinityTokens.palette()
         val activeHighlightKey by SettingHighlightController.highlightedKey.collectAsState()
         val activeHighlightTitle by SettingHighlightController.highlightedTitle.collectAsState()
-        val groupTint = if (containerColor != MaterialTheme.colorScheme.surfaceContainer) {
-            containerColor
-        } else {
-            groupPalette.fillCard
-        }
+        val groupTint = groupPalette.fillCard
 
         InfinitySurface(
             variant = InfinitySurfaceVariant.CARD,
@@ -486,9 +482,8 @@ private fun Material3SettingsItemRow(
         } else item.icon?.let { icon ->
             Surface(
                 modifier = Modifier.size(38.dp),
-                shape = RoundedCornerShape(13.dp),
+                shape = CircleShape,
                 color = iconBgColor,
-                border = BorderStroke(0.5.dp, infPalette.borderSubtle),
                 tonalElevation = 0.dp
             ) {
                 Box(

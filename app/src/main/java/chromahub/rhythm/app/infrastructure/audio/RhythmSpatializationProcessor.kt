@@ -44,9 +44,10 @@ class RhythmSpatializationProcessor : RhythmAudioProcessor() {
     @Volatile
     private var localPov: ListenerPovConfig? = null
 
-    // Lightweight 1-pole distance warmth filter state (audio thread)
+    // Lightweight 1-pole distance warmth filter state (up to 8 discrete channels, audio thread)
     private var lpLeft = 0.0
     private var lpRight = 0.0
+    private val lpMulti = DoubleArray(8)
 
     fun setListenerPov(config: ListenerPovConfig) {
         localPov = config
@@ -91,14 +92,15 @@ class RhythmSpatializationProcessor : RhythmAudioProcessor() {
     override fun isBypassed(): Boolean {
         val baseActive = (parentProcessor?.isEnabled() ?: enabled) && getStrength() != 0.toShort()
         val povActive = activePov().enabled
-        return (!baseActive && !povActive) || channelCount != 2
+        val chOk = channelCount == 2 || channelCount == 6 || channelCount == 8
+        return !chOk || (!baseActive && !(povActive)) || (channelCount != 2 && !povActive)
     }
     
     /**
      * Check if spatialization is available for current audio format
-     * @return true if audio is stereo (2 channels)
+     * @return true if audio is stereo or 5.1 / 7.1 surround
      */
-    fun isAvailable(): Boolean = channelCount == 2
+    fun isAvailable(): Boolean = channelCount == 2 || channelCount == 6 || channelCount == 8
     
     override fun processSamples(samples: ShortArray, sampleCount: Int) {
         if (isBypassed()) return
@@ -115,10 +117,45 @@ class RhythmSpatializationProcessor : RhythmAudioProcessor() {
     }
 
     override fun processDoubleSamples(samples: DoubleArray, sampleCount: Int) {
+        val pov = activePov()
+        if (channelCount == 6 || channelCount == 8) {
+            if (!pov.enabled) return
+            val yawRad = Math.toRadians(pov.yawDeg.toDouble())
+            val povX = pov.x.toDouble()
+            val povZ = pov.z.toDouble()
+            val panBias = ((-povX * 0.38) + kotlin.math.sin(yawRad) * 0.32).coerceIn(-0.62, 0.62)
+            val leftGain = (1.0 - panBias * 0.44).coerceIn(0.48, 1.28)
+            val rightGain = (1.0 + panBias * 0.44).coerceIn(0.48, 1.28)
+            // Moving closer to front stage emphasizes FL/FR/FC; stepping back warms front & raises surrounds
+            val frontGain = (0.94 + povZ * 0.22).coerceIn(0.70, 1.18)
+            val surrGain = (0.96 - povZ * 0.22).coerceIn(0.70, 1.20)
+            val warmthFront = ((1.0 - povZ) * 0.16).coerceIn(0.0, 0.28)
+            val lpAlpha = (1.0 - kotlin.math.exp(-2.0 * Math.PI * 5200.0 / sampleRate.coerceAtLeast(8000)))
+            val step = channelCount
+            var i = 0
+            while (i + step <= sampleCount) {
+                // Standard Android/Media3 PCM layout: FL, FR, FC, LFE, SL, SR [, RL, RR]
+                for (ch in 0 until step) {
+                    if (ch == 3) continue // Keep LFE clean
+                    var v = samples[i + ch]
+                    val isLeft = ch == 0 || ch == 4 || ch == 6
+                    val isRight = ch == 1 || ch == 5 || ch == 7
+                    val isFront = ch == 0 || ch == 1 || ch == 2
+                    val gain = (if (isFront) frontGain else surrGain) *
+                        (if (isLeft) leftGain else if (isRight) rightGain else 1.0)
+                    lpMulti[ch] += lpAlpha * (v - lpMulti[ch])
+                    if (isFront && warmthFront > 0.01) {
+                        v = v * (1.0 - warmthFront) + lpMulti[ch] * warmthFront
+                    }
+                    samples[i + ch] = softClip((v * gain).toFloat()).toDouble()
+                }
+                i += step
+            }
+            return
+        }
         if (channelCount != 2) return
         val baseActive = (parentProcessor?.isEnabled() ?: enabled) && getStrength() != 0.toShort()
         val currentStrength = getStrength()
-        val pov = activePov()
         if (!baseActive && !pov.enabled) return
 
         val width = if (baseActive) {

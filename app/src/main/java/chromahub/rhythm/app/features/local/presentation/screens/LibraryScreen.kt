@@ -18,6 +18,8 @@ import chromahub.rhythm.app.shared.presentation.infinity.InfinitySegmentItem
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySegmentedRail
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySubSegmentedRail
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinBlurAnimatedText
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinIcons
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.core.domain.library.LibraryTabPolicy
@@ -208,6 +210,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -1099,20 +1102,24 @@ fun LibraryScreen(
                     value = live
                 }
             }
-            // Visually-checked header art: contrasting album cover when pixels differ, else same song art (ZERO blur!)
-            val heroArtUri by produceState<Uri?>(
-                initialValue = currentSong?.artworkUri,
+            // Canonical cover key + high-res URI so same-album track changes produce ZERO animation/flicker
+            val heroArtState by produceState<Pair<String, Uri?>>(
+                initialValue = (currentSong?.albumId?.takeIf { it.isNotBlank() }?.let { "album:$it" }
+                    ?: currentSong?.id?.let { "song:$it" }
+                    ?: "empty") to currentSong?.artworkUri,
                 currentSong?.id,
                 currentSong?.path,
                 currentSong?.albumId,
+                currentSong?.album,
                 currentSong?.artworkUri,
                 albums.size,
                 filteredSongs.size,
             ) {
                 val s = currentSong
                 if (s == null) {
-                    value = albums.firstOrNull { it.artworkUri != null }?.artworkUri
+                    val fallbackUri = albums.firstOrNull { it.artworkUri != null }?.artworkUri
                         ?: filteredSongs.firstOrNull()?.artworkUri
+                    value = "empty:${fallbackUri ?: ""}" to fallbackUri
                     return@produceState
                 }
                 val isLocal = !s.id.startsWith("streaming_") && !s.id.startsWith("ytm_") &&
@@ -1139,10 +1146,62 @@ fun LibraryScreen(
                 } else {
                     null
                 }
+                val canonicalAlbumKey = matchingAlbum?.id?.takeIf { it.isNotBlank() }
+                    ?: s.albumId.takeIf { it.isNotBlank() }
+                    ?: s.album.trim().lowercase(java.util.Locale.ROOT).takeIf { it.isNotBlank() }
                 val useAlbumArt = matchingAlbum != null &&
                     albumHighRes != null &&
                     areArtUrisVisuallyDifferent(context, songHighRes, albumHighRes)
-                value = if (useAlbumArt) albumHighRes else songHighRes
+                val resolvedUri = if (useAlbumArt) albumHighRes else songHighRes
+                val resolvedKey = when {
+                    matchingAlbum != null && albumHighRes != null && !canonicalAlbumKey.isNullOrBlank() ->
+                        "album:$canonicalAlbumKey"
+                    !canonicalAlbumKey.isNullOrBlank() -> "album:$canonicalAlbumKey"
+                    else -> "song:${resolvedUri ?: s.id}"
+                }
+                value = resolvedKey to resolvedUri
+            }
+            val heroArtUri = heroArtState.second
+            val activeHeaderKey = headerCanvas?.preferredAnimationUrl?.let { "canvas:$it" } ?: heroArtState.first
+            val topBandLuminance by produceState(
+                initialValue = 0.25f,
+                heroArtUri,
+            ) {
+                value = if (heroArtUri != null) sampleTopBandLuminance(context, heroArtUri) else 0.25f
+            }
+            val adaptiveTopScrimAlpha by animateFloatAsState(
+                targetValue = (0.20f + (topBandLuminance - 0.22f).coerceAtLeast(0f) * 0.72f).coerceIn(0.20f, 0.68f),
+                animationSpec = tween(320),
+                label = "oxytocin_lib_top_scrim",
+            )
+            val hasHeaderArtwork = headerCanvas?.preferredAnimationUrl != null || heroArtUri != null
+            val headerTitleColor by animateColorAsState(
+                targetValue = if (hasHeaderArtwork) Color.White else libPalette.foreground,
+                animationSpec = tween(260),
+                label = "oxytocin_lib_title_color",
+            )
+            val headerSubColor by animateColorAsState(
+                targetValue = if (hasHeaderArtwork) Color.White.copy(alpha = 0.80f) else libPalette.mutedForeground,
+                animationSpec = tween(260),
+                label = "oxytocin_lib_sub_color",
+            )
+            val headerTextShadow = if (hasHeaderArtwork) {
+                androidx.compose.ui.graphics.Shadow(
+                    color = Color.Black.copy(alpha = 0.45f),
+                    offset = androidx.compose.ui.geometry.Offset(0f, 1.5f),
+                    blurRadius = 10f,
+                )
+            } else {
+                androidx.compose.ui.graphics.Shadow.None
+            }
+            val artTransitionBlur = remember { Animatable(0f) }
+            var lastActiveHeaderKey by remember { mutableStateOf(activeHeaderKey) }
+            LaunchedEffect(activeHeaderKey) {
+                if (activeHeaderKey != lastActiveHeaderKey) {
+                    lastActiveHeaderKey = activeHeaderKey
+                    artTransitionBlur.snapTo(1f)
+                    artTransitionBlur.animateTo(0f, tween(360, easing = InfinityMotion.EasePhysical))
+                }
             }
             val headerTabId = visibleTabIds.getOrNull(selectedTabIndex)
             val isHeaderCollapsed by remember(headerTabId, albumViewType, playlistViewType) {
@@ -1169,44 +1228,77 @@ fun LibraryScreen(
                     .clipToBounds()
                     .graphicsLayer { clip = true }
             ) {
-                if (headerCanvas?.preferredAnimationUrl != null) {
-                    chromahub.rhythm.app.shared.presentation.components.player.CanvasArtworkPlayer(
-                        primaryUrl = headerCanvas?.animated,
-                        fallbackUrl = headerCanvas?.videoUrl,
-                        isPlaying = true,
-                        alwaysPlay = true,
-                        modifier = Modifier
-                            .matchParentSize()
-                            .graphicsLayer { alpha = if (libPalette.isDark) 0.90f else 0.56f },
-                    )
-                } else if (heroArtUri != null) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(context)
-                            .data(heroArtUri)
-                            .size(Size.ORIGINAL)
-                            .precision(Precision.INEXACT)
-                            .crossfade(320)
-                            .build(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .matchParentSize()
-                            .graphicsLayer {
-                                alpha = if (libPalette.isDark) 0.82f else 0.48f
-                            },
-                    )
+                // Only animates when canonical album/canvas key actually changes — ZERO flicker for same-album tracks!
+                AnimatedContent(
+                    targetState = Triple(activeHeaderKey, headerCanvas?.preferredAnimationUrl, heroArtUri),
+                    contentKey = { it.first },
+                    transitionSpec = {
+                        (fadeIn(tween(380, easing = InfinityMotion.EasePhysical)) +
+                            scaleIn(
+                                initialScale = 1.07f,
+                                animationSpec = tween(420, easing = InfinityMotion.EasePhysical),
+                            ) +
+                            slideInVertically(animationSpec = tween(380, easing = InfinityMotion.EasePhysical)) { it / 16 }) togetherWith
+                            (fadeOut(tween(260)) +
+                                scaleOut(targetScale = 0.96f, animationSpec = tween(260)))
+                    },
+                    modifier = Modifier
+                        .matchParentSize()
+                        .then(
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && artTransitionBlur.value > 0.02f) {
+                                Modifier.graphicsLayer {
+                                    val px = (artTransitionBlur.value * 16.dp.toPx()).coerceAtLeast(0.5f)
+                                    renderEffect = android.graphics.RenderEffect.createBlurEffect(
+                                        px,
+                                        px,
+                                        android.graphics.Shader.TileMode.CLAMP,
+                                    ).asComposeRenderEffect()
+                                }
+                            } else {
+                                Modifier
+                            }
+                        ),
+                    label = "oxytocin_lib_hero_art",
+                ) { (_, canvasUrl, artUri) ->
+                    if (canvasUrl != null) {
+                        chromahub.rhythm.app.shared.presentation.components.player.CanvasArtworkPlayer(
+                            primaryUrl = headerCanvas?.animated,
+                            fallbackUrl = headerCanvas?.videoUrl,
+                            isPlaying = true,
+                            alwaysPlay = true,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { alpha = if (libPalette.isDark) 0.90f else 0.72f },
+                        )
+                    } else if (artUri != null) {
+                        AsyncImage(
+                            model = ImageRequest.Builder(context)
+                                .data(artUri)
+                                .size(Size.ORIGINAL)
+                                .precision(Precision.INEXACT)
+                                .crossfade(false)
+                                .build(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    alpha = if (libPalette.isDark) 0.84f else 0.66f
+                                },
+                        )
+                    }
                 }
-                if (headerCanvas?.preferredAnimationUrl != null || heroArtUri != null) {
-                    // Top status-bar scrim + clean bottom dissolve into Library background
+                if (hasHeaderArtwork) {
+                    // Adaptive luminance top scrim + soft feathered bottom dissolve into Library background
                     Box(
                         modifier = Modifier
                             .matchParentSize()
                             .background(
                                 Brush.verticalGradient(
-                                    0.0f to Color.Black.copy(alpha = 0.42f),
-                                    0.28f to Color.Transparent,
-                                    0.52f to Color.Transparent,
-                                    0.84f to libPalette.background.copy(alpha = 0.72f),
+                                    0.0f to Color.Black.copy(alpha = (adaptiveTopScrimAlpha + 0.12f).coerceAtMost(0.76f)),
+                                    0.38f to Color.Black.copy(alpha = adaptiveTopScrimAlpha * 0.62f),
+                                    0.66f to libPalette.background.copy(alpha = 0.24f),
+                                    0.86f to libPalette.background.copy(alpha = 0.78f),
                                     1.0f to libPalette.background,
                                 )
                             ),
@@ -1243,8 +1335,9 @@ fun LibraryScreen(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = titleSize,
                                     letterSpacing = (-0.5).sp,
+                                    shadow = headerTextShadow,
                                 ),
-                                color = libPalette.foreground,
+                                color = headerTitleColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -1259,10 +1352,14 @@ fun LibraryScreen(
                                 val hrs = totalMin / 60L
                                 val mins = totalMin % 60L
                                 val durationLabel = if (hrs > 0L) "${hrs}h ${mins}m" else "${mins}m"
-                                Text(
+                                OxytocinBlurAnimatedText(
                                     text = "${filteredSongs.size} songs · $durationLabel",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = libPalette.mutedForeground,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        shadow = headerTextShadow,
+                                    ),
+                                    color = headerSubColor,
+                                    textAlign = TextAlign.Start,
+                                    durationMs = 200,
                                     modifier = Modifier.padding(top = 2.dp),
                                 )
                             }
@@ -1274,7 +1371,7 @@ fun LibraryScreen(
                         InfinitySurface(
                             variant = InfinitySurfaceVariant.PILL,
                             shape = CircleShape,
-                            customTint = if (libPalette.isDark) Color.White.copy(alpha = 0.14f) else libPalette.fillCard,
+                            customTint = if (hasHeaderArtwork || libPalette.isDark) Color.White.copy(alpha = 0.16f) else libPalette.fillCard,
                             borderWidth = 0.dp,
                             modifier = Modifier
                                 .size(42.dp)
@@ -1287,7 +1384,7 @@ fun LibraryScreen(
                                 Icon(
                                     imageVector = RhythmIcons.Settings,
                                     contentDescription = context.getString(R.string.home_settings_cd),
-                                    tint = libPalette.foreground,
+                                    tint = headerTitleColor,
                                     modifier = Modifier.size(20.dp),
                                 )
                             }
@@ -4366,13 +4463,10 @@ fun LibraryAlbumItem(
     horizontalPadding: androidx.compose.ui.unit.Dp = 0.dp
 ) {
     val context = LocalContext.current
-    val artworkShape = rememberExpressiveShapeFor(
-        ExpressiveShapeTarget.ALBUM_ART,
-        fallbackShape = RoundedCornerShape(18.dp)
-    )
-    
+    val artworkShape = RoundedCornerShape(14.dp)
+
     val palette = InfinityTokens.palette()
-    val chipBg = if (palette.isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF101218).copy(alpha = 0.055f)
+    val chipBg = if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color(0xFF101218).copy(alpha = 0.06f)
     Surface(
         onClick = {
             HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
@@ -4381,53 +4475,44 @@ fun LibraryAlbumItem(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = horizontalPadding, vertical = 3.dp),
-        shape = itemShape,
+        shape = RoundedCornerShape(18.dp),
         color = palette.fillCard,
-        border = BorderStroke(0.5.dp, palette.borderSubtle),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
+                .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                modifier = Modifier.size(68.dp),
-                shape = artworkShape,
-                tonalElevation = 0.dp,
-                color = MaterialTheme.colorScheme.secondaryContainer
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(artworkShape)
+                    .background(chipBg),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            if (album.artworkUri != null) Color.Transparent
-                            else MaterialTheme.colorScheme.secondaryContainer
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (album.artworkUri != null) {
-                        M3ImageUtils.AlbumArt(
-                            imageUrl = album.artworkUri,
-                            albumName = album.title,
-                            modifier = Modifier.fillMaxSize(),
-                            shape = artworkShape
-                        )
-                    } else {
-                        Icon(
-                            imageVector = RhythmIcons.Album,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(34.dp)
-                        )
-                    }
+                if (album.artworkUri != null) {
+                    M3ImageUtils.AlbumArt(
+                        imageUrl = album.artworkUri,
+                        albumName = album.title,
+                        modifier = Modifier.fillMaxSize(),
+                        shape = artworkShape,
+                        applyExpressiveShape = false
+                    )
+                } else {
+                    Icon(
+                        imageVector = RhythmIcons.Album,
+                        contentDescription = null,
+                        tint = palette.mutedForeground,
+                        modifier = Modifier.size(30.dp)
+                    )
                 }
             }
-            
-            Spacer(modifier = Modifier.width(18.dp))
-            
+
+            Spacer(modifier = Modifier.width(14.dp))
+
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -4439,92 +4524,63 @@ fun LibraryAlbumItem(
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = palette.foreground
                 )
-                
-                Spacer(modifier = Modifier.height(6.dp))
-                
+
+                Spacer(modifier = Modifier.height(2.dp))
+
                 Text(
-                    text = album.artist,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = buildString {
+                        append(album.artist)
+                        if (album.year > 0) append(" · ${album.year}")
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.mutedForeground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                
-                Spacer(modifier = Modifier.height(4.dp))
-                
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = RhythmIcons.MusicNote,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Text(
-                                text = "${album.numberOfSongs} Songs",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                        }
-                    }
 
-                    if (album.year > 0) {
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = RhythmIcons.DateRange,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    modifier = Modifier.size(12.dp)
-                                )
-                                Text(
-                                    text = "${album.year}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer
-                                )
-                            }
-                        }
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Surface(
+                    shape = CircleShape,
+                    color = chipBg
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = RhythmIcons.MusicNote,
+                            contentDescription = null,
+                            tint = palette.mutedForeground,
+                            modifier = Modifier.size(11.dp)
+                        )
+                        Text(
+                            text = "${album.numberOfSongs} ${if (album.numberOfSongs == 1) "song" else "songs"}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = palette.mutedForeground
+                        )
                     }
                 }
             }
-            
-            FilledIconButton(
-                onClick = {
-                    HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-                    onPlayClick()
-                },
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                ),
-                modifier = Modifier.size(48.dp)
+
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(chipBg, CircleShape)
+                    .clickable {
+                        HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
+                        onPlayClick()
+                    },
+                contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = RhythmIcons.Play,
-                    contentDescription = stringResource(R.string.content_desc_play_album),
-                    modifier = Modifier.size(24.dp)
+                OxytocinIcons.Play(
+                    tint = palette.foreground,
+                    modifier = Modifier.size(16.dp)
                 )
             }
         }
@@ -4842,8 +4898,7 @@ fun AlbumGridItem(
         },
         modifier = modifier
             .fillMaxWidth(),
-        shape = shape,
-        border = BorderStroke(0.5.dp, palette.borderSubtle),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = palette.fillCard
         ),
@@ -4861,41 +4916,30 @@ fun AlbumGridItem(
                     .fillMaxSize()
                     .padding(cardPadding)
             ) {
-                Surface(
+                val artCorner = RoundedCornerShape(if (columnsCount >= 3) 12.dp else 16.dp)
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .aspectRatio(1f),
-                    shape = rememberExpressiveShapeFor(
-                        ExpressiveShapeTarget.ALBUM_ART,
-                        fallbackShape = RoundedCornerShape(if (columnsCount >= 3) 12.dp else 16.dp)
-                    ),
-                    tonalElevation = 0.dp,
-                    color = MaterialTheme.colorScheme.secondaryContainer
+                        .aspectRatio(1f)
+                        .clip(artCorner)
+                        .background(chipBg),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                if (album.artworkUri != null) Color.Transparent
-                                else MaterialTheme.colorScheme.secondaryContainer
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (album.artworkUri != null) {
-                            M3ImageUtils.AlbumArt(
-                                imageUrl = album.artworkUri,
-                                albumName = album.title,
-                                modifier = Modifier.fillMaxSize(),
-                                applyExpressiveShape = false
-                            )
-                        } else {
-                            Icon(
-                                imageVector = RhythmIcons.Album,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(if (columnsCount >= 3) 36.dp else 52.dp)
-                            )
-                        }
+                    if (album.artworkUri != null) {
+                        M3ImageUtils.AlbumArt(
+                            imageUrl = album.artworkUri,
+                            albumName = album.title,
+                            modifier = Modifier.fillMaxSize(),
+                            shape = artCorner,
+                            applyExpressiveShape = false
+                        )
+                    } else {
+                        Icon(
+                            imageVector = RhythmIcons.Album,
+                            contentDescription = null,
+                            tint = palette.mutedForeground,
+                            modifier = Modifier.size(if (columnsCount >= 3) 34.dp else 46.dp)
+                        )
                     }
                 }
                 
@@ -5321,14 +5365,14 @@ private fun ArtistGridCard(
     }
     val displayArtistName = artist.name.ifBlank { "Unknown Artist" }
     
+    val chipBg = if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color(0xFF101218).copy(alpha = 0.06f)
     Card(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = palette.fillCard
         ),
-        border = BorderStroke(0.5.dp, palette.borderSubtle),
-        shape = shape,
+        shape = RoundedCornerShape(20.dp),
         elevation = CardDefaults.cardElevation(
             defaultElevation = 0.dp,
             pressedElevation = 0.dp
@@ -5376,7 +5420,7 @@ private fun ArtistGridCard(
                     modifier = Modifier.fillMaxWidth()
                 )
                 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
@@ -5384,8 +5428,8 @@ private fun ArtistGridCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                        shape = CircleShape,
+                        color = chipBg
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
@@ -5395,22 +5439,22 @@ private fun ArtistGridCard(
                             Icon(
                                 imageVector = RhythmIcons.MusicNote,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                tint = palette.mutedForeground,
                                 modifier = Modifier.size(10.dp)
                             )
                             Text(
                                 text = "${artist.numberOfTracks}",
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                                fontWeight = FontWeight.Medium,
+                                color = palette.mutedForeground
                             )
                         }
                     }
                     
                     if (artist.numberOfAlbums > 0) {
                         Surface(
-                            shape = RoundedCornerShape(50),
-                            color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
+                            shape = CircleShape,
+                            color = chipBg
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
@@ -5420,14 +5464,14 @@ private fun ArtistGridCard(
                                 Icon(
                                     imageVector = RhythmIcons.Album,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    tint = palette.mutedForeground,
                                     modifier = Modifier.size(10.dp)
                                 )
                                 Text(
                                     text = "${artist.numberOfAlbums}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                                    fontWeight = FontWeight.Medium,
+                                    color = palette.mutedForeground
                                 )
                             }
                         }
@@ -5453,21 +5497,21 @@ private fun ArtistListCard(
         artist.artworkUri ?: artist.songs.firstOrNull { it.artworkUri != null }?.artworkUri
     }
     val displayArtistName = artist.name.ifBlank { "Unknown Artist" }
+    val chipBg = if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color(0xFF101218).copy(alpha = 0.06f)
     Surface(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = horizontalPadding, vertical = 2.dp),
-        shape = itemShape,
+        shape = RoundedCornerShape(18.dp),
         color = palette.fillCard,
-        border = BorderStroke(0.5.dp, palette.borderSubtle),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             M3ImageUtils.ArtistImage(
@@ -5475,10 +5519,10 @@ private fun ArtistListCard(
                 artistName = displayArtistName,
                 shape = CircleShape,
                 applyExpressiveShape = false,
-                modifier = Modifier.size(60.dp)
+                modifier = Modifier.size(56.dp)
             )
 
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.width(14.dp))
 
             Column(
                 modifier = Modifier
@@ -5494,57 +5538,57 @@ private fun ArtistListCard(
                     overflow = TextOverflow.Ellipsis
                 )
 
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(5.dp))
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                        shape = CircleShape,
+                        color = chipBg
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
                                 imageVector = RhythmIcons.MusicNote,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(12.dp)
+                                tint = palette.mutedForeground,
+                                modifier = Modifier.size(11.dp)
                             )
                             Text(
                                 text = "${artist.numberOfTracks}",
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                                fontWeight = FontWeight.Medium,
+                                color = palette.mutedForeground
                             )
                         }
                     }
 
                     if (artist.numberOfAlbums > 0) {
                         Surface(
-                            shape = RoundedCornerShape(50),
-                            color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
+                            shape = CircleShape,
+                            color = chipBg
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(
                                     imageVector = RhythmIcons.Album,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    modifier = Modifier.size(12.dp)
+                                    tint = palette.mutedForeground,
+                                    modifier = Modifier.size(11.dp)
                                 )
                                 Text(
-                                    text = "${artist.numberOfAlbums} Albums",
+                                    text = "${artist.numberOfAlbums} ${if (artist.numberOfAlbums == 1) "album" else "albums"}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                                    fontWeight = FontWeight.Medium,
+                                    color = palette.mutedForeground
                                 )
                             }
                         }
@@ -5552,18 +5596,17 @@ private fun ArtistListCard(
                 }
             }
 
-            FilledIconButton(
-                onClick = onPlayClick,
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                ),
-                modifier = Modifier.size(48.dp)
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(chipBg, CircleShape)
+                    .clickable { onPlayClick() },
+                contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = RhythmIcons.Play,
-                    contentDescription = stringResource(R.string.play_artist, artist.name),
-                    modifier = Modifier.size(24.dp)
+                OxytocinIcons.Play(
+                    tint = palette.foreground,
+                    modifier = Modifier.size(16.dp)
                 )
             }
         }
@@ -6340,6 +6383,35 @@ private fun LibraryBottomBar(
 }
 
 private val libraryArtDiffCache = LruCache<String, Boolean>(64)
+private val libraryTopLumCache = LruCache<String, Float>(64)
+
+private suspend fun sampleTopBandLuminance(
+    context: android.content.Context,
+    uri: Uri,
+): Float {
+    val key = uri.toString()
+    libraryTopLumCache.get(key)?.let { return it }
+    val lum = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        runCatching {
+            val bmp = decodeSmallArtSample(context, uri) ?: return@runCatching 0.25f
+            val width = bmp.width
+            val topRows = (bmp.height * 0.4f).toInt().coerceAtLeast(1)
+            val px = IntArray(width * topRows)
+            bmp.getPixels(px, 0, width, 0, 0, width, topRows)
+            bmp.recycle()
+            var sum = 0f
+            for (c in px) {
+                val r = ((c shr 16) and 0xFF) / 255f
+                val g = ((c shr 8) and 0xFF) / 255f
+                val b = (c and 0xFF) / 255f
+                sum += 0.2126f * r + 0.7152f * g + 0.0722f * b
+            }
+            (sum / px.size.coerceAtLeast(1)).coerceIn(0f, 1f)
+        }.getOrDefault(0.25f)
+    }
+    libraryTopLumCache.put(key, lum)
+    return lum
+}
 
 private suspend fun areArtUrisVisuallyDifferent(
     context: android.content.Context,

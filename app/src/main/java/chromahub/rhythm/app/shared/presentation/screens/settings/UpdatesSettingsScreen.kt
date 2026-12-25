@@ -6,6 +6,7 @@
 package chromahub.rhythm.app.shared.presentation.screens.settings
 
 import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -13,11 +14,14 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,15 +36,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,40 +66,91 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import androidx.core.text.HtmlCompat
 import chromahub.rhythm.app.R
+import chromahub.rhythm.app.infrastructure.audio.rememberBpmGlowPulse
 import chromahub.rhythm.app.shared.data.model.AppSettings
 import chromahub.rhythm.app.shared.presentation.components.common.CollapsibleHeaderScreen
-import chromahub.rhythm.app.ui.LocalMiniPlayerPadding
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
-import chromahub.rhythm.app.infrastructure.audio.rememberBpmGlowPulse
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityAmbientHeaderGlow
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonSize
-import chromahub.rhythm.app.shared.presentation.infinity.OxytocinCatEmptyBadge
-import chromahub.rhythm.app.shared.presentation.infinity.OxytocinCatMood
-import chromahub.rhythm.app.shared.presentation.infinity.rememberLivingAmbientPalette
-import chromahub.rhythm.app.shared.presentation.viewmodel.rememberMusicViewModel
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonTone
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityHapticKind
-import chromahub.rhythm.app.shared.presentation.infinity.InfinityIconBadge
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityPillButton
-import chromahub.rhythm.app.shared.presentation.infinity.InfinitySectionCard
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySwitch
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinBlurAnimatedText
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinCatEmptyBadge
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinCatMood
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinPullToRefreshIndicator
+import chromahub.rhythm.app.shared.presentation.infinity.infinityPress
 import chromahub.rhythm.app.shared.presentation.infinity.performInfinityHaptic
+import chromahub.rhythm.app.shared.presentation.infinity.rememberLivingAmbientPalette
 import chromahub.rhythm.app.shared.presentation.viewmodel.AppUpdaterViewModel
 import chromahub.rhythm.app.shared.presentation.viewmodel.rememberAppUpdaterViewModel
+import chromahub.rhythm.app.shared.presentation.viewmodel.rememberMusicViewModel
+import chromahub.rhythm.app.ui.LocalMiniPlayerPadding
 import java.util.Locale
 
 private const val REPO_RELEASES_URL = "https://github.com/POKO-dev/Oxytocin/releases"
 
+internal data class OxytocinChangelogEntry(
+    val title: String,
+    val detail: String,
+    val iconName: String,
+)
+
 /**
- * HyperOS-inspired Software Update screen wired strictly to
- * `POKO-dev/Oxytocin` GitHub Releases.
+ * Parses release notes into structured highlight cards so updates never look like plain text dumps.
  */
+internal fun parseOxytocinChangelog(rawLines: List<String>): List<OxytocinChangelogEntry> {
+    val cleaned = rawLines
+        .map { raw ->
+            HtmlCompat.fromHtml(raw, HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim()
+                .removePrefix("•")
+                .removePrefix("-")
+                .removePrefix("*")
+                .trim()
+        }
+        .filter { it.isNotBlank() }
+
+    return cleaned.map { line ->
+        val splitIdx = line.indexOf(':')
+        val (title, detail) = if (splitIdx in 3..58) {
+            line.substring(0, splitIdx).replace("**", "").trim() to
+                line.substring(splitIdx + 1).replace("**", "").trim()
+        } else {
+            val clean = line.replace("**", "")
+            val words = clean.split(' ')
+            if (words.size > 7) {
+                words.take(4).joinToString(" ") to clean
+            } else {
+                clean to ""
+            }
+        }
+        val lower = "$title $detail".lowercase(Locale.ROOT)
+        val icon = when {
+            lower.contains("3d") || lower.contains("stage") || lower.contains("spatial") || lower.contains("drum") || lower.contains("piano") -> "spatial_audio"
+            lower.contains("lyric") -> "lyrics"
+            lower.contains("cat") -> "pets"
+            lower.contains("glow") || lower.contains("blur") || lower.contains("ambient") -> "blur_on"
+            lower.contains("icon") || lower.contains("design") || lower.contains("border") || lower.contains("theme") -> "palette"
+            lower.contains("setting") -> "settings"
+            lower.contains("home") -> "home"
+            lower.contains("library") -> "library_music"
+            lower.contains("update") || lower.contains("install") || lower.contains("download") -> "system_update"
+            lower.contains("fix") || lower.contains("bug") || lower.contains("crash") -> "check_circle"
+            else -> "auto_awesome"
+        }
+        OxytocinChangelogEntry(title = title, detail = detail, iconName = icon)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
     val context = LocalContext.current
@@ -114,8 +175,10 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
     val errorMessage by updaterViewModel.error.collectAsState()
     val autoCheck by appSettings.autoCheckForUpdates.collectAsState()
     val updateChannel by appSettings.updateChannel.collectAsState()
+    val cuteCatsEnabled by appSettings.cuteCatsEnabled.collectAsState()
 
     val includeBeta = updateChannel.equals("beta", ignoreCase = true)
+    var showBuildNumber by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         if (latestVersion == null && !isChecking) {
@@ -123,24 +186,15 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
         }
     }
 
-    val pulseTransition = rememberInfiniteTransition(label = "updater_pulse")
-    val pulseScale by pulseTransition.animateFloat(
-        initialValue = 0.92f,
-        targetValue = 1.24f,
+    val ringTransition = rememberInfiniteTransition(label = "oxytocin_updater_rings")
+    val ringPhase by ringTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1400, easing = LinearEasing),
+            animation = tween(1600, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
-        label = "updater_pulse_scale",
-    )
-    val pulseAlpha by pulseTransition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "updater_pulse_alpha",
+        label = "oxytocin_updater_ring_phase",
     )
 
     val animatedProgress by animateFloatAsState(
@@ -149,19 +203,34 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
         label = "updater_dl_progress",
     )
 
-    val statusText = when {
-        isDownloading -> "Downloading update..."
-        downloadedFile != null -> "Ready to install"
-        isChecking -> "Checking for updates..."
-        !errorMessage.isNullOrBlank() -> "Check failed"
-        updateAvailable && latestVersion != null -> latestVersion?.let { "Update available: ${it.versionName}" } ?: "Update available"
-        else -> "Up to date"
+    val quietStatus = when {
+        isDownloading -> "Downloading update · ${downloadProgress.toInt()}%"
+        downloadedFile != null -> "Ready to install — tap below to update"
+        isChecking -> "Checking for updates…"
+        !errorMessage.isNullOrBlank() -> "Couldn't reach update server — tap logo to retry"
+        updateAvailable && latestVersion != null -> "Oxytocin ${latestVersion?.versionName.orEmpty()} is available"
+        else -> "Up to date · Tap emblem to check again"
     }
 
-    val statusTint = when {
-        isDownloading || updateAvailable || downloadedFile != null -> palette.accent
-        !errorMessage.isNullOrBlank() -> palette.danger
-        else -> palette.foreground.copy(alpha = 0.85f)
+    val hasActionableUpdate = isDownloading || downloadedFile != null || (updateAvailable && latestVersion != null)
+    val isUpToDate = !isChecking && !hasActionableUpdate && errorMessage.isNullOrBlank()
+
+    val changelogEntries = remember(latestVersion?.whatsNew) {
+        val source = latestVersion?.whatsNew?.takeIf { it.isNotEmpty() } ?: listOf(
+            "3D Studio Stage: Live Drums, 3-octave Live Piano, and 14 FFT/HPSS instrument detectors",
+            "Unified Custom Icons: Softly-rounded icons across every screen with zero sharp relics",
+            "Flagship Updater: Clean pull-to-check updates with tap-to-swap version and build readout",
+            "Animated Text Transitions: Silky blur-fade typography across player, headers, and updates",
+        )
+        parseOxytocinChangelog(source)
+    }
+
+    fun triggerCheck() {
+        if (!isChecking && !isDownloading) {
+            performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
+            updaterViewModel.clearError()
+            updaterViewModel.checkForUpdates(force = true)
+        }
     }
 
     fun openReleases() {
@@ -173,13 +242,15 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
         }
     }
 
+    val pullState = rememberPullToRefreshState()
+
     Box(modifier = Modifier.fillMaxSize().background(palette.background)) {
         InfinityAmbientHeaderGlow(
             modifier = Modifier.fillMaxWidth(),
             leftColor = if (currentSong?.artworkUri != null) trackAmbient.seamLeft else null,
             rightColor = if (currentSong?.artworkUri != null) trackAmbient.accent else null,
-            depth = 320.dp,
-            pulse = { if (updateAvailable || isChecking) (bpmPulse * 0.85f + 0.15f).coerceIn(0f, 1f) else bpmPulse },
+            depth = 340.dp,
+            pulse = { if (hasActionableUpdate || isChecking) (bpmPulse * 0.72f + 0.28f).coerceIn(0f, 1f) else bpmPulse },
         )
 
         CollapsibleHeaderScreen(
@@ -188,434 +259,465 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
             showBackButton = true,
             onBackClick = onBackClick,
         ) { modifier ->
-            LazyColumn(
-                modifier = modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp),
-                contentPadding = PaddingValues(
-                    top = 8.dp,
-                    bottom = 32.dp + LocalMiniPlayerPadding.current.calculateBottomPadding(),
-                ),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+            PullToRefreshBox(
+                isRefreshing = isChecking,
+                onRefresh = { triggerCheck() },
+                state = pullState,
+                modifier = modifier.fillMaxSize(),
+                indicator = {
+                    OxytocinPullToRefreshIndicator(
+                        isRefreshing = isChecking,
+                        state = pullState,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                    )
+                },
             ) {
-                // Hero Smoked-Glass Version Card (HyperOS-inspired)
-                item {
-                    InfinitySurface(
-                        variant = InfinitySurfaceVariant.CARD,
-                        shape = RoundedCornerShape(24.dp),
-                        strongBorder = false,
-                        borderWidth = 0.dp,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp),
+                    contentPadding = PaddingValues(
+                        top = 14.dp,
+                        bottom = 36.dp + LocalMiniPlayerPadding.current.calculateBottomPadding(),
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    // Chinese-flagship open hero (NO box, NO eyebrow pill, NO date, NO Check button!)
+                    item(key = "updater_hero") {
+                        val emblemSrc = remember { MutableInteractionSource() }
+                        val verSrc = remember { MutableInteractionSource() }
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = listOf(
-                                            palette.accent.copy(alpha = if (updateAvailable) 0.14f else 0.06f),
-                                            Color.Transparent,
-                                        )
-                                    )
-                                )
-                                .padding(horizontal = 22.dp, vertical = 28.dp),
+                                .padding(top = 12.dp, bottom = 10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            val catsEnabled by appSettings.cuteCatsEnabled.collectAsState()
-                            val isUpToDate = !isChecking && !updateAvailable && downloadedFile == null && !isDownloading && errorMessage.isNullOrBlank()
-                            if (isUpToDate && catsEnabled) {
-                                OxytocinCatEmptyBadge(
-                                    message = "",
-                                    mood = OxytocinCatMood.SPARKLE,
-                                    size = 96.dp,
-                                )
-                            } else {
                             Box(
-                                modifier = Modifier.size(116.dp),
+                                modifier = Modifier
+                                    .size(164.dp)
+                                    .infinityPress(emblemSrc, pressedScale = 0.92f)
+                                    .clickable(
+                                        interactionSource = emblemSrc,
+                                        indication = null,
+                                    ) { triggerCheck() },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (isChecking || updateAvailable) {
+                                // Expanding luminous concentric ripple rings
+                                val showPulse = isChecking || hasActionableUpdate || isPlaying
+                                if (showPulse) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(106.dp)
+                                            .graphicsLayer {
+                                                val s = if (isChecking) 1f + ringPhase * 0.56f else 1f + bpmPulse * 0.34f
+                                                scaleX = s
+                                                scaleY = s
+                                                alpha = if (isChecking) (1f - ringPhase) * 0.42f else (0.10f + bpmPulse * 0.28f)
+                                            }
+                                            .clip(CircleShape)
+                                            .background(
+                                                Brush.radialGradient(
+                                                    listOf(palette.accent.copy(alpha = 0.8f), Color.Transparent),
+                                                ),
+                                            ),
+                                    )
+                                }
+
+                                if (isUpToDate && cuteCatsEnabled) {
+                                    OxytocinCatEmptyBadge(
+                                        message = "",
+                                        mood = OxytocinCatMood.SPARKLE,
+                                        size = 112.dp,
+                                    )
+                                } else {
                                     Box(
                                         modifier = Modifier
                                             .size(96.dp)
-                                            .graphicsLayer {
-                                                scaleX = if (isChecking) pulseScale else 1.1f
-                                                scaleY = if (isChecking) pulseScale else 1.1f
-                                                alpha = if (isChecking) pulseAlpha else 0.20f
-                                            }
-                                            .clip(CircleShape)
-                                            .background(palette.accent),
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .size(82.dp)
-                                        .clip(RoundedCornerShape(InfinityTokens.RadiusCard))
-                                        .background(Color.White),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Image(
-                                        painter = painterResource(R.drawable.ic_launcher_foreground),
-                                        contentDescription = "Oxytocin",
-                                        modifier = Modifier.size(72.dp),
-                                    )
-                                }
-                            }
-                            }
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            Text(
-                                text = "Oxytocin",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = palette.foreground,
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Version ${currentVersion.versionName}",
-                                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                                fontWeight = FontWeight.SemiBold,
-                                color = palette.foreground.copy(alpha = 0.85f),
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "Build ${currentVersion.versionCode}  ${currentVersion.releaseDate}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                color = palette.mutedForeground,
-                            )
-
-                            Spacer(modifier = Modifier.height(14.dp))
-
-                            // Borderless Frosted Status Pill
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(statusTint.copy(alpha = 0.14f), CircleShape)
-                                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                            ) {
-                                Text(
-                                    text = statusText,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = statusTint,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-
-                            if (!errorMessage.isNullOrBlank()) {
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = errorMessage.orEmpty(),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = palette.danger.copy(alpha = 0.9f),
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
-
-                            if (isDownloading) {
-                                Spacer(modifier = Modifier.height(18.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(CircleShape)
-                                        .background(palette.foreground.copy(alpha = 0.12f)),
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth(animatedProgress)
-                                            .fillMaxHeight()
-                                            .clip(CircleShape)
-                                            .background(palette.accent),
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    val ds = downloadState
-                                    val bytesLabel = if (ds != null && ds.totalBytes > 0L) {
-                                        "${updaterViewModel.getReadableFileSize(ds.downloadedBytes)} / ${updaterViewModel.getReadableFileSize(ds.totalBytes)}"
-                                    } else {
-                                        "Downloading APK..."
-                                    }
-                                    Text(
-                                        text = bytesLabel,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                        color = palette.mutedForeground,
-                                    )
-                                    Text(
-                                        text = String.format(Locale.US, "%.0f%%", downloadProgress),
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                        fontWeight = FontWeight.Bold,
-                                        color = palette.accent,
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(20.dp))
-
-                            when {
-                                isDownloading -> {
-                                    InfinityPillButton(
-                                        onClick = {
-                                            performInfinityHaptic(view, InfinityHapticKind.TICK)
-                                            updaterViewModel.cancelDownload()
-                                        },
-                                        tone = InfinityButtonTone.DANGER,
-                                        size = InfinityButtonSize.LG,
-                                        modifier = Modifier.fillMaxWidth(),
+                                            .clip(RoundedCornerShape(28.dp))
+                                            .background(Color.White),
+                                        contentAlignment = Alignment.Center,
                                     ) {
-                                        Text(
-                                            text = "Cancel Download",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.SemiBold,
+                                        Image(
+                                            painter = painterResource(R.drawable.ic_launcher_foreground),
+                                            contentDescription = "Tap to check for updates",
+                                            modifier = Modifier.size(84.dp),
                                         )
                                     }
-                                }
-                                downloadedFile != null -> {
-                                    InfinityPillButton(
-                                        onClick = {
-                                            performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
-                                            updaterViewModel.installDownloadedApk()
-                                        },
-                                        tone = InfinityButtonTone.ACCENT,
-                                        size = InfinityButtonSize.LG,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) {
-                                        Icon(
-                                            imageVector = MaterialSymbolIcon("install_mobile", filled = true),
-                                            contentDescription = null,
-                                            tint = palette.onPrimary,
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = "Install Update",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = palette.onPrimary,
-                                        )
-                                    }
-                                }
-                                updateAvailable && latestVersion != null -> {
-                                    InfinityPillButton(
-                                        onClick = {
-                                            performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
-                                            updaterViewModel.downloadUpdate()
-                                        },
-                                        tone = InfinityButtonTone.ACCENT,
-                                        size = InfinityButtonSize.LG,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) {
-                                        Icon(
-                                            imageVector = MaterialSymbolIcon("system_update", filled = true),
-                                            contentDescription = null,
-                                            tint = palette.onPrimary,
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = "Download & Install",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = palette.onPrimary,
-                                        )
-                                    }
-                                }
-                                else -> {
-                                    InfinityPillButton(
-                                        onClick = {
-                                            performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
-                                            updaterViewModel.clearError()
-                                            updaterViewModel.checkForUpdates(force = true)
-                                        },
-                                        enabled = !isChecking,
-                                        tone = InfinityButtonTone.ACCENT,
-                                        size = InfinityButtonSize.LG,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) {
-                                        Icon(
-                                            imageVector = MaterialSymbolIcon("refresh", filled = true),
-                                            contentDescription = null,
-                                            tint = palette.onPrimary,
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = if (isChecking) "Checking..." else "Check for Updates",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = palette.onPrimary,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // What's New Card
-                item {
-                    val release = latestVersion
-                    val notes = release?.whatsNew?.takeIf { it.isNotEmpty() }
-                        ?: listOf(
-                            "Obsidian Infinity UI design system with Rebound spring segments",
-                            "Progressive depth-of-field blur on synced and word-by-word lyrics",
-                            "Native stereo Freeverb slowed + reverb DSP and lo-fi filter",
-                            "Offline Dynamic Covers, High-Res Artwork, Lyrics & Metadata downloads",
-                        )
-                    InfinitySectionCard(
-                        title = if (release != null && updateAvailable) "What's New in ${release.versionName}" else "Release Highlights",
-                        contentPadding = PaddingValues(16.dp),
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            notes.forEach { line ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    verticalAlignment = Alignment.Top,
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .padding(top = 7.dp)
-                                            .size(6.dp)
-                                            .clip(CircleShape)
-                                            .background(palette.accent),
-                                    )
-                                    Text(
-                                        text = line,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = palette.foreground.copy(alpha = 0.9f),
-                                        modifier = Modifier.weight(1f),
-                                    )
                                 }
                             }
 
                             Spacer(modifier = Modifier.height(6.dp))
-                            InfinityPillButton(
-                                onClick = {
-                                    performInfinityHaptic(view, InfinityHapticKind.TICK)
-                                    openReleases()
-                                },
-                                tone = InfinityButtonTone.SURFACE,
-                                size = InfinityButtonSize.SM,
-                                modifier = Modifier.fillMaxWidth(),
+
+                            Text(
+                                text = "Oxytocin",
+                                style = MaterialTheme.typography.headlineMedium.copy(
+                                    fontSize = 30.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.7).sp,
+                                ),
+                                color = palette.foreground,
+                            )
+
+                            Spacer(modifier = Modifier.height(4.dp))
+
+                            // Tap Version <-> Build swap with animated text blur (ZERO release date!)
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable(
+                                        interactionSource = verSrc,
+                                        indication = null,
+                                    ) {
+                                        showBuildNumber = !showBuildNumber
+                                        performInfinityHaptic(view, InfinityHapticKind.TICK)
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 4.dp),
+                                contentAlignment = Alignment.Center,
                             ) {
-                                Text(
-                                    text = "View Release on GitHub",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = palette.foreground,
+                                OxytocinBlurAnimatedText(
+                                    text = if (showBuildNumber) {
+                                        "Build ${currentVersion.versionCode}"
+                                    } else {
+                                        "Version ${currentVersion.versionName}"
+                                    },
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.Medium,
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                    color = palette.foreground.copy(alpha = 0.78f),
                                 )
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            // Calm plain status caption (zero pill/eyebrow container!)
+                            OxytocinBlurAnimatedText(
+                                text = quietStatus,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = when {
+                                    !errorMessage.isNullOrBlank() -> palette.danger.copy(alpha = 0.90f)
+                                    hasActionableUpdate -> palette.accent
+                                    else -> palette.mutedForeground
+                                },
+                                maxLines = 2,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 24.dp),
+                            )
+
+                            // Live download progress bar + cancel dock (only when active/available)
+                            AnimatedVisibility(
+                                visible = hasActionableUpdate,
+                                enter = expandVertically(InfinityMotion.tactileSpring()) + fadeIn(),
+                                exit = shrinkVertically() + fadeOut(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 20.dp),
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    if (isDownloading) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(6.dp)
+                                                .clip(CircleShape)
+                                                .background(palette.foreground.copy(alpha = 0.12f)),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth(animatedProgress)
+                                                    .fillMaxHeight()
+                                                    .clip(CircleShape)
+                                                    .background(palette.accent),
+                                            )
+                                        }
+                                        val ds = downloadState
+                                        if (ds != null && ds.totalBytes > 0L) {
+                                            Text(
+                                                text = "${updaterViewModel.getReadableFileSize(ds.downloadedBytes)} / ${updaterViewModel.getReadableFileSize(ds.totalBytes)}",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                                color = palette.mutedForeground,
+                                                textAlign = TextAlign.Center,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                        }
+                                    }
+
+                                    when {
+                                        isDownloading -> {
+                                            InfinityPillButton(
+                                                onClick = {
+                                                    performInfinityHaptic(view, InfinityHapticKind.TICK)
+                                                    updaterViewModel.cancelDownload()
+                                                },
+                                                tone = InfinityButtonTone.DANGER,
+                                                size = InfinityButtonSize.LG,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            ) {
+                                                Text("Cancel Download", fontWeight = FontWeight.SemiBold)
+                                            }
+                                        }
+                                        downloadedFile != null -> {
+                                            InfinityPillButton(
+                                                onClick = {
+                                                    performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
+                                                    updaterViewModel.installDownloadedApk()
+                                                },
+                                                tone = InfinityButtonTone.ACCENT,
+                                                size = InfinityButtonSize.LG,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            ) {
+                                                Icon(
+                                                    imageVector = MaterialSymbolIcon("install_mobile", filled = true),
+                                                    contentDescription = null,
+                                                    tint = palette.onPrimary,
+                                                    modifier = Modifier.size(19.dp),
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text("Install Update", fontWeight = FontWeight.SemiBold, color = palette.onPrimary)
+                                            }
+                                        }
+                                        updateAvailable && latestVersion != null -> {
+                                            InfinityPillButton(
+                                                onClick = {
+                                                    performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
+                                                    updaterViewModel.downloadUpdate()
+                                                },
+                                                tone = InfinityButtonTone.ACCENT,
+                                                size = InfinityButtonSize.LG,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            ) {
+                                                Icon(
+                                                    imageVector = MaterialSymbolIcon("download", filled = true),
+                                                    contentDescription = null,
+                                                    tint = palette.onPrimary,
+                                                    modifier = Modifier.size(19.dp),
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text("Download Update", fontWeight = FontWeight.SemiBold, color = palette.onPrimary)
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
-                }
 
-                // Update Preferences Card
-                item {
-                    InfinitySectionCard(
-                        title = "Update Preferences",
-                        contentPadding = PaddingValues(16.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(InfinityTokens.RadiusInner))
-                                .clickable {
-                                    appSettings.setAutoCheckForUpdates(!autoCheck)
-                                    performInfinityHaptic(view, InfinityHapticKind.TICK)
-                                }
-                                .padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    // Structured Premium Changelog Cards
+                    item(key = "changelog_header") {
+                        Text(
+                            text = if (updateAvailable && latestVersion != null) {
+                                "What's new in ${latestVersion?.versionName.orEmpty()}"
+                            } else {
+                                "Release highlights"
+                            },
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.2).sp,
+                            ),
+                            color = palette.foreground,
+                            modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                        )
+                    }
+
+                    items(
+                        items = changelogEntries,
+                        key = { "${it.title}_${it.iconName}" },
+                    ) { entry ->
+                        ChangelogHighlightCard(entry = entry)
+                    }
+
+                    // Quiet Update Preferences
+                    item(key = "updater_prefs") {
+                        InfinitySurface(
+                            variant = InfinitySurfaceVariant.CARD,
+                            shape = RoundedCornerShape(24.dp),
+                            borderWidth = 0.dp,
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            InfinityIconBadge(
-                                icon = MaterialSymbolIcon("autorenew", filled = autoCheck),
-                                size = 34.dp,
-                                iconSize = 18.dp,
-                                tint = if (autoCheck) palette.accent else palette.foreground,
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Auto-Check on Launch",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = palette.foreground,
-                                )
-                                Text(
-                                    text = "Silently look for new Oxytocin builds",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = palette.mutedForeground,
-                                )
-                            }
-                            InfinitySwitch(
-                                checked = autoCheck,
-                                onCheckedChange = { appSettings.setAutoCheckForUpdates(it) },
-                            )
-                        }
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            appSettings.setAutoCheckForUpdates(!autoCheck)
+                                            performInfinityHaptic(view, InfinityHapticKind.TICK)
+                                        }
+                                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(palette.foreground.copy(alpha = 0.08f)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = MaterialSymbolIcon("autorenew", filled = autoCheck),
+                                            contentDescription = null,
+                                            tint = if (autoCheck) palette.accent else palette.foreground,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Auto-check on launch",
+                                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                                            color = palette.foreground,
+                                        )
+                                        Text(
+                                            text = "Silently look for new releases",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = palette.mutedForeground,
+                                        )
+                                    }
+                                    InfinitySwitch(
+                                        checked = autoCheck,
+                                        onCheckedChange = { appSettings.setAutoCheckForUpdates(it) },
+                                    )
+                                }
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 66.dp, end = 18.dp)
+                                        .height(0.5.dp)
+                                        .background(palette.dividerHairline),
+                                )
+
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            appSettings.setUpdateChannel(if (includeBeta) "stable" else "beta")
+                                            performInfinityHaptic(view, InfinityHapticKind.TICK)
+                                        }
+                                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(palette.foreground.copy(alpha = 0.08f)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = MaterialSymbolIcon("science", filled = includeBeta),
+                                            contentDescription = null,
+                                            tint = if (includeBeta) palette.accent else palette.foreground,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Include beta builds",
+                                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                                            color = palette.foreground,
+                                        )
+                                        Text(
+                                            text = "Receive early pre-releases",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = palette.mutedForeground,
+                                        )
+                                    }
+                                    InfinitySwitch(
+                                        checked = includeBeta,
+                                        onCheckedChange = { on ->
+                                            appSettings.setUpdateChannel(if (on) "beta" else "stable")
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    item(key = "updater_github_link") {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(0.75.dp)
-                                .background(palette.borderSubtle),
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(InfinityTokens.RadiusInner))
-                                .clickable {
-                                    appSettings.setUpdateChannel(if (includeBeta) "stable" else "beta")
-                                    performInfinityHaptic(view, InfinityHapticKind.TICK)
-                                }
-                                .padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                .padding(top = 4.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            InfinityIconBadge(
-                                icon = MaterialSymbolIcon("science", filled = includeBeta),
-                                size = 34.dp,
-                                iconSize = 18.dp,
-                                tint = if (includeBeta) palette.accent else palette.foreground,
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Include Pre-Releases (Beta)",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = palette.foreground,
-                                )
-                                Text(
-                                    text = "Receive early builds before stable release",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = palette.mutedForeground,
-                                )
-                            }
-                            InfinitySwitch(
-                                checked = includeBeta,
-                                onCheckedChange = { on ->
-                                    appSettings.setUpdateChannel(if (on) "beta" else "stable")
-                                },
+                            Text(
+                                text = "View all releases on GitHub",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = palette.mutedForeground,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        performInfinityHaptic(view, InfinityHapticKind.TICK)
+                                        openReleases()
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
                             )
                         }
                     }
                 }
+            }
+        }
+    }
+}
 
-                item {
+@Composable
+internal fun ChangelogHighlightCard(
+    entry: OxytocinChangelogEntry,
+    modifier: Modifier = Modifier,
+) {
+    val palette = InfinityTokens.palette()
+    InfinitySurface(
+        variant = InfinitySurfaceVariant.CARD,
+        shape = RoundedCornerShape(22.dp),
+        borderWidth = 0.dp,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(palette.accent.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = MaterialSymbolIcon(entry.iconName, filled = true),
+                    contentDescription = null,
+                    tint = palette.accent,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Text(
+                    text = entry.title,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = (-0.15).sp,
+                    ),
+                    color = palette.foreground,
+                )
+                if (entry.detail.isNotBlank()) {
                     Text(
-                        text = "Updates are delivered directly from github.com/POKO-dev/Oxytocin",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontSize = 11.sp,
+                        text = entry.detail,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 12.5.sp,
+                            lineHeight = 17.sp,
+                        ),
                         color = palette.mutedForeground,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
                     )
                 }
             }

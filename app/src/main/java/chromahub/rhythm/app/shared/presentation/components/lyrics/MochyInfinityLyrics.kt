@@ -107,7 +107,8 @@ private const val MAX_BLUR_PX = 18f
 private val BlurEffectCache: Array<RenderEffect?> =
     arrayOfNulls((MAX_BLUR_PX / BLUR_QUANT_STEP_PX).toInt() + 2)
 
-private const val MIN_INTERLUDE_GAP_MS = 3_500L
+private const val MIN_INTERLUDE_GAP_MS = 4_000L
+private const val LONG_UNBOUNDED_GAP_MS = 9_000L
 
 private enum class MochyLineState { ACTIVE, UPCOMING, PAST, DEFAULT }
 
@@ -292,9 +293,14 @@ fun MochyInfinityLyricsView(
                                 add(MochyLyricEntry.SyncedLine(line, "s_${idx}_${line.timestamp}"))
                             }
                             val next = lines.getOrNull(idx + 1)
-                            val end = line.endTime ?: (line.timestamp + 4_500L)
-                            if (next != null && next.timestamp - end >= MIN_INTERLUDE_GAP_MS && end > line.timestamp) {
-                                add(MochyLyricEntry.Interlude(end, next.timestamp, "gap_${idx}_$end"))
+                            val explicitEnd = line.endTime?.takeIf { it > line.timestamp }
+                            if (next != null) {
+                                if (explicitEnd != null && next.timestamp - explicitEnd >= MIN_INTERLUDE_GAP_MS) {
+                                    add(MochyLyricEntry.Interlude(explicitEnd, next.timestamp, "gap_${idx}_$explicitEnd"))
+                                } else if (explicitEnd == null && next.timestamp - line.timestamp >= LONG_UNBOUNDED_GAP_MS) {
+                                    val gapStart = line.timestamp + 5_500L
+                                    add(MochyLyricEntry.Interlude(gapStart, next.timestamp, "gap_${idx}_$gapStart"))
+                                }
                             }
                         }
                     }
@@ -317,14 +323,32 @@ fun MochyInfinityLyricsView(
     val entries = parsedState.first
     val isSynced = parsedState.second
 
-    // High-refresh frame clock (paused = gentle poll so idle battery stays near zero)
+    // High-refresh frame clock with optimistic seek lock so tap-to-seek never snaps back
     val livePositionMs = remember { mutableLongStateOf(positionProvider()) }
+    var optimisticSeekTargetMs by remember(lyrics) { mutableStateOf<Long?>(null) }
+    var optimisticSeekUntilMs by remember(lyrics) { mutableLongStateOf(0L) }
+    // Quantized ~30Hz clock for word-by-word glow so inactive lines never recompose at 60/120fps
+    val quantizedWordPosMs by remember {
+        derivedStateOf { (livePositionMs.longValue / 33L) * 33L }
+    }
+
     LaunchedEffect(isPlaying, entries) {
         while (true) {
-            withFrameMillis {
-                livePositionMs.longValue = positionProvider()
+            withFrameMillis { now ->
+                val rawPos = positionProvider()
+                val seekTarget = optimisticSeekTargetMs
+                if (seekTarget != null) {
+                    if (now < optimisticSeekUntilMs && abs(rawPos - seekTarget) > 900L) {
+                        livePositionMs.longValue = seekTarget
+                    } else {
+                        optimisticSeekTargetMs = null
+                        livePositionMs.longValue = rawPos
+                    }
+                } else {
+                    livePositionMs.longValue = rawPos
+                }
             }
-            if (!isPlaying) delay(220L)
+            if (!isPlaying) delay(180L)
         }
     }
 
@@ -356,7 +380,8 @@ fun MochyInfinityLyricsView(
         }
     }
 
-    // Reset browsing & scroll smoothly back to top whenever the track's lyrics change
+    // Wait for viewport height measurement so initial auto-scroll never clips under top fade mask
+    val viewportHeightPx by remember { derivedStateOf { listState.layoutInfo.viewportSize.height } }
     var lastScrolledIndex by remember(lyrics) { mutableStateOf(-2) }
     LaunchedEffect(lyrics) {
         userBrowsing = false
@@ -364,12 +389,12 @@ fun MochyInfinityLyricsView(
         runCatching { listState.scrollToItem(0) }
     }
 
-    // Gentle auto-recenter onto active lyric line when user isn't browsing (anti-jitter guard)
-    LaunchedEffect(activeIndex, userBrowsing, isSynced) {
+    // Gentle auto-recenter onto active lyric line at ~30% from top when user isn't browsing
+    LaunchedEffect(activeIndex, userBrowsing, isSynced, viewportHeightPx) {
         if (!isSynced || userBrowsing || activeIndex < 0 || activeIndex >= entries.size) return@LaunchedEffect
+        if (viewportHeightPx <= 0) return@LaunchedEffect
         if (activeIndex == lastScrolledIndex) return@LaunchedEffect
-        val viewportH = listState.layoutInfo.viewportSize.height
-        val targetOffset = if (viewportH > 0) -(viewportH * 0.28f).roundToInt() else 0
+        val targetOffset = -(viewportHeightPx * 0.30f).roundToInt()
         val jumpedFar = lastScrolledIndex >= 0 && abs(activeIndex - lastScrolledIndex) > 6
         lastScrolledIndex = activeIndex
         runCatching {
@@ -444,8 +469,7 @@ fun MochyInfinityLyricsView(
             else -> {
                 LazyColumn(
                     state = listState,
-                    contentPadding = PaddingValues(top = 72.dp, bottom = 156.dp, start = 18.dp, end = 18.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                    contentPadding = PaddingValues(top = 84.dp, bottom = 164.dp, start = 18.dp, end = 18.dp),
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
@@ -536,6 +560,7 @@ fun MochyInfinityLyricsView(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .padding(vertical = 10.dp)
                                         .graphicsLayer {
                                             this.alpha = alpha
                                             scaleX = scale
@@ -544,7 +569,6 @@ fun MochyInfinityLyricsView(
                                             this.transformOrigin = transformOrigin
                                             this.renderEffect = renderEffect
                                         }
-                                        .clip(RoundedCornerShape(16.dp))
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = null,
@@ -553,55 +577,21 @@ fun MochyInfinityLyricsView(
                                             performInfinityHaptic(view, InfinityHapticKind.TICK)
                                             userBrowsing = false
                                             lastScrolledIndex = -2
+                                            optimisticSeekTargetMs = entry.timestampMs
+                                            optimisticSeekUntilMs = android.os.SystemClock.uptimeMillis() + 500L
+                                            livePositionMs.longValue = entry.timestampMs
                                             onLyricsSeek?.invoke(entry.timestampMs)
                                         }
                                         .padding(vertical = 4.dp, horizontal = 10.dp),
                                     horizontalAlignment = horizontalAlign,
                                 ) {
                                     if (state == MochyLineState.ACTIVE) {
-                                        val posMs = livePositionMs.longValue
-                                        val annotated = remember(entry.enhanced, posMs) {
-                                            buildAnnotatedString {
-                                                entry.enhanced.words.forEachIndexed { wIdx, w ->
-                                                    val spanLen = (w.endtime - w.timestamp).coerceAtLeast(1L).toFloat()
-                                                    val wordProgress = ((posMs - w.timestamp).toFloat() / spanLen).coerceIn(0f, 1f)
-                                                    val wordAlpha = when {
-                                                        posMs >= w.endtime -> 1f
-                                                        posMs < w.timestamp -> 0.36f
-                                                        else -> 0.36f + 0.64f * smoothstep(wordProgress)
-                                                    }
-                                                    val glowing = posMs in w.timestamp..w.endtime
-                                                    withStyle(
-                                                        SpanStyle(
-                                                            color = Color.White.copy(alpha = wordAlpha),
-                                                            fontWeight = FontWeight.Bold,
-                                                            shadow = if (glowing) {
-                                                                Shadow(
-                                                                    color = Color.White.copy(alpha = 0.52f * wordProgress),
-                                                                    offset = Offset.Zero,
-                                                                    blurRadius = 18f,
-                                                                )
-                                                            } else null,
-                                                        ),
-                                                    ) {
-                                                        append(w.text)
-                                                    }
-                                                    if (needsSpaceAfter(w, entry.enhanced.words.getOrNull(wIdx + 1))) {
-                                                        append(" ")
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        Text(
-                                            text = annotated,
-                                            style = MaterialTheme.typography.headlineMedium.copy(
-                                                fontSize = baseFontSize,
-                                                lineHeight = baseLineHeight,
-                                                letterSpacing = (-0.4).sp,
-                                                fontWeight = FontWeight.Bold,
-                                            ),
-                                            textAlign = textAlignment,
-                                            modifier = Modifier.fillMaxWidth(),
+                                        ActiveWordLineText(
+                                            enhanced = entry.enhanced,
+                                            posMsProvider = { quantizedWordPosMs },
+                                            baseFontSize = baseFontSize,
+                                            baseLineHeight = baseLineHeight,
+                                            textAlignment = textAlignment,
                                         )
                                     } else {
                                         Text(
@@ -647,6 +637,7 @@ fun MochyInfinityLyricsView(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .padding(vertical = 10.dp)
                                         .graphicsLayer {
                                             this.alpha = alpha
                                             scaleX = scale
@@ -655,7 +646,6 @@ fun MochyInfinityLyricsView(
                                             this.transformOrigin = transformOrigin
                                             this.renderEffect = renderEffect
                                         }
-                                        .clip(RoundedCornerShape(16.dp))
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = null,
@@ -664,6 +654,9 @@ fun MochyInfinityLyricsView(
                                             performInfinityHaptic(view, InfinityHapticKind.TICK)
                                             userBrowsing = false
                                             lastScrolledIndex = -2
+                                            optimisticSeekTargetMs = entry.timestampMs
+                                            optimisticSeekUntilMs = android.os.SystemClock.uptimeMillis() + 500L
+                                            livePositionMs.longValue = entry.timestampMs
                                             onLyricsSeek?.invoke(entry.timestampMs)
                                         }
                                         .padding(vertical = 4.dp, horizontal = 10.dp),
@@ -723,7 +716,7 @@ fun MochyInfinityLyricsView(
                                     textAlign = textAlignment,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(vertical = 2.dp, horizontal = 10.dp),
+                                        .padding(vertical = 10.dp, horizontal = 10.dp),
                                 )
                             }
                         }
@@ -734,8 +727,62 @@ fun MochyInfinityLyricsView(
     }
 }
 
+@Composable
+private fun ActiveWordLineText(
+    enhanced: EnhancedLyricLine,
+    posMsProvider: () -> Long,
+    baseFontSize: androidx.compose.ui.unit.TextUnit,
+    baseLineHeight: androidx.compose.ui.unit.TextUnit,
+    textAlignment: TextAlign,
+) {
+    val posMs = posMsProvider()
+    val annotated = remember(enhanced, posMs) {
+        buildAnnotatedString {
+            enhanced.words.forEachIndexed { wIdx, w ->
+                val spanLen = (w.endtime - w.timestamp).coerceAtLeast(1L).toFloat()
+                val wordProgress = ((posMs - w.timestamp).toFloat() / spanLen).coerceIn(0f, 1f)
+                val wordAlpha = when {
+                    posMs >= w.endtime -> 1f
+                    posMs < w.timestamp -> 0.36f
+                    else -> 0.36f + 0.64f * smoothstep(wordProgress)
+                }
+                val glowing = posMs in w.timestamp..w.endtime
+                withStyle(
+                    SpanStyle(
+                        color = Color.White.copy(alpha = wordAlpha),
+                        fontWeight = FontWeight.Bold,
+                        shadow = if (glowing) {
+                            Shadow(
+                                color = Color.White.copy(alpha = 0.52f * wordProgress),
+                                offset = Offset.Zero,
+                                blurRadius = 18f,
+                            )
+                        } else null,
+                    ),
+                ) {
+                    append(w.text)
+                }
+                if (needsSpaceAfter(w, enhanced.words.getOrNull(wIdx + 1))) {
+                    append(" ")
+                }
+            }
+        }
+    }
+    Text(
+        text = annotated,
+        style = MaterialTheme.typography.headlineMedium.copy(
+            fontSize = baseFontSize,
+            lineHeight = baseLineHeight,
+            letterSpacing = (-0.4).sp,
+            fontWeight = FontWeight.Bold,
+        ),
+        textAlign = textAlignment,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
 /**
- * Mochy-style 3 pulsing glowing dots for instrumental breaks >= 3.5 seconds.
+ * Mochy-style 3 pulsing glowing dots for instrumental breaks >= 4.0 seconds.
  */
 @Composable
 private fun MochyInterludeDots(

@@ -12,6 +12,7 @@ import chromahub.rhythm.app.shared.presentation.infinity.InfinityHapticKind
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinBlurAnimatedText
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinIcons
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinPullToRefreshIndicator
 import chromahub.rhythm.app.shared.presentation.infinity.performInfinityHaptic
@@ -46,6 +47,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -61,6 +63,7 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.ui.platform.LocalDensity
 import java.util.Locale
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -184,6 +187,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -1347,14 +1351,14 @@ private fun StreamingHomeWelcomeContent(
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Image(
-                        painter = painterResource(id = R.drawable.rhythm_splash_logo),
-                        contentDescription = stringResource(R.string.updates_rhythm_logo_cd),
+                        painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                        contentDescription = "Oxytocin",
                         modifier = Modifier.size(100.dp)
                     )
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = stringResource(id = R.string.common_rhythm),
+                            text = "Oxytocin",
                             style = MaterialTheme.typography.displayMedium.copy(
                                 fontSize = 42.sp,
                                 fontWeight = FontWeight.Bold,
@@ -1676,32 +1680,37 @@ private fun ModernScrollableContent(
         // Strict cross-shelf deduplication so the same songs/albums never repeat across Home
         val heroAlbumIds = remember(currentFeaturedAlbums) { currentFeaturedAlbums.map { it.id }.toSet() }
         val heroSongIds = remember(currentFeaturedAlbums) { currentFeaturedAlbums.flatMap { it.songs }.map { it.id }.toSet() }
-        val jumpBackInSongs = remember(recentlyPlayed, heroSongIds) {
-            if (recentlyPlayed.size >= 4) {
-                recentlyPlayed.distinctBy { it.id }.filter { it.id !in heroSongIds }.take(4)
-                    .ifEmpty { recentlyPlayed.distinctBy { it.id }.take(4) }
-            } else {
-                emptyList()
-            }
-        }
-        val jumpBackInIds = remember(jumpBackInSongs) { jumpBackInSongs.map { it.id }.toSet() }
-        val recentlyPlayedRemainder = remember(recentlyPlayed, jumpBackInIds, heroSongIds, recentlyPlayedCount) {
+        val recentlyPlayedRemainder = remember(recentlyPlayed, heroSongIds, recentlyPlayedCount) {
             recentlyPlayed
                 .distinctBy { it.id }
-                .filter { it.id !in jumpBackInIds && it.id !in heroSongIds }
+                .filter { it.id !in heroSongIds }
                 .take(recentlyPlayedCount)
         }
-        val usedSongIds = remember(heroSongIds, jumpBackInIds, recentlyPlayedRemainder) {
-            heroSongIds + jumpBackInIds + recentlyPlayedRemainder.map { it.id }.toSet()
+        val usedSongIds = remember(heroSongIds, recentlyPlayedRemainder) {
+            heroSongIds + recentlyPlayedRemainder.map { it.id }.toSet()
         }
-        val pickedForYouSongs = remember(allSongs, recentlyPlayed, usedSongIds, recommendedCount) {
-            val artistWeights = mutableMapOf<String, Int>()
+        val tasteArtistWeights = remember(recentlyPlayed) {
+            val weights = mutableMapOf<String, Int>()
             recentlyPlayed.forEachIndexed { idx, s ->
                 val key = s.artist.trim().lowercase(Locale.ROOT)
                 if (key.isNotEmpty()) {
-                    artistWeights[key] = (artistWeights[key] ?: 0) + (recentlyPlayed.size - idx).coerceAtLeast(1) + 4
+                    weights[key] = (weights[key] ?: 0) + (recentlyPlayed.size - idx).coerceAtLeast(1) + 4
                 }
             }
+            weights
+        }
+        val topArtistsRanked = remember(availableArtists, tasteArtistWeights, artistsCount) {
+            if (tasteArtistWeights.isEmpty()) {
+                availableArtists.take(artistsCount)
+            } else {
+                availableArtists.sortedWith(
+                    compareByDescending<Artist> {
+                        tasteArtistWeights[it.name.trim().lowercase(Locale.ROOT)] ?: 0
+                    }.thenByDescending { it.numberOfTracks }
+                ).take(artistsCount)
+            }
+        }
+        val pickedForYouSongs = remember(allSongs, tasteArtistWeights, usedSongIds, recommendedCount) {
             allSongs
                 .asSequence()
                 .distinctBy { it.id }
@@ -1709,7 +1718,7 @@ private fun ModernScrollableContent(
                 .sortedWith(
                     compareByDescending<Song> { s ->
                         val artBonus = if (s.artworkUri != null) 8 else 0
-                        val tasteBonus = artistWeights[s.artist.trim().lowercase(Locale.ROOT)] ?: 0
+                        val tasteBonus = tasteArtistWeights[s.artist.trim().lowercase(Locale.ROOT)] ?: 0
                         val yearBonus = if (s.year >= 2022) 2 else 0
                         tasteBonus * 3 + artBonus + yearBonus
                     }.thenByDescending { it.dateAdded }
@@ -1768,9 +1777,9 @@ private fun ModernScrollableContent(
                 }
                 "ARTISTS" -> {
                     if (showArtists) {
-                        if (availableArtists.isNotEmpty()) {
+                        if (topArtistsRanked.isNotEmpty()) {
                             ModernArtistsSection(
-                                artists = availableArtists.take(artistsCount),
+                                artists = topArtistsRanked,
                                 songs = allSongs,
                                 onArtistClick = onArtistClick,
                                 onViewAllArtists = onViewAllArtists,
@@ -2003,14 +2012,6 @@ private fun ModernScrollableContent(
                                                 iconSize = 32.dp
                                             )
                                         }
-                                    }
-                                    if (jumpBackInSongs.isNotEmpty()) {
-                                        Spacer(modifier = Modifier.height(16.dp))
-                                        OxytocinJumpBackInStrip(
-                                            songs = jumpBackInSongs,
-                                            onSongClick = onSongClick,
-                                            modifier = Modifier.padding(horizontal = horizontalPadding),
-                                        )
                                     }
                                     if (!sectionOrder.contains("RECOMMENDED") && pickedForYouSongs.isNotEmpty()) {
                                         Spacer(modifier = Modifier.height(24.dp))
@@ -2643,13 +2644,21 @@ private fun ModernFeaturedSection(
             }
         }
     } else {
-        // Floating 28dp rounded editorial Spotlight Carousel (no square banner, no navy pill, no giant year)
+        // Full-bleed cinema hero: crossfaded ambient backdrop (ZERO vertical seam) +
+        // swipeable transparent gesture pager + blur-animated editorial overlay (ZERO mid-word clipping)
         val pagerState = rememberPagerState { albums.size }
         val cardHeight = when (heightSizeClass) {
             WindowHeightSizeClass.Compact -> 240.dp
             else -> 320.dp
         }
         val palette = InfinityTokens.palette()
+        val activePage = pagerState.currentPage.coerceIn(0, albums.lastIndex)
+        val activeAlbum = albums[activePage]
+        val activeMetaSuffix = if (showYear && activeAlbum.year > 0) " · ${activeAlbum.year}" else ""
+        val activeArtistLine = buildString {
+            if (showArtistName) append(activeAlbum.artist)
+            append(activeMetaSuffix)
+        }.trimStart(' ', '·')
 
         LaunchedEffect(albums.size, lifecycleOwner) {
             if (albums.size > 1) {
@@ -2665,46 +2674,77 @@ private fun ModernFeaturedSection(
             }
         }
 
+        val heroBlurAnim = remember { androidx.compose.animation.core.Animatable(0f) }
+        var lastHeroIdx by remember { mutableIntStateOf(activePage) }
+        var heroSwipeDir by remember { mutableIntStateOf(1) }
+        LaunchedEffect(activePage) {
+            if (activePage != lastHeroIdx) {
+                heroSwipeDir = if (activePage > lastHeroIdx) 1 else -1
+                lastHeroIdx = activePage
+                heroBlurAnim.snapTo(1f)
+                heroBlurAnim.animateTo(0f, tween(340, easing = chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion.EasePhysical))
+            }
+        }
+
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            HorizontalPager(
-                state = pagerState,
-                contentPadding = PaddingValues(0.dp),
-                pageSpacing = 0.dp,
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(cardHeight + 36.dp),
-            ) { page ->
-                val album = albums[page]
-                val metaSuffix = if (showYear && album.year > 0) " · ${album.year}" else ""
-
-                // Full-bleed edge-to-edge ambient hero dissolving softly into the living wash
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clickable {
-                            HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                            onAlbumClick(album)
-                        },
-                ) {
+                    .height(cardHeight + 48.dp)
+                    .clipToBounds(),
+            ) {
+                // Layer 1: Seamless crossfaded full-bleed artwork dissolving softly into background
+                AnimatedContent(
+                    targetState = activeAlbum,
+                    contentKey = { it.id },
+                    transitionSpec = {
+                        (fadeIn(tween(420, easing = chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion.EasePhysical)) +
+                            androidx.compose.animation.scaleIn(
+                                initialScale = 1.07f,
+                                animationSpec = tween(480, easing = chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion.EasePhysical),
+                            )) togetherWith
+                            fadeOut(tween(320))
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                    label = "oxytocin_home_hero_art",
+                ) { album ->
+                    val offsetFrac = pagerState.currentPageOffsetFraction
+                    val blurDp = (heroBlurAnim.value * 14f).dp
                     M3ImageUtils.AlbumArt(
                         imageUrl = album.artworkUri,
                         albumName = album.title,
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
+                                translationX = -offsetFrac * 24f
+                                scaleX = 1.04f
+                                scaleY = 1.04f
                                 compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                             }
+                            .then(
+                                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && blurDp > 0.5.dp) {
+                                    Modifier.graphicsLayer {
+                                        renderEffect = android.graphics.RenderEffect.createBlurEffect(
+                                            blurDp.toPx(),
+                                            blurDp.toPx(),
+                                            android.graphics.Shader.TileMode.CLAMP,
+                                        ).asComposeRenderEffect()
+                                    }
+                                } else {
+                                    Modifier
+                                }
+                            )
                             .drawWithContent {
                                 drawContent()
                                 drawRect(
                                     brush = Brush.verticalGradient(
                                         0.0f to Color.Black,
-                                        0.62f to Color.Black,
-                                        0.86f to Color.Black.copy(alpha = 0.36f),
+                                        0.58f to Color.Black,
+                                        0.84f to Color.Black.copy(alpha = 0.34f),
                                         1.0f to Color.Transparent,
                                     ),
                                     blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
@@ -2712,100 +2752,126 @@ private fun ModernFeaturedSection(
                             },
                         applyExpressiveShape = false,
                     )
+                }
 
-                    // Dedicated protective scrim behind the white status bar clock
+                // Dedicated protective scrim behind the white status bar clock
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0.0f to Color.Black.copy(alpha = 0.48f),
+                                0.25f to Color.Transparent,
+                            )
+                        ),
+                )
+
+                if (showGradient) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(
                                 Brush.verticalGradient(
-                                    0.0f to Color.Black.copy(alpha = 0.46f),
-                                    0.24f to Color.Transparent,
+                                    0.0f to Color.Black.copy(alpha = 0.14f),
+                                    0.36f to Color.Transparent,
+                                    0.68f to Color.Black.copy(alpha = 0.56f),
+                                    0.92f to Color.Black.copy(alpha = 0.28f),
+                                    1.0f to Color.Transparent,
                                 )
                             ),
                     )
+                }
 
-                    if (showGradient) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        0.0f to Color.Black.copy(alpha = 0.16f),
-                                        0.38f to Color.Transparent,
-                                        0.72f to Color.Black.copy(alpha = 0.56f),
-                                        1.0f to Color.Transparent,
-                                    )
+                // Layer 2: Transparent swipe gesture pager (no side-by-side seam, full swipe feel)
+                HorizontalPager(
+                    state = pagerState,
+                    contentPadding = PaddingValues(0.dp),
+                    pageSpacing = 0.dp,
+                    modifier = Modifier.fillMaxSize(),
+                ) { page ->
+                    val album = albums[page]
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) {
+                                HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                onAlbumClick(album)
+                            },
+                    )
+                }
+
+                // Layer 3: Crisp padded editorial title, artist & frosted Play pill (blur-animated)
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .padding(horizontal = 22.dp, vertical = 22.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        if (showAlbumName) {
+                            OxytocinBlurAnimatedText(
+                                text = activeAlbum.title,
+                                style = MaterialTheme.typography.headlineSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.4).sp,
                                 ),
-                        )
+                                color = Color.White,
+                                textAlign = TextAlign.Start,
+                                direction = heroSwipeDir,
+                                durationMs = 280,
+                                maxLines = 2,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        if (activeArtistLine.isNotEmpty()) {
+                            OxytocinBlurAnimatedText(
+                                text = activeArtistLine,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color.White.copy(alpha = 0.84f),
+                                textAlign = TextAlign.Start,
+                                direction = heroSwipeDir,
+                                durationMs = 300,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
 
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth()
-                            .padding(horizontal = 22.dp, vertical = 22.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            if (showAlbumName) {
-                                Text(
-                                    text = album.title,
-                                    style = MaterialTheme.typography.headlineSmall.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = (-0.4).sp,
-                                    ),
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            if (showArtistName || metaSuffix.isNotEmpty()) {
-                                Text(
-                                    text = buildString {
-                                        if (showArtistName) append(album.artist)
-                                        append(metaSuffix)
-                                    }.trimStart(' ', '·'),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = Color.White.copy(alpha = 0.82f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-
-                        if (showPlayButton) {
-                            val playSrc = remember { MutableInteractionSource() }
-                            InfinitySurface(
-                                variant = InfinitySurfaceVariant.PILL,
-                                shape = CircleShape,
-                                customTint = Color.White.copy(alpha = 0.20f),
-                                borderWidth = 0.dp,
-                                contentColor = Color.White,
-                                modifier = Modifier
-                                    .height(42.dp)
-                                    .infinityPress(playSrc, pressedScale = 0.93f)
-                                    .clickable(interactionSource = playSrc, indication = null) {
-                                        HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
-                                        if (onPlayAlbum != null) onPlayAlbum(album) else viewModel.playAlbum(album)
-                                    },
+                    if (showPlayButton) {
+                        val playSrc = remember { MutableInteractionSource() }
+                        Box(
+                            modifier = Modifier
+                                .height(42.dp)
+                                .infinityPress(playSrc, pressedScale = 0.93f)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.24f), CircleShape)
+                                .clickable(interactionSource = playSrc, indication = null) {
+                                    HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
+                                    if (onPlayAlbum != null) onPlayAlbum(activeAlbum) else viewModel.playAlbum(activeAlbum)
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 22.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 22.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    OxytocinIcons.Play(
-                                        tint = Color.White,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                    Text(
-                                        text = context.getString(R.string.action_play),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White,
-                                    )
-                                }
+                                OxytocinIcons.Play(
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(
+                                    text = context.getString(R.string.action_play),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                )
                             }
                         }
                     }
@@ -2818,13 +2884,18 @@ private fun ModernFeaturedSection(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val dotCount = albums.size.coerceAtMost(8)
-                    val activeDot = pagerState.currentPage % dotCount
+                    val activeDot = activePage % dotCount
                     repeat(dotCount) { idx ->
                         val active = idx == activeDot
+                        val dotWidth by animateDpAsState(
+                            targetValue = if (active) 18.dp else 5.dp,
+                            animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
+                            label = "hero_dot_w",
+                        )
                         Box(
                             modifier = Modifier
-                                .height(4.dp)
-                                .width(if (active) 16.dp else 4.dp)
+                                .height(5.dp)
+                                .width(dotWidth)
                                 .clip(CircleShape)
                                 .background(
                                     if (active) palette.foreground else palette.foreground.copy(alpha = 0.24f)
@@ -3033,92 +3104,6 @@ private fun ModernAlbumCard(
 }
 
 @Composable
-private fun OxytocinJumpBackInStrip(
-    songs: List<Song>,
-    onSongClick: (Song) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val palette = InfinityTokens.palette()
-    val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
-
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        songs.take(4).chunked(2).forEach { pair ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                pair.forEach { song ->
-                    val src = remember { MutableInteractionSource() }
-                    InfinitySurface(
-                        variant = InfinitySurfaceVariant.CARD,
-                        shape = RoundedCornerShape(16.dp),
-                        customTint = palette.fillCard,
-                        borderWidth = 0.dp,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(54.dp)
-                            .infinityPress(src, pressedScale = 0.95f)
-                            .clickable(interactionSource = src, indication = null) {
-                                HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                                onSongClick(song)
-                            },
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(9.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(10.dp)),
-                            ) {
-                                M3ImageUtils.TrackImage(
-                                    imageUrl = song.artworkUri,
-                                    trackName = song.title,
-                                    shape = RoundedCornerShape(10.dp),
-                                    applyExpressiveShape = false,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.Center,
-                            ) {
-                                Text(
-                                    text = song.title,
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    ),
-                                    color = palette.foreground,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = song.artist,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                                    color = palette.mutedForeground,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                }
-                if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-@Composable
 private fun ModernListeningStatsSection(
     onClick: () -> Unit = {}
 ) {
@@ -3243,67 +3228,150 @@ private fun OxytocinPickedForYouShelf(
     val palette = InfinityTokens.palette()
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val leadSong = songs.firstOrNull() ?: return
+    val restSongs = songs.drop(1)
     val shelfState = rememberLazyListState()
+    val leadSrc = remember { MutableInteractionSource() }
 
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         ModernSectionTitle(
             title = "Picked For You",
             subtitle = null,
         )
-        Spacer(modifier = Modifier.height(16.dp))
-        LazyRow(
-            state = shelfState,
-            modifier = Modifier.horizontalEdgeBlend(
-                lazyListState = shelfState,
-                fadeWidth = 14.dp,
-            ),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+
+        // Editorial Spotlight Lead Card (breaks repetitive grid rhythm, borderless frosted obsidian)
+        InfinitySurface(
+            variant = InfinitySurfaceVariant.CARD,
+            shape = RoundedCornerShape(22.dp),
+            customTint = palette.fillCard,
+            borderWidth = 0.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .infinityPress(leadSrc, pressedScale = 0.97f)
+                .clickable(interactionSource = leadSrc, indication = null) {
+                    HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                    onSongClick(leadSong)
+                },
         ) {
-            items(
-                items = songs,
-                key = { "picked_for_you_${it.id}" },
-                contentType = { "song" },
-            ) { song ->
-                val tileSrc = remember { MutableInteractionSource() }
-                Column(
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Box(
                     modifier = Modifier
-                        .width(142.dp)
-                        .infinityPress(tileSrc, pressedScale = 0.95f)
-                        .clickable(interactionSource = tileSrc, indication = null) {
-                            HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                            onSongClick(song)
-                        },
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                        .size(74.dp)
+                        .clip(RoundedCornerShape(16.dp)),
                 ) {
-                    Box(
+                    M3ImageUtils.TrackImage(
+                        imageUrl = leadSong.artworkUri,
+                        trackName = leadSong.title,
+                        shape = RoundedCornerShape(16.dp),
+                        applyExpressiveShape = false,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Text(
+                        text = leadSong.title,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.2).sp,
+                        ),
+                        color = palette.foreground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = buildString {
+                            append(leadSong.artist)
+                            if (leadSong.album.isNotBlank()) append(" · ${leadSong.album}")
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.mutedForeground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (palette.isDark) Color.White.copy(alpha = 0.14f)
+                            else palette.foreground.copy(alpha = 0.10f),
+                            CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    OxytocinIcons.Play(
+                        tint = palette.foreground,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
+
+        if (restSongs.isNotEmpty()) {
+            LazyRow(
+                state = shelfState,
+                modifier = Modifier.horizontalEdgeBlend(
+                    lazyListState = shelfState,
+                    fadeWidth = 14.dp,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                items(
+                    items = restSongs,
+                    key = { "picked_for_you_${it.id}" },
+                    contentType = { "song" },
+                ) { song ->
+                    val tileSrc = remember { MutableInteractionSource() }
+                    Column(
                         modifier = Modifier
-                            .size(142.dp)
-                            .clip(RoundedCornerShape(18.dp)),
+                            .width(138.dp)
+                            .infinityPress(tileSrc, pressedScale = 0.95f)
+                            .clickable(interactionSource = tileSrc, indication = null) {
+                                HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                onSongClick(song)
+                            },
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        M3ImageUtils.TrackImage(
-                            imageUrl = song.artworkUri,
-                            trackName = song.title,
-                            shape = RoundedCornerShape(18.dp),
-                            applyExpressiveShape = false,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text(
-                            text = song.title,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.foreground,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = song.artist,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.mutedForeground,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(138.dp)
+                                .clip(RoundedCornerShape(18.dp)),
+                        ) {
+                            M3ImageUtils.TrackImage(
+                                imageUrl = song.artworkUri,
+                                trackName = song.title,
+                                shape = RoundedCornerShape(18.dp),
+                                applyExpressiveShape = false,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(
+                                text = song.title,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.foreground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = song.artist,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.mutedForeground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }

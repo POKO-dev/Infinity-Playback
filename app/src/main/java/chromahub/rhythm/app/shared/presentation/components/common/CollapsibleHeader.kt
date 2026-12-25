@@ -72,6 +72,7 @@ import chromahub.rhythm.app.R
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityIconPill
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinBlurAnimatedText
 import androidx.compose.ui.res.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -205,20 +206,23 @@ fun CollapsibleHeaderScreen(
                             
                             if (shouldShowIcon) {
                                 androidx.compose.foundation.Image(
-                                    painter = androidx.compose.ui.res.painterResource(id = chromahub.rhythm.app.R.drawable.rhythm_splash_logo),
+                                    painter = androidx.compose.ui.res.painterResource(id = chromahub.rhythm.app.R.drawable.ic_launcher_foreground),
                                     contentDescription = stringResource(R.string.collapsibleheader_app_icon),
-                                    modifier = Modifier.size((48 + (36 - 28) * (1 - collapsedFraction)).dp)
+                                    modifier = Modifier.size((40 + 8 * (1 - collapsedFraction)).dp)
                                 )
                             }
                             if (shouldShowTitle) {
-                                Text(
+                                OxytocinBlurAnimatedText(
                                     text = title,
                                     style = MaterialTheme.typography.headlineLarge.copy(
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = fontSize
+                                        fontSize = fontSize,
+                                        letterSpacing = (-0.5).sp,
                                     ),
+                                    color = palette.foreground,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Start,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }

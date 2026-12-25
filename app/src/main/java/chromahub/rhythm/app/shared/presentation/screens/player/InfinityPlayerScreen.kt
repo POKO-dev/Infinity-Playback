@@ -317,16 +317,70 @@ fun InfinityPlayerScreen(
     val currentTimeMs = musicViewModel?.currentPositionMs?.collectAsState()?.value
         ?: (progressValue * totalTimeMs).toLong()
 
-    val parsedSyncedLines by produceState(initialValue = emptyList<Pair<Long, String>>(), lyrics?.syncedLyrics) {
-        val raw = lyrics?.syncedLyrics
-        if (raw.isNullOrBlank()) {
+    val parsedSyncedLines by produceState(
+        initialValue = emptyList<Pair<Long, String>>(),
+        lyrics?.wordByWordLyrics,
+        lyrics?.syncedLyrics,
+    ) {
+        val rawWord = lyrics?.wordByWordLyrics?.takeIf { it.isNotBlank() }
+        val rawSynced = lyrics?.syncedLyrics?.takeIf { it.isNotBlank() }
+        if (rawWord == null && rawSynced == null) {
             value = emptyList()
             return@produceState
         }
         value = withContext(Dispatchers.Default) {
-            runCatching {
-                LyricsParser.parseLyrics(raw).map { it.timestamp to it.text }
-            }.getOrDefault(emptyList())
+            // Unify word-by-word (JSON or Enhanced LRC) + line-synced so peek/ticker NEVER miss lyrics
+            val fromJson = if (rawWord != null && rawWord.trimStart().startsWith("[")) {
+                runCatching {
+                    chromahub.rhythm.app.util.RhythmLyricsParser.parseWordByWordLyrics(rawWord).mapNotNull { wLine ->
+                        val text = buildString {
+                            wLine.words.forEachIndexed { idx, w ->
+                                append(w.text)
+                                val next = wLine.words.getOrNull(idx + 1)
+                                if (next != null && !w.isPart && !w.text.endsWith(' ') && !next.text.startsWith(' ')) {
+                                    val c = next.text.firstOrNull()
+                                    if (c != null && c !in ",.!?;:)]}'\"…") append(' ')
+                                }
+                            }
+                        }.trim()
+                        if (text.isNotEmpty()) wLine.lineTimestamp to text else null
+                    }
+                }.getOrDefault(emptyList())
+            } else emptyList()
+            if (fromJson.isNotEmpty()) return@withContext fromJson
+
+            val enhancedSrc = when {
+                rawWord != null && LyricsParser.hasWordTimestamps(rawWord) -> rawWord
+                rawSynced != null && LyricsParser.hasWordTimestamps(rawSynced) -> rawSynced
+                else -> null
+            }
+            if (enhancedSrc != null) {
+                val enhanced = runCatching {
+                    LyricsParser.parseEnhancedLRC(enhancedSrc)
+                        .ifEmpty { LyricsParser.parseSyllableLRC(enhancedSrc) }
+                        .mapNotNull { line ->
+                            val text = buildString {
+                                line.words.forEachIndexed { idx, w ->
+                                    append(w.text)
+                                    val next = line.words.getOrNull(idx + 1)
+                                    if (next != null && !w.isPart && !w.text.endsWith(' ') && !next.text.startsWith(' ')) {
+                                        val c = next.text.firstOrNull()
+                                        if (c != null && c !in ",.!?;:)]}'\"…") append(' ')
+                                    }
+                                }
+                            }.trim()
+                            if (text.isNotEmpty()) line.lineTimestamp to text else null
+                        }
+                }.getOrDefault(emptyList())
+                if (enhanced.isNotEmpty()) return@withContext enhanced
+            }
+
+            if (rawSynced != null) {
+                return@withContext runCatching {
+                    LyricsParser.parseLyrics(rawSynced).map { it.timestamp to it.text }
+                }.getOrDefault(emptyList())
+            }
+            emptyList()
         }
     }
     val activeLineIndex = remember(parsedSyncedLines, currentTimeMs) {

@@ -7,6 +7,7 @@ package chromahub.rhythm.app.shared.presentation.screens.settings
 
 import chromahub.rhythm.app.infrastructure.audio.rememberBpmGlowPulse
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityAmbientHeaderGlow
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinBlurAnimatedText
 import chromahub.rhythm.app.shared.presentation.infinity.rememberLivingAmbientPalette
 import chromahub.rhythm.app.shared.presentation.viewmodel.rememberMusicViewModel
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.AdaptiveSheetScrollContainer
@@ -289,7 +290,6 @@ fun SettingsScreen(
         searchSettings(searchQuery, searchIndex) 
     }
     val isSearchActive = searchQuery.isNotEmpty()
-    var isGridMode by rememberSaveable { mutableStateOf(false) }
     val horizontalPad = if (isTablet) 28.dp else 18.dp
     val lazyListState = scrollState ?: rememberSaveable(
         saver = LazyListStateSaver
@@ -373,68 +373,20 @@ fun SettingsScreen(
                     exit = fadeOut(InfinityMotion.fastTween()),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(
+                    OxytocinBlurAnimatedText(
                         text = context.getString(R.string.settings_title),
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.3).sp
                         ),
                         color = settingsPalette.foreground,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Start,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
                 if (!(showCollapsedTitle || isSearchActive)) {
                     Spacer(modifier = Modifier.weight(1f))
-                }
-
-                // Segmented Grid / List view switcher pill
-                InfinitySurface(
-                    variant = InfinitySurfaceVariant.PILL,
-                    shape = CircleShape,
-                    customTint = settingsPalette.fillCard,
-                    borderWidth = 0.dp,
-                    modifier = Modifier.height(38.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        val activeSegFill = if (settingsPalette.isDark) {
-                            Color.White.copy(alpha = 0.14f)
-                        } else {
-                            Color(0xFF101218).copy(alpha = 0.10f)
-                        }
-                        listOf(false to "view_agenda", true to "grid_view").forEach { (gridTarget, iconName) ->
-                            val selected = isGridMode == gridTarget
-                            val bg by animateColorAsState(
-                                targetValue = if (selected) activeSegFill else Color.Transparent,
-                                animationSpec = InfinityMotion.fastTween(),
-                                label = "settings_view_seg_bg"
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(width = 36.dp, height = 32.dp)
-                                    .clip(CircleShape)
-                                    .background(bg, CircleShape)
-                                    .clickable {
-                                        if (isGridMode != gridTarget) {
-                                            HapticUtils.performHapticFeedback(context, hapticFeedback, HapticType.LIGHT)
-                                            isGridMode = gridTarget
-                                        }
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = MaterialSymbolIcon(iconName, filled = selected),
-                                    contentDescription = if (gridTarget) "Grid view" else "List view",
-                                    tint = if (selected) settingsPalette.foreground else settingsPalette.mutedForeground,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
                 }
             }
 
@@ -477,45 +429,20 @@ fun SettingsScreen(
                         .fillMaxWidth()
                         .padding(horizontal = horizontalPad)
                 ) {
-                    // Editorial Header
+                    // Clean Editorial Header (no eyebrow version pill)
                     item(key = "settings_editorial_header") {
-                        Row(
+                        Text(
+                            text = context.getString(R.string.settings_title),
+                            style = MaterialTheme.typography.headlineLarge.copy(
+                                fontSize = 34.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.9).sp
+                            ),
+                            color = settingsPalette.foreground,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 6.dp, bottom = 14.dp),
-                            verticalAlignment = Alignment.Bottom,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = context.getString(R.string.settings_title),
-                                style = MaterialTheme.typography.headlineLarge.copy(
-                                    fontSize = 33.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = (-0.9).sp
-                                ),
-                                color = settingsPalette.foreground
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .padding(bottom = 6.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (settingsPalette.isDark) Color.White.copy(alpha = 0.08f)
-                                        else Color(0xFF101218).copy(alpha = 0.06f)
-                                    )
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = "Oxytocin v${BuildConfig.VERSION_NAME}",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        fontFeatureSettings = "tnum"
-                                    ),
-                                    color = settingsPalette.mutedForeground
-                                )
-                            }
-                        }
+                        )
                     }
 
                     // Frosted Inline Search Pill
@@ -676,50 +603,16 @@ fun SettingsScreen(
                             )
                         }
 
-                        AnimatedContent(
-                            targetState = isGridMode,
-                            transitionSpec = {
-                                (fadeIn(InfinityMotion.baseTween()) + scaleIn(initialScale = 0.985f, animationSpec = InfinityMotion.baseTween())) togetherWith
-                                    (fadeOut(InfinityMotion.fastTween()) + scaleOut(targetScale = 0.99f, animationSpec = InfinityMotion.fastTween()))
-                            },
-                            label = "settings_grid_list_switch"
-                        ) { gridActive ->
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                if (!gridActive) {
-                                    curatedSections.forEach { section ->
-                                        OxytocinSettingsSectionLabel(section.title)
-                                        OxytocinGroupedSettingsCard(
-                                            entries = section.entries,
-                                            hapticFeedback = hapticFeedback,
-                                        )
-                                    }
-                                } else {
-                                    curatedSections.forEach { section ->
-                                        OxytocinSettingsSectionLabel(section.title)
-                                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            section.entries.chunked(2).forEach { pair ->
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                                ) {
-                                                    pair.forEach { entry ->
-                                                        OxytocinCleanGridTile(
-                                                            entry = entry,
-                                                            hapticFeedback = hapticFeedback,
-                                                            modifier = Modifier.weight(1f)
-                                                        )
-                                                    }
-                                                    if (pair.size == 1) {
-                                                        Spacer(modifier = Modifier.weight(1f))
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            curatedSections.forEach { section ->
+                                OxytocinSettingsSectionLabel(section.title)
+                                OxytocinGroupedSettingsCard(
+                                    entries = section.entries,
+                                    hapticFeedback = hapticFeedback,
+                                )
                             }
                         }
                     }

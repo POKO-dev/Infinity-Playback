@@ -385,7 +385,7 @@ object OxytocinIcons {
     }
 
     /**
-     * Softly-rounded Oxytocin Home dock icon (organic dome roof + wide curved doorway).
+     * Softly-rounded Oxytocin Home dock icon (symmetric sculpted roof + centered pill doorway).
      */
     @Composable
     fun DockHome(
@@ -403,22 +403,24 @@ object OxytocinIcons {
             val sw = minOf(w, h) * 0.088f
             val house = Path().apply {
                 moveTo(w * 0.16f, h * 0.45f)
-                cubicTo(w * 0.16f, h * 0.40f, w * 0.21f, h * 0.34f, w * 0.45f, h * 0.16f)
-                cubicTo(w * 0.48f, h * 0.135f, w * 0.52f, h * 0.135f, w * 0.55f, h * 0.16f)
-                cubicTo(w * 0.79f, h * 0.34f, w * 0.84f, h * 0.40f, w * 0.84f, h * 0.45f)
+                quadraticTo(w * 0.16f, h * 0.39f, w * 0.21f, h * 0.35f)
+                lineTo(w * 0.44f, h * 0.17f)
+                quadraticTo(w * 0.50f, h * 0.125f, w * 0.56f, h * 0.17f)
+                lineTo(w * 0.79f, h * 0.35f)
+                quadraticTo(w * 0.84f, h * 0.39f, w * 0.84f, h * 0.45f)
                 lineTo(w * 0.84f, h * 0.74f)
-                cubicTo(w * 0.84f, h * 0.82f, w * 0.79f, h * 0.86f, w * 0.71f, h * 0.86f)
-                lineTo(w * 0.29f, h * 0.86f)
-                cubicTo(w * 0.21f, h * 0.86f, w * 0.16f, h * 0.82f, w * 0.16f, h * 0.74f)
+                quadraticTo(w * 0.84f, h * 0.85f, w * 0.73f, h * 0.85f)
+                lineTo(w * 0.27f, h * 0.85f)
+                quadraticTo(w * 0.16f, h * 0.85f, w * 0.16f, h * 0.74f)
                 close()
             }
             if (filled) {
                 drawPath(path = house, color = tint)
                 drawRoundRect(
                     color = Color.Transparent,
-                    topLeft = Offset(w * 0.40f, h * 0.62f),
-                    size = Size(w * 0.20f, h * 0.24f),
-                    cornerRadius = CornerRadius(w * 0.09f, w * 0.09f),
+                    topLeft = Offset(w * 0.415f, h * 0.57f),
+                    size = Size(w * 0.17f, h * 0.19f),
+                    cornerRadius = CornerRadius(w * 0.085f, w * 0.085f),
                     blendMode = androidx.compose.ui.graphics.BlendMode.Clear,
                 )
             } else {
@@ -429,8 +431,8 @@ object OxytocinIcons {
                 )
                 drawLine(
                     color = tint,
-                    start = Offset(w * 0.42f, h * 0.68f),
-                    end = Offset(w * 0.58f, h * 0.68f),
+                    start = Offset(w * 0.42f, h * 0.67f),
+                    end = Offset(w * 0.58f, h * 0.67f),
                     strokeWidth = sw,
                     cap = StrokeCap.Round,
                 )

@@ -7,6 +7,10 @@
 
 package chromahub.rhythm.app.features.local.presentation.screens
 
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinBlurAnimatedText
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinIcons
+import chromahub.rhythm.app.shared.presentation.infinity.infinityPress
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.ui.theme.ActiveItemShape
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
@@ -326,11 +330,9 @@ fun ArtistDetailScreen(
     val totalDuration = remember(rawArtistSongs) { rawArtistSongs.sumOf { it.duration } }
     val artistArtworkSource by appSettings.artistArtworkSource.collectAsState()
     val displayArtworkUri = if (artistArtworkSource == ArtistArtworkSource.DISABLED) null else (currentArtworkUri ?: rawArtistSongs.firstNotNullOfOrNull { it.artworkUri })
-    val backgroundColor = MaterialTheme.colorScheme.background
-    val artistArtShape = rememberExpressiveShapeFor(
-        target = ExpressiveShapeTarget.ARTIST_ART,
-        fallbackShape = CircleShape
-    )
+    val artistPalette = InfinityTokens.palette()
+    val backgroundColor = artistPalette.background
+    val artistArtShape = CircleShape
 
     if (isLandscapeTablet) {
         // Animated infinite transition for backdrop orbs (matching AlbumDetailScreen)
@@ -452,14 +454,17 @@ fun ArtistDetailScreen(
                                     modifier = Modifier
                                         .size(40.dp)
                                         .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                        .background(
+                                            if (artistPalette.isDark) Color.White.copy(alpha = 0.14f)
+                                            else artistPalette.fillCard,
+                                        ),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = RhythmIcons.Back,
                                         contentDescription = stringResource(R.string.cd_back),
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.size(25.dp)
+                                        tint = artistPalette.foreground,
+                                        modifier = Modifier.size(22.dp)
                                     )
                                 }
                             }
@@ -505,16 +510,15 @@ fun ArtistDetailScreen(
 
                                     Surface(
                                         modifier = Modifier
-                                            .size(44.dp)
-                                            .padding(8.dp)
+                                            .size(40.dp)
+                                            .padding(6.dp)
                                             .clickable {
                                                 HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
                                                 showCustomizeImageDialog = true
                                             },
                                         shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        border = BorderStroke(2.dp, MaterialTheme.colorScheme.surface),
-                                        shadowElevation = 4.dp
+                                        color = if (artistPalette.isDark) Color.White.copy(alpha = 0.22f) else artistPalette.fillCard,
+                                        shadowElevation = 0.dp
                                     ) {
                                         Box(
                                             contentAlignment = Alignment.Center,
@@ -523,8 +527,8 @@ fun ArtistDetailScreen(
                                             Icon(
                                                 imageVector = RhythmIcons.Edit,
                                                 contentDescription = stringResource(R.string.content_desc_edit_image),
-                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                modifier = Modifier.size(18.dp)
+                                                tint = artistPalette.foreground,
+                                                modifier = Modifier.size(16.dp)
                                             )
                                         }
                                     }
@@ -864,21 +868,20 @@ fun ArtistDetailScreen(
                             title = {
                                 val titleAlpha = ((collapsedFraction - 0.2f) / 0.4f).coerceIn(0f, 1f)
                                 if (titleAlpha > 0.01f) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    Box(
                                         modifier = Modifier
-                                            .padding(start = 14.dp)
+                                            .padding(start = 10.dp)
                                             .graphicsLayer { alpha = titleAlpha }
                                     ) {
-                                        Text(
+                                        OxytocinBlurAnimatedText(
                                             text = artistName,
-                                            style = MaterialTheme.typography.headlineLarge.copy(
+                                            style = MaterialTheme.typography.headlineSmall.copy(
                                                 fontWeight = FontWeight.Bold,
-                                                fontSize = (24 + (32 - 24) * (1 - collapsedFraction)).sp
+                                                fontSize = (20 + (26 - 20) * (1 - collapsedFraction)).sp,
                                             ),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            color = artistPalette.foreground,
+                                            textAlign = TextAlign.Start,
+                                            durationMs = 240,
                                         )
                                     }
                                 }
@@ -895,14 +898,17 @@ fun ArtistDetailScreen(
                                         modifier = Modifier
                                             .size(40.dp)
                                             .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                            .background(
+                                                if (artistPalette.isDark || displayArtworkUri != null) Color.White.copy(alpha = 0.16f)
+                                                else artistPalette.fillCard,
+                                            ),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = RhythmIcons.Back,
                                             contentDescription = stringResource(R.string.cd_back),
-                                            tint = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.size(25.dp)
+                                            tint = if (displayArtworkUri != null) Color.White else artistPalette.foreground,
+                                            modifier = Modifier.size(22.dp)
                                         )
                                     }
                                 }
@@ -910,32 +916,54 @@ fun ArtistDetailScreen(
                             actions = {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(end = 12.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.padding(end = 14.dp)
                                 ) {
-                                    Box {
-                                        HeaderActionGroup(
-                                            actions = listOf(
-                                                HeaderAction(
-                                                    icon = RhythmIcons.Edit,
-                                                    contentDescription = stringResource(R.string.content_desc_customize_artwork),
-                                                    onClick = {
-                                                        HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-                                                        showCustomizeImageDialog = true
-                                                    }
-                                                ),
-                                                HeaderAction(
-                                                    icon = RhythmIcons.Actions.Sort,
-                                                    contentDescription = stringResource(R.string.content_desc_sort_songs),
-                                                    onClick = { showSortMenu = true }
-                                                )
-                                            )
+                                    val pillTint = if (artistPalette.isDark || displayArtworkUri != null) Color.White.copy(alpha = 0.16f) else artistPalette.fillCard
+                                    val pillFg = if (displayArtworkUri != null) Color.White else artistPalette.foreground
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(pillTint, CircleShape)
+                                            .clickable {
+                                                HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                                                showCustomizeImageDialog = true
+                                            },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = RhythmIcons.Edit,
+                                            contentDescription = stringResource(R.string.content_desc_customize_artwork),
+                                            tint = pillFg,
+                                            modifier = Modifier.size(18.dp),
                                         )
+                                    }
+                                    Box {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .clip(CircleShape)
+                                                .background(pillTint, CircleShape)
+                                                .clickable {
+                                                    HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                                                    showSortMenu = true
+                                                },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                imageVector = RhythmIcons.Actions.Sort,
+                                                contentDescription = stringResource(R.string.content_desc_sort_songs),
+                                                tint = pillFg,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
 
                                         DropdownMenu(
                                             expanded = showSortMenu,
                                             onDismissRequest = { showSortMenu = false },
                                             shape = RhythmSortMenuShape,
-                                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                            containerColor = artistPalette.fillCard,
                                             shadowElevation = RhythmSortMenuElevation,
                                             modifier = Modifier
                                                 .widthIn(min = 250.dp)
@@ -1197,69 +1225,107 @@ private fun ArtistActionButtons(
     onPlayPause: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    val palette = InfinityTokens.palette()
+    val playSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val shuffleSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val queueSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val enabled = artistSongs.isNotEmpty()
+    val playBg = if (palette.isDark) Color.White else palette.foreground
+    val playFg = if (palette.isDark) Color(0xFF0B0C10) else Color.White
+    val frostedBg = if (palette.isDark) Color.White.copy(alpha = 0.11f) else palette.fillCard
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Play All Button - Connected Shape
-            RhythmDetailActionButton(
-                onClick = {
+        Box(
+            modifier = Modifier
+                .weight(1.25f)
+                .height(48.dp)
+                .infinityPress(playSrc, pressedScale = 0.94f)
+                .clip(CircleShape)
+                .background(if (enabled) playBg else playBg.copy(alpha = 0.4f), CircleShape)
+                .clickable(enabled = enabled, interactionSource = playSrc, indication = null) {
                     HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-                    if (isArtistActive) {
-                        onPlayPause()
-                    } else {
-                        onPlayAll()
-                    }
+                    if (isArtistActive) onPlayPause() else onPlayAll()
                 },
-                isFirst = true,
-                isLast = false,
-                enabled = artistSongs.isNotEmpty(),
-                icon = if (isArtistPlaying) RhythmIcons.Pause else RhythmIcons.Play,
-                text = if (isArtistPlaying) stringResource(R.string.action_pause) else if (isArtistActive) stringResource(R.string.action_resume) else stringResource(R.string.action_play_all),
-                fontWeight = FontWeight.Bold,
-                contentPadding = PaddingValues(horizontal = 24.dp)
-            )
-            
-            // Shuffle Button - Connected Shape
-            RhythmDetailActionButton(
-                onClick = {
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OxytocinIcons.PlayPauseMorph(
+                    isPlaying = isArtistPlaying,
+                    tint = playFg,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = if (isArtistPlaying) stringResource(R.string.action_pause)
+                    else if (isArtistActive) stringResource(R.string.action_resume)
+                    else stringResource(R.string.action_play_all),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = playFg,
+                    maxLines = 1,
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp)
+                .infinityPress(shuffleSrc, pressedScale = 0.94f)
+                .clip(CircleShape)
+                .background(
+                    if (isArtistActive && isShuffleActive) palette.accent.copy(alpha = 0.24f) else frostedBg,
+                    CircleShape,
+                )
+                .clickable(enabled = enabled, interactionSource = shuffleSrc, indication = null) {
                     HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
                     onShufflePlay()
                 },
-                type = if (isArtistActive && isShuffleActive) RhythmButtonType.Filled else RhythmButtonType.Tonal,
-                isFirst = false,
-                isLast = true,
-                enabled = artistSongs.isNotEmpty(),
-                icon = RhythmIcons.Shuffle,
-                text = stringResource(R.string.cd_shuffle),
-                fontWeight = FontWeight.SemiBold,
-                contentPadding = PaddingValues(horizontal = 24.dp)
-            )
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                Icon(
+                    imageVector = RhythmIcons.Shuffle,
+                    contentDescription = null,
+                    tint = if (isArtistActive && isShuffleActive) palette.accent else palette.foreground,
+                    modifier = Modifier.size(17.dp),
+                )
+                Text(
+                    text = stringResource(R.string.cd_shuffle),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isArtistActive && isShuffleActive) palette.accent else palette.foreground,
+                    maxLines = 1,
+                )
+            }
         }
 
-        // Add to Queue Button
-        Row(
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            RhythmDetailActionButton(
-                onClick = {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .infinityPress(queueSrc, pressedScale = 0.92f)
+                .clip(CircleShape)
+                .background(frostedBg, CircleShape)
+                .clickable(enabled = enabled, interactionSource = queueSrc, indication = null) {
                     HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
                     onAddToQueueAll()
                 },
-                type = RhythmButtonType.Tonal,
-                height = 52.dp,
-                isFirst = true,
-                isLast = true,
-                enabled = artistSongs.isNotEmpty(),
-                icon = RhythmIcons.Queue,
-                text = stringResource(R.string.action_add_to_queue),
-                fontWeight = FontWeight.Medium,
-                contentPadding = PaddingValues(horizontal = 24.dp)
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = RhythmIcons.Queue,
+                contentDescription = stringResource(R.string.action_add_to_queue),
+                tint = palette.foreground,
+                modifier = Modifier.size(19.dp),
             )
         }
     }
@@ -1296,13 +1362,14 @@ private fun ArtistAlbumsSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (onToggleSort != null && artistAlbums.size > 1) {
+                    val sortPalette = InfinityTokens.palette()
                     Surface(
                         onClick = {
                             HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
                             onToggleSort()
                         },
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        shape = CircleShape,
+                        color = sortPalette.fillCard
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -1315,38 +1382,39 @@ private fun ArtistAlbumsSection(
                                     else R.string.artist_albums_sort_oldest
                                 ),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = sortPalette.mutedForeground,
                                 fontWeight = FontWeight.Medium
                             )
                             Icon(
                                 imageVector = if (newestFirst) RhythmIcons.ArrowDownward else RhythmIcons.ArrowUpward,
                                 contentDescription = null,
                                 modifier = Modifier.size(14.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = sortPalette.mutedForeground
                             )
                         }
                     }
                 }
+                val countPalette = InfinityTokens.palette()
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer
+                    shape = CircleShape,
+                    color = countPalette.fillCard
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = RhythmIcons.Album,
                             contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer
+                            modifier = Modifier.size(13.dp),
+                            tint = countPalette.mutedForeground
                         )
                         Text(
                             text = "${artistAlbums.size}",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.labelMedium,
+                            color = countPalette.foreground,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -1394,96 +1462,79 @@ private fun ArtistAlbumCard(
     haptics: androidx.compose.ui.hapticfeedback.HapticFeedback
 ) {
     val context = LocalContext.current
-    val albumArtShape = rememberExpressiveShapeFor(
-        ExpressiveShapeTarget.ALBUM_ART,
-        fallbackShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
-    )
-    
-    Card(
-        onClick = {
-            HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-            onClick()
-        },
-        modifier = Modifier.width(135.dp),
-        shape = RoundedCornerShape(20.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        )
+    val palette = InfinityTokens.palette()
+    val albumArtShape = RoundedCornerShape(16.dp)
+    val cardSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+
+    Column(
+        modifier = Modifier
+            .width(138.dp)
+            .infinityPress(cardSrc, pressedScale = 0.95f)
+            .clickable(interactionSource = cardSrc, indication = null) {
+                HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                onClick()
+            },
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Column {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(albumArtShape)
+                .background(palette.fillCard)
+        ) {
+            AsyncImage(
+                model = ImageRequest.Builder(context)
+                    .apply(
+                        ImageUtils.buildImageRequest(
+                            album.artworkUri,
+                            album.title,
+                            context.cacheDir,
+                            M3PlaceholderType.ALBUM
+                        )
+                    )
+                    .build(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
+                    .align(Alignment.BottomEnd)
+                    .padding(8.dp)
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.48f), CircleShape)
+                    .clickable {
+                        HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                        onPlay()
+                    },
+                contentAlignment = Alignment.Center,
             ) {
-                AsyncImage(
-                    model = ImageRequest.Builder(context)
-                        .apply(
-                            ImageUtils.buildImageRequest(
-                                album.artworkUri,
-                                album.title,
-                                context.cacheDir,
-                                M3PlaceholderType.ALBUM
-                            )
-                        )
-                        .build(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(albumArtShape)
-                )
-                
-                // Play button overlay
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(8.dp)
-                ) {
-                    FilledIconButton(
-                        onClick = {
-                            HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-                            onPlay()
-                        },
-                        modifier = Modifier.size(36.dp),
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        )
-                    ) {
-                        Icon(
-                            imageVector = RhythmIcons.Play,
-                            contentDescription = stringResource(R.string.content_desc_play_album),
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            }
-            
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-            ) {
-                Text(
-                    text = album.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                
-                Spacer(modifier = Modifier.height(2.dp))
-                
-                Text(
-                    text = "${album.numberOfSongs} ${if (album.numberOfSongs == 1) "song" else "songs"}${if (album.year > 0) " • ${album.year}" else ""}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                OxytocinIcons.Play(
+                    tint = Color.White,
+                    modifier = Modifier.size(13.dp),
                 )
             }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(
+                text = album.title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.foreground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "${album.numberOfSongs} ${if (album.numberOfSongs == 1) "song" else "songs"}${if (album.year > 0) " · ${album.year}" else ""}",
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.mutedForeground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -1493,6 +1544,7 @@ private fun ArtistSongsSectionHeader(
     songsCount: Int,
     context: android.content.Context
 ) {
+    val palette = InfinityTokens.palette()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1503,29 +1555,30 @@ private fun ArtistSongsSectionHeader(
         Text(
             text = context.getString(R.string.bottomsheet_songs),
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            color = palette.foreground,
         )
 
         Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.secondaryContainer
+            shape = CircleShape,
+            color = palette.fillCard
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     imageVector = RhythmIcons.Music.Song,
                     contentDescription = null,
-                    modifier = Modifier.size(14.dp),
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer
+                    modifier = Modifier.size(13.dp),
+                    tint = palette.mutedForeground
                 )
                 Text(
                     text = "$songsCount",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    fontWeight = FontWeight.Bold
+                    style = MaterialTheme.typography.labelMedium,
+                    color = palette.foreground,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         }
@@ -1558,15 +1611,15 @@ private fun ArtistSongItem(
 ) {
     val context = LocalContext.current
     var showDropdown by remember { mutableStateOf(false) }
-    
+    val palette = InfinityTokens.palette()
     val isCurrentSong = currentSong?.id == song.id
-    
+
     val containerColor by animateColorAsState(
         targetValue = when {
-            isCurrentSong -> MaterialTheme.colorScheme.primary
-            else -> MaterialTheme.colorScheme.surfaceContainer
+            isCurrentSong -> palette.accent.copy(alpha = if (palette.isDark) 0.14f else 0.09f)
+            else -> Color.Transparent
         },
-        animationSpec = tween(300),
+        animationSpec = tween(260),
         label = "containerColor"
     )
 
@@ -1576,57 +1629,48 @@ private fun ArtistSongItem(
             showToggleFavoriteAction ||
             showAddToPlaylistAction ||
             showSongInfoAction
-    
+
     Surface(
         onClick = onClick,
         color = containerColor,
-        shape = if (isCurrentSong) ActiveItemShape else itemShape ?: groupedArtistItemShape(index, totalCount),
+        shape = RoundedCornerShape(14.dp),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 2.dp)
+            .padding(horizontal = 16.dp, vertical = 1.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 18.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+                .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box {
-                Surface(
-                    modifier = Modifier.size(52.dp),
-                    shape = rememberExpressiveShapeFor(
-                        ExpressiveShapeTarget.SONG_ART,
-                        fallbackShape = MaterialTheme.shapes.large
-                    ),
-                    border = if (isCurrentSong) BorderStroke(2.dp, MaterialTheme.colorScheme.onPrimary) else null
-                ) {
-                    M3ImageUtils.TrackImage(
-                        imageUrl = song.artworkUri,
-                        trackName = song.title,
-                        modifier = Modifier.fillMaxSize(),
-                        applyExpressiveShape = false
-                    )
-                }
+            Box(
+                modifier = Modifier
+                    .size(50.dp)
+                    .clip(RoundedCornerShape(12.dp)),
+            ) {
+                M3ImageUtils.TrackImage(
+                    imageUrl = song.artworkUri,
+                    trackName = song.title,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    applyExpressiveShape = false
+                )
                 if (isCurrentSong && isPlaying) {
-                    Surface(
+                    Box(
                         modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .size(18.dp)
-                            .offset(x = 4.dp, y = 4.dp),
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        shadowElevation = 0.dp
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.42f)),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            PlayingEqIcon(
-                                modifier = Modifier.size(width = 10.dp, height = 8.dp),
-                                color = MaterialTheme.colorScheme.primary,
-                                isPlaying = isPlaying,
-                                bars = 3
-                            )
-                        }
+                        PlayingEqIcon(
+                            modifier = Modifier.size(width = 14.dp, height = 12.dp),
+                            color = Color.White,
+                            isPlaying = isPlaying,
+                            bars = 3
+                        )
                     }
                 }
             }
@@ -1634,17 +1678,17 @@ private fun ArtistSongItem(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 14.dp)
+                    .padding(horizontal = 12.dp)
             ) {
                 Text(
                     text = song.title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     fontWeight = if (isCurrentSong) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    color = if (isCurrentSong) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                    color = if (isCurrentSong) palette.accent else palette.foreground
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(1.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1653,17 +1697,16 @@ private fun ArtistSongItem(
                     Text(
                         text = song.album,
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (isCurrentSong) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f)
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = palette.mutedForeground,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     AudioQualityIcon(
                         song = song,
-                        iconSize = 16.dp,
+                        iconSize = 15.dp,
                         padding = 0.dp,
-                        tint = if (isCurrentSong) MaterialTheme.colorScheme.onPrimary else null,
+                        tint = if (isCurrentSong) palette.accent else null,
                         modifier = Modifier.padding(start = 8.dp)
                     )
                 }
@@ -1672,41 +1715,29 @@ private fun ArtistSongItem(
             if (song.duration > 0) {
                 Text(
                     text = formatDuration(song.duration, useHoursFormat),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (isCurrentSong) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(end = 4.dp)
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    color = palette.mutedForeground,
+                    modifier = Modifier.padding(end = 2.dp)
                 )
             }
 
             if (hasOverflowActions) {
                 Box {
-                    FilledIconButton(
+                    IconButton(
                         onClick = {
                             HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
                             showDropdown = true
                         },
-                        modifier = Modifier
-                            .width(32.dp)
-                            .height(44.dp),
-                        shape = RoundedCornerShape(50),
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = if (isCurrentSong)
-                                MaterialTheme.colorScheme.onPrimary
-                            else
-                                MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = if (isCurrentSong)
-                                MaterialTheme.colorScheme.primary
-                            else
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                        )
+                        modifier = Modifier.size(38.dp),
                     ) {
                         Icon(
                             imageVector = RhythmIcons.More,
                             contentDescription = stringResource(R.string.content_desc_more_options),
-                            modifier = Modifier.size(22.dp)
+                            tint = if (isCurrentSong) palette.accent else palette.mutedForeground,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
-                    
+
                     DropdownMenu(
                         expanded = showDropdown,
                         onDismissRequest = {
@@ -1715,7 +1746,7 @@ private fun ArtistSongItem(
                         },
                         modifier = Modifier
                             .widthIn(min = 220.dp)
-                            .background(MaterialTheme.colorScheme.surface)
+                            .background(palette.fillCard)
                             .padding(4.dp),
                         shape = RoundedCornerShape(20.dp)
                     ) {

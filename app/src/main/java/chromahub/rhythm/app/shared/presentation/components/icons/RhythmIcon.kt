@@ -10,6 +10,7 @@ import android.graphics.Typeface
 import android.os.Build
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -196,22 +197,29 @@ fun Icon(
         } else {
             size
         }
-        val glyphSize = slotSize * MaterialSymbolGlyphScale
-
-        androidx.compose.material3.Text(
-            text = icon.name,
-            fontFamily = fontFamily,
-            fontSize = glyphSize.value.sp,
-            color = tint,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Clip,
-            style = TextStyle(
-                lineHeight = glyphSize.value.sp,
-                platformStyle = PlatformTextStyle(includeFontPadding = false)
-            )
+        val renderedCustom = chromahub.rhythm.app.shared.presentation.infinity.renderOxytocinSymbol(
+            name = icon.name,
+            filled = icon.filled,
+            tint = tint,
+            modifier = Modifier.size(slotSize),
         )
+        if (!renderedCustom) {
+            val glyphSize = slotSize * MaterialSymbolGlyphScale
+            androidx.compose.material3.Text(
+                text = icon.name,
+                fontFamily = fontFamily,
+                fontSize = glyphSize.value.sp,
+                color = tint,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
+                style = TextStyle(
+                    lineHeight = glyphSize.value.sp,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                )
+            )
+        }
     }
 }
 
