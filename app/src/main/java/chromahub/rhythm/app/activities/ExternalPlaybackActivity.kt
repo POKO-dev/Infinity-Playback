@@ -142,6 +142,7 @@ class ExternalPlaybackActivity : ComponentActivity() {
             val fontSource by appSettings.fontSource.collectAsState()
             val customFontPath by appSettings.customFontPath.collectAsState()
             val amoledTheme by appSettings.amoledTheme.collectAsState()
+            val sakuraPinkTheme by appSettings.sakuraPinkTheme.collectAsState()
             val customColorScheme by appSettings.customColorScheme.collectAsState()
             val colorSource by appSettings.colorSource.collectAsState()
             val extractedAlbumColors by appSettings.extractedAlbumColors.collectAsState()
@@ -164,6 +165,7 @@ class ExternalPlaybackActivity : ComponentActivity() {
                 extractedAlbumColorsJson = extractedAlbumColors,
                 expressiveColors = expressiveColors,
                 themeIntensity = themeIntensity,
+                sakuraPinkTheme = sakuraPinkTheme,
                 enableDynamicEventTheme = false,
                 enableThemeEffects = false,
                 dynamicThemeMode = "OFF",

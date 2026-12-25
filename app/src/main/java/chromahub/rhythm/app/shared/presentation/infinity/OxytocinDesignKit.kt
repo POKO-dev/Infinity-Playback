@@ -685,13 +685,19 @@ fun OxytocinAudioQualityBadge(
         Modifier
     }
     val resolvedBg = backdropTint ?: resolved.bgTint
-    val resolvedBorder = borderColor ?: resolved.accent.copy(alpha = 0.28f)
+    val resolvedBorder = borderColor
 
     Row(
         modifier = modifier
             .clip(shape)
             .background(resolvedBg, shape)
-            .border(BorderStroke(0.5.dp, resolvedBorder), shape)
+            .then(
+                if (resolvedBorder != null && resolvedBorder.alpha > 0f) {
+                    Modifier.border(BorderStroke(0.5.dp, resolvedBorder), shape)
+                } else {
+                    Modifier
+                }
+            )
             .then(clickableModifier)
             .padding(horizontal = heightPadHorizontal, vertical = heightPadVertical),
         verticalAlignment = Alignment.CenterVertically,

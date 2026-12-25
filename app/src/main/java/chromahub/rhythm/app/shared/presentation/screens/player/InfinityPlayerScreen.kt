@@ -866,7 +866,7 @@ fun InfinityPlayerScreen(
                                 OxytocinAudioQualityBadge(
                                     qualityInfo = currentPlaybackQuality,
                                     backdropTint = animatedBadgeTint,
-                                    borderColor = animatedChromeBorder,
+                                    borderColor = Color.Transparent,
                                     onClick = {
                                         performInfinityHaptic(view, InfinityHapticKind.TICK)
                                         showSpatialStageSheet = true
@@ -1126,7 +1126,6 @@ fun InfinityPlayerScreen(
                         .padding(horizontal = 24.dp)
                         .padding(bottom = 14.dp)
                         .height(48.dp)
-                        .border(BorderStroke(0.5.dp, animatedChromeBorder), CircleShape)
                         .pointerInput(lyricsVisible, showLyrics) {
                             if (lyricsVisible || !showLyrics) return@pointerInput
                             detectVerticalDragGestures(
@@ -1649,7 +1648,6 @@ private fun OxytocinGlassCircle(
             borderWidth = 0.dp,
             modifier = modifier
                 .size(size)
-                .border(BorderStroke(0.5.dp, borderColor), CircleShape)
                 .infinityPress(src, pressedScale = 0.89f)
                 .clickable(interactionSource = src, indication = null) {
                     performInfinityHaptic(view, InfinityHapticKind.TICK)
@@ -1667,7 +1665,6 @@ private fun OxytocinGlassCircle(
                 .infinityPress(src, pressedScale = 0.89f)
                 .clip(CircleShape)
                 .background(bg, CircleShape)
-                .border(BorderStroke(0.5.dp, borderColor), CircleShape)
                 .clickable(interactionSource = src, indication = null) {
                     performInfinityHaptic(view, InfinityHapticKind.TICK)
                     onClick()

@@ -11,10 +11,14 @@ import chromahub.rhythm.app.shared.presentation.components.bottomsheets.SheetAda
 
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonTone
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityIconPill
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySegmentItem
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySubSegmentedRail
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinCatEmptyBadge
+import chromahub.rhythm.app.shared.presentation.infinity.infinityPress
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
@@ -162,7 +166,7 @@ fun UniversalSearchScreen(
     val coroutineScope = rememberCoroutineScope()
     val isTablet = windowScreenWidthDp() >= 600
     val isLandscapeTablet = isTablet && windowScreenWidthDp() > windowScreenHeightDp()
-    val horizontalPadding = if (isTablet) 32.dp else 24.dp
+    val horizontalPadding = if (isTablet) 28.dp else 18.dp
 
     var query by rememberSaveable { mutableStateOf(savedQuery) }
     val searchTextFieldState = rememberTextFieldState(query)
@@ -196,10 +200,11 @@ fun UniversalSearchScreen(
     }
 
     var showFilters by remember { mutableStateOf(false) }
-    var filterSongs by remember { mutableStateOf(true) }
-    var filterAlbums by remember { mutableStateOf(true) }
-    var filterArtists by remember { mutableStateOf(true) }
-    var filterPlaylists by remember { mutableStateOf(true) }
+    var activeFilterTab by remember { mutableStateOf("ALL") }
+    val filterSongs = activeFilterTab == "ALL" || activeFilterTab == "SONGS"
+    val filterAlbums = activeFilterTab == "ALL" || activeFilterTab == "ALBUMS"
+    val filterArtists = activeFilterTab == "ALL" || activeFilterTab == "ARTISTS"
+    val filterPlaylists = activeFilterTab == "ALL" || activeFilterTab == "PLAYLISTS"
 
     var showSwitchDialog by remember { mutableStateOf(false) }
     var pendingAction: (() -> Unit)? by remember { mutableStateOf(null) }
@@ -383,7 +388,7 @@ fun UniversalSearchScreen(
 
     val statusBarsTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navigationBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val searchBarHeightPadding = 82.dp + (if (showFilters) 52.dp else 0.dp)
+    val searchBarHeightPadding = 76.dp + (if (showFilters) 52.dp else 0.dp)
     val totalTopPadding = statusBarsTop + searchBarHeightPadding
     val totalBottomPadding = navigationBarsBottom + LocalMiniPlayerPadding.current.calculateBottomPadding() + 24.dp
 
@@ -420,73 +425,29 @@ fun UniversalSearchScreen(
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             item(key = "history_header") {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 8.dp, bottom = 8.dp)
-                                        .animateItem(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = context.getString(R.string.search_recent_searches),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    TextButton(
-                                        onClick = {
-                                            HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-                                            localViewModel.clearSearchHistory()
-                                        },
-                                        colors = ButtonDefaults.textButtonColors(
-                                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                            contentColor = MaterialTheme.colorScheme.error
-                                        ),
-                                        shape = CircleShape,
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                        modifier = Modifier.height(32.dp)
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Icon(RhythmIcons.Delete, contentDescription = null, modifier = Modifier.size(14.dp))
-                                            Text(stringResource(R.string.ui_clear_all), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold))
-                                        }
-                                    }
-                                }
+                                SearchRecentHeader(
+                                    title = context.getString(R.string.search_recent_searches),
+                                    clearLabel = stringResource(R.string.ui_clear_all),
+                                    onClear = {
+                                        HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                                        localViewModel.clearSearchHistory()
+                                    },
+                                    modifier = Modifier.animateItem(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))
+                                )
                             }
                             item(key = "history_list") {
-                                val historyItems = searchHistory.take(8).map { item ->
-                                    Material3SettingsItem(
-                                        icon = MaterialSymbolIcon("history", filled = true),
-                                        iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        iconBackgroundTint = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.16f),
-                                        iconShape = RoundedCornerShape(12.dp),
-                                        title = { Text(item, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                        scope = SettingScope.BOTH,
-                                        trailingContent = {
-                                            IconButton(
-                                                onClick = {
-                                                    HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-                                                    localViewModel.removeSearchQuery(item)
-                                                },
-                                                modifier = Modifier
-                                                    .size(32.dp)
-                                                    .background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape)
-                                            ) {
-                                                Icon(MaterialSymbolIcon("clear", filled = true), contentDescription = stringResource(R.string.universalsearchscreen_remove_search), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
-                                            }
-                                        },
-                                        onClick = {
-                                            HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-                                            query = item
-                                        }
-                                    )
-                                }
-                                Box(modifier = Modifier.animateItem(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))) {
-                                    Material3SettingsGroup(items = historyItems)
-                                }
+                                SearchHistoryList(
+                                    history = searchHistory.take(8),
+                                    onSelect = { item ->
+                                        HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                                        query = item
+                                    },
+                                    onRemove = { item ->
+                                        HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
+                                        localViewModel.removeSearchQuery(item)
+                                    },
+                                    modifier = Modifier.animateItem(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))
+                                )
                             }
                         }
 
@@ -526,73 +487,29 @@ fun UniversalSearchScreen(
                     ) {
                         if (searchHistory.isNotEmpty()) {
                             item(key = "history_header") {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 8.dp, bottom = 8.dp)
-                                        .animateItem(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = context.getString(R.string.search_recent_searches),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    TextButton(
-                                        onClick = {
-                                            HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-                                            localViewModel.clearSearchHistory()
-                                        },
-                                        colors = ButtonDefaults.textButtonColors(
-                                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                            contentColor = MaterialTheme.colorScheme.error
-                                        ),
-                                        shape = CircleShape,
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                        modifier = Modifier.height(32.dp)
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Icon(RhythmIcons.Delete, contentDescription = null, modifier = Modifier.size(14.dp))
-                                            Text(stringResource(R.string.ui_clear_all), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold))
-                                        }
-                                    }
-                                }
+                                SearchRecentHeader(
+                                    title = context.getString(R.string.search_recent_searches),
+                                    clearLabel = stringResource(R.string.ui_clear_all),
+                                    onClear = {
+                                        HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                                        localViewModel.clearSearchHistory()
+                                    },
+                                    modifier = Modifier.animateItem(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))
+                                )
                             }
                             item(key = "history_list") {
-                                val historyItems = searchHistory.take(8).map { item ->
-                                    Material3SettingsItem(
-                                        icon = MaterialSymbolIcon("history", filled = true),
-                                        iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        iconBackgroundTint = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.16f),
-                                        iconShape = RoundedCornerShape(12.dp),
-                                        title = { Text(item, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                        scope = SettingScope.BOTH,
-                                        trailingContent = {
-                                            IconButton(
-                                                onClick = {
-                                                    HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-                                                    localViewModel.removeSearchQuery(item)
-                                                },
-                                                modifier = Modifier
-                                                    .size(32.dp)
-                                                    .background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape)
-                                            ) {
-                                                Icon(MaterialSymbolIcon("clear", filled = true), contentDescription = stringResource(R.string.universalsearchscreen_remove_search), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
-                                            }
-                                        },
-                                        onClick = {
-                                            HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-                                            query = item
-                                        }
-                                    )
-                                }
-                                Box(modifier = Modifier.animateItem(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))) {
-                                    Material3SettingsGroup(items = historyItems)
-                                }
+                                SearchHistoryList(
+                                    history = searchHistory.take(8),
+                                    onSelect = { item ->
+                                        HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                                        query = item
+                                    },
+                                    onRemove = { item ->
+                                        HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
+                                        localViewModel.removeSearchQuery(item)
+                                    },
+                                    modifier = Modifier.animateItem(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))
+                                )
                             }
                         }
 
@@ -603,9 +520,9 @@ fun UniversalSearchScreen(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(vertical = 36.dp, horizontal = 24.dp),
+                                        .padding(top = 24.dp, bottom = 12.dp, start = 16.dp, end = 16.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     if (catsOn) {
                                         OxytocinCatEmptyBadge(
@@ -613,36 +530,25 @@ fun UniversalSearchScreen(
                                                 if (isGoModeActive) R.string.universalsearchscreen_search_across_local_streaming
                                                 else R.string.universalsearchscreen_search_everywhere
                                             ),
-                                            size = 104.dp,
+                                            size = 96.dp,
                                         )
                                     } else {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(56.dp)
-                                                .clip(CircleShape)
-                                                .background(
-                                                    if (searchPalette.isDark) Color.White.copy(alpha = 0.08f)
-                                                    else Color(0xFF101218).copy(alpha = 0.06f)
-                                                )
-                                                .border(0.5.dp, searchPalette.borderSubtle, CircleShape),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = RhythmIcons.Search,
-                                                contentDescription = null,
-                                                tint = searchPalette.mutedForeground,
-                                                modifier = Modifier.size(24.dp)
-                                            )
-                                        }
+                                        Text(
+                                            text = "Search",
+                                            style = MaterialTheme.typography.headlineMedium.copy(
+                                                fontSize = 28.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                letterSpacing = (-0.6).sp
+                                            ),
+                                            color = searchPalette.foreground,
+                                            textAlign = TextAlign.Center
+                                        )
                                         Text(
                                             text = stringResource(
                                                 if (isGoModeActive) R.string.universalsearchscreen_search_across_local_streaming
                                                 else R.string.universalsearchscreen_search_everywhere
                                             ),
-                                            style = MaterialTheme.typography.titleMedium.copy(
-                                                fontWeight = FontWeight.Medium,
-                                                letterSpacing = (-0.2).sp
-                                            ),
+                                            style = MaterialTheme.typography.bodyMedium,
                                             color = searchPalette.mutedForeground,
                                             textAlign = TextAlign.Center,
                                             modifier = Modifier.padding(horizontal = 24.dp)
@@ -678,19 +584,39 @@ fun UniversalSearchScreen(
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         item(key = "no_results") {
-                            ExpressiveCookieEmptyState(
+                            val emptyPalette = InfinityTokens.palette()
+                            val catsOn by appSettings.cuteCatsEnabled.collectAsState()
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 48.dp)
+                                    .padding(vertical = 72.dp, horizontal = 24.dp)
                                     .animateItem(),
-                                title = stringResource(R.string.no_results_found),
-                                subtitle = stringResource(R.string.search_no_results_query_format, query),
-                                mainIcon = RhythmIcons.Search,
-                                accentIcon = RhythmIcons.Search,
-                                cornerIcon = RhythmIcons.MusicNote,
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (catsOn) {
+                                    OxytocinCatEmptyBadge(
+                                        message = stringResource(R.string.search_no_results_query_format, query),
+                                        size = 96.dp
+                                    )
+                                } else {
+                                    Text(
+                                        text = stringResource(R.string.no_results_found),
+                                        style = MaterialTheme.typography.titleLarge.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            letterSpacing = (-0.3).sp
+                                        ),
+                                        color = emptyPalette.foreground,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.search_no_results_query_format, query),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = emptyPalette.mutedForeground,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
                         }
                     }
                 } else if (isLandscapeTablet) {
@@ -773,12 +699,11 @@ fun UniversalSearchScreen(
                                             if (totalSongs > allSongs.size) {
                                                 Spacer(modifier = Modifier.height(12.dp))
                                                 InfinitySurface(
-                                                    variant = InfinitySurfaceVariant.CARD,
-                                                    shape = RoundedCornerShape(16.dp),
-                                                    strongBorder = false,
+                                                    variant = InfinitySurfaceVariant.PILL,
+                                                    shape = CircleShape,
+                                                    borderWidth = 0.dp,
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .padding(horizontal = 4.dp)
                                                         .clickable {
                                                             HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
                                                             showAllSongsPage = true
@@ -787,28 +712,23 @@ fun UniversalSearchScreen(
                                                     Row(
                                                         modifier = Modifier
                                                             .fillMaxWidth()
-                                                            .padding(16.dp),
+                                                            .padding(horizontal = 18.dp, vertical = 13.dp),
                                                         horizontalArrangement = Arrangement.SpaceBetween,
                                                         verticalAlignment = Alignment.CenterVertically
                                                     ) {
-                                                        Column {
-                                                            Text(
-                                                                text = context.getString(R.string.search_view_all_songs),
-                                                                style = MaterialTheme.typography.titleMedium,
-                                                                fontWeight = FontWeight.Medium,
-                                                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                                                            )
-                                                            Text(
-                                                                text = pluralStringResource(R.plurals.search_view_all_count_format, totalSongs, totalSongs),
-                                                                style = MaterialTheme.typography.bodyMedium,
-                                                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
-                                                            )
-                                                        }
+                                                        Text(
+                                                            text = "${context.getString(R.string.search_view_all_songs)} · $totalSongs",
+                                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                fontFeatureSettings = "tnum"
+                                                            ),
+                                                            color = InfinityTokens.palette().foreground
+                                                        )
                                                         Icon(
-                                                            imageVector = RhythmIcons.Back,
+                                                            imageVector = MaterialSymbolIcon("chevron_right"),
                                                             contentDescription = stringResource(R.string.cd_view_all),
-                                                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                            modifier = Modifier.size(24.dp).graphicsLayer { rotationZ = 180f }
+                                                            tint = InfinityTokens.palette().mutedForeground,
+                                                            modifier = Modifier.size(18.dp)
                                                         )
                                                     }
                                                 }
@@ -833,23 +753,15 @@ fun UniversalSearchScreen(
                                 }
                                 if (allPlaylists.isNotEmpty()) {
                                     item(key = "playlists_group") {
-                                        val playlistItems = allPlaylists.map { (info, action) ->
-                                            val (mode, title, subtitle) = info
-                                            Material3SettingsItem(
-                                                icon = if (mode == "STREAMING") MaterialSymbolIcon("cloud", filled = true) else RhythmIcons.Playlist,
-                                                scope = if (mode == "STREAMING") SettingScope.STREAMING else SettingScope.LOCAL,
-                                                iconBackgroundTint = if (mode == "STREAMING") MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,
-                                                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                                description = { Text(subtitle) },
-                                                onClick = {
-                                                    HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-                                                    action()
-                                                }
-                                            )
-                                        }
-                                        Box(modifier = Modifier.animateItem(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))) {
-                                            Material3SettingsGroup(title = stringResource(R.string.settings_tab_playlists), items = playlistItems)
-                                        }
+                                        SearchPlaylistsList(
+                                            header = stringResource(R.string.settings_tab_playlists),
+                                            playlists = allPlaylists,
+                                            onSelect = { action ->
+                                                HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                                                action()
+                                            },
+                                            modifier = Modifier.animateItem(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))
+                                        )
                                     }
                                 }
                             }
@@ -1018,15 +930,12 @@ fun UniversalSearchScreen(
                                         val totalSongs = matchedLocalSongs.size + matchedStreamingSongs.size
                                         if (totalSongs > allSongs.size) {
                                             Spacer(modifier = Modifier.height(12.dp))
-                                            Card(
-                                                colors = CardDefaults.cardColors(
-                                                    containerColor = MaterialTheme.colorScheme.secondaryContainer
-                                                ),
-                                                shape = RoundedCornerShape(16.dp),
-                                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                                            InfinitySurface(
+                                                variant = InfinitySurfaceVariant.PILL,
+                                                shape = CircleShape,
+                                                borderWidth = 0.dp,
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .padding(horizontal = 4.dp)
                                                     .clickable {
                                                         HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
                                                         showAllSongsPage = true
@@ -1035,28 +944,23 @@ fun UniversalSearchScreen(
                                                 Row(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .padding(16.dp),
+                                                        .padding(horizontal = 18.dp, vertical = 13.dp),
                                                     horizontalArrangement = Arrangement.SpaceBetween,
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
-                                                    Column {
-                                                        Text(
-                                                            text = context.getString(R.string.search_view_all_songs),
-                                                            style = MaterialTheme.typography.titleMedium,
-                                                            fontWeight = FontWeight.Medium,
-                                                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                                                        )
-                                                        Text(
-                                                            text = pluralStringResource(R.plurals.search_view_all_count_format, totalSongs, totalSongs),
-                                                            style = MaterialTheme.typography.bodyMedium,
-                                                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
-                                                        )
-                                                    }
+                                                    Text(
+                                                        text = "${context.getString(R.string.search_view_all_songs)} · $totalSongs",
+                                                        style = MaterialTheme.typography.labelLarge.copy(
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            fontFeatureSettings = "tnum"
+                                                        ),
+                                                        color = InfinityTokens.palette().foreground
+                                                    )
                                                     Icon(
-                                                        imageVector = RhythmIcons.Back,
+                                                        imageVector = MaterialSymbolIcon("chevron_right"),
                                                         contentDescription = stringResource(R.string.cd_view_all),
-                                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                        modifier = Modifier.size(24.dp).graphicsLayer { rotationZ = 180f }
+                                                        tint = InfinityTokens.palette().mutedForeground,
+                                                        modifier = Modifier.size(18.dp)
                                                     )
                                                 }
                                             }
@@ -1149,23 +1053,15 @@ fun UniversalSearchScreen(
                             }
                             if (allPlaylists.isNotEmpty()) {
                                 item(key = "playlists_group") {
-                                    val playlistItems = allPlaylists.map { (info, action) ->
-                                        val (mode, title, subtitle) = info
-                                        Material3SettingsItem(
-                                            icon = if (mode == "STREAMING") MaterialSymbolIcon("cloud", filled = true) else RhythmIcons.Playlist,
-                                            scope = if (mode == "STREAMING") SettingScope.STREAMING else SettingScope.LOCAL,
-                                            iconBackgroundTint = if (mode == "STREAMING") MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,
-                                            title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                            description = { Text(subtitle) },
-                                            onClick = {
-                                                HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-                                                action()
-                                            }
-                                        )
-                                    }
-                                    Box(modifier = Modifier.animateItem(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))) {
-                                        Material3SettingsGroup(title = stringResource(R.string.settings_tab_playlists), items = playlistItems)
-                                    }
+                                    SearchPlaylistsList(
+                                        header = stringResource(R.string.settings_tab_playlists),
+                                        playlists = allPlaylists,
+                                        onSelect = { action ->
+                                            HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                                            action()
+                                        },
+                                        modifier = Modifier.animateItem(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))
+                                    )
                                 }
                             }
 
@@ -1225,32 +1121,32 @@ fun UniversalSearchScreen(
                     icon = RhythmIcons.Back,
                     contentDescription = stringResource(R.string.cd_back),
                     onClick = handleBack,
-                    size = 48.dp,
-                    iconSize = 22.dp,
+                    size = 46.dp,
+                    iconSize = 20.dp,
                 )
 
                 InfinitySurface(
-                    variant = InfinitySurfaceVariant.PILL,
+                    variant = InfinitySurfaceVariant.BAR,
                     shape = CircleShape,
-                    borderWidth = 0.5.dp,
-                    modifier = Modifier.weight(1f).height(52.dp),
+                    borderWidth = 0.dp,
+                    modifier = Modifier.weight(1f).height(46.dp),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(RhythmIcons.Search, contentDescription = null, modifier = Modifier.size(20.dp), tint = palette.mutedForeground)
+                        Icon(RhythmIcons.Search, contentDescription = null, modifier = Modifier.size(19.dp), tint = palette.mutedForeground)
                         Spacer(modifier = Modifier.width(8.dp))
                         BasicTextField(
                             state = searchTextFieldState,
                             modifier = Modifier.weight(1f).focusRequester(focusRequester),
-                            textStyle = TextStyle(color = palette.foreground, fontSize = 16.sp, fontWeight = FontWeight.Medium),
+                            textStyle = TextStyle(color = palette.foreground, fontSize = 15.sp, fontWeight = FontWeight.Medium),
                             lineLimits = TextFieldLineLimits.SingleLine,
-                            cursorBrush = SolidColor(palette.primary),
+                            cursorBrush = SolidColor(palette.accent),
                             decorator = { innerTextField ->
                                 Box(contentAlignment = Alignment.CenterStart) {
                                     if (searchTextFieldState.text.isEmpty()) {
-                                        Text(stringResource(R.string.universalsearchscreen_search_everywhere), style = MaterialTheme.typography.bodyLarge, color = palette.mutedForeground)
+                                        Text(stringResource(R.string.universalsearchscreen_search_everywhere), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp), color = palette.mutedForeground)
                                     }
                                     innerTextField()
                                 }
@@ -1260,8 +1156,8 @@ fun UniversalSearchScreen(
                             IconButton(onClick = {
                                 HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
                                 query = ""
-                            }, modifier = Modifier.size(32.dp)) {
-                                Icon(MaterialSymbolIcon("clear", filled = true), contentDescription = stringResource(R.string.ui_clear), modifier = Modifier.size(18.dp), tint = palette.mutedForeground)
+                            }, modifier = Modifier.size(30.dp)) {
+                                Icon(MaterialSymbolIcon("close", filled = true), contentDescription = stringResource(R.string.ui_clear), modifier = Modifier.size(17.dp), tint = palette.mutedForeground)
                             }
                         }
                     }
@@ -1274,8 +1170,8 @@ fun UniversalSearchScreen(
                         HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
                         showFilters = !showFilters
                     },
-                    size = 48.dp,
-                    iconSize = 22.dp,
+                    size = 46.dp,
+                    iconSize = 20.dp,
                     tone = if (showFilters) InfinityButtonTone.ACCENT else InfinityButtonTone.SURFACE,
                 )
             }
@@ -1285,144 +1181,24 @@ fun UniversalSearchScreen(
                 enter = expandVertically() + fadeIn(),
                 exit = shrinkVertically() + fadeOut()
             ) {
-                val filterChipsScrollState = rememberScrollState()
-                Row(
+                val filterTabs = listOf(
+                    InfinitySegmentItem("ALL", "All"),
+                    InfinitySegmentItem("SONGS", stringResource(R.string.settings_tab_songs)),
+                    InfinitySegmentItem("ALBUMS", stringResource(R.string.settings_tab_albums)),
+                    InfinitySegmentItem("ARTISTS", stringResource(R.string.settings_tab_artists)),
+                    InfinitySegmentItem("PLAYLISTS", stringResource(R.string.settings_tab_playlists)),
+                )
+                InfinitySubSegmentedRail(
+                    items = filterTabs,
+                    selected = activeFilterTab,
+                    onSelect = { tabId ->
+                        HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                        activeFilterTab = tabId
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(filterChipsScrollState)
-                        .padding(top = 12.dp)
-                        .horizontalEdgeBlend(scrollState = filterChipsScrollState, fadeWidth = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = filterSongs,
-                        onClick = {
-                            HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-                            filterSongs = !filterSongs
-                        },
-                        label = { Text(stringResource(R.string.settings_tab_songs), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) },
-                        leadingIcon = if (filterSongs) {
-                            {
-                                Icon(
-                                    imageVector = RhythmIcons.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(FilterChipDefaults.IconSize)
-                                )
-                            }
-                        } else null,
-                        shape = CircleShape,
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = palette.fillControl,
-                            selectedContainerColor = palette.primary,
-                            labelColor = palette.foreground.copy(alpha = 0.85f),
-                            iconColor = palette.foreground.copy(alpha = 0.85f),
-                            selectedLabelColor = palette.onPrimary,
-                            selectedLeadingIconColor = palette.onPrimary
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = filterSongs,
-                            borderColor = palette.borderSubtle,
-                            selectedBorderColor = palette.primary,
-                        )
-                    )
-                    FilterChip(
-                        selected = filterAlbums,
-                        onClick = {
-                            HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-                            filterAlbums = !filterAlbums
-                        },
-                        label = { Text(stringResource(R.string.settings_tab_albums), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) },
-                        leadingIcon = if (filterAlbums) {
-                            {
-                                Icon(
-                                    imageVector = RhythmIcons.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(FilterChipDefaults.IconSize)
-                                )
-                            }
-                        } else null,
-                        shape = CircleShape,
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = palette.fillControl,
-                            selectedContainerColor = palette.primary,
-                            labelColor = palette.foreground.copy(alpha = 0.85f),
-                            iconColor = palette.foreground.copy(alpha = 0.85f),
-                            selectedLabelColor = palette.onPrimary,
-                            selectedLeadingIconColor = palette.onPrimary
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = filterAlbums,
-                            borderColor = palette.borderSubtle,
-                            selectedBorderColor = palette.primary,
-                        )
-                    )
-                    FilterChip(
-                        selected = filterArtists,
-                        onClick = {
-                            HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-                            filterArtists = !filterArtists
-                        },
-                        label = { Text(stringResource(R.string.settings_tab_artists), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) },
-                        leadingIcon = if (filterArtists) {
-                            {
-                                Icon(
-                                    imageVector = RhythmIcons.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(FilterChipDefaults.IconSize)
-                                )
-                            }
-                        } else null,
-                        shape = CircleShape,
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = palette.fillControl,
-                            selectedContainerColor = palette.primary,
-                            labelColor = palette.foreground.copy(alpha = 0.85f),
-                            iconColor = palette.foreground.copy(alpha = 0.85f),
-                            selectedLabelColor = palette.onPrimary,
-                            selectedLeadingIconColor = palette.onPrimary
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = filterArtists,
-                            borderColor = palette.borderSubtle,
-                            selectedBorderColor = palette.primary,
-                        )
-                    )
-                    FilterChip(
-                        selected = filterPlaylists,
-                        onClick = {
-                            HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-                            filterPlaylists = !filterPlaylists
-                        },
-                        label = { Text(stringResource(R.string.settings_tab_playlists), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) },
-                        leadingIcon = if (filterPlaylists) {
-                            {
-                                Icon(
-                                    imageVector = RhythmIcons.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(FilterChipDefaults.IconSize)
-                                )
-                            }
-                        } else null,
-                        shape = CircleShape,
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = palette.fillControl,
-                            selectedContainerColor = palette.primary,
-                            labelColor = palette.foreground.copy(alpha = 0.85f),
-                            iconColor = palette.foreground.copy(alpha = 0.85f),
-                            selectedLabelColor = palette.onPrimary,
-                            selectedLeadingIconColor = palette.onPrimary
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = filterPlaylists,
-                            borderColor = palette.borderSubtle,
-                            selectedBorderColor = palette.primary,
-                        )
-                    )
-                }
+                        .padding(top = 10.dp),
+                )
             }
         }
     }
@@ -1798,104 +1574,110 @@ fun UniversalSearchSongItem(
     totalCount: Int = 1
 ) {
     val context = LocalContext.current
-    Card(
-        onClick = {
-            HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-            onClick()
+    val palette = InfinityTokens.palette()
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.982f else 1f,
+        animationSpec = InfinityMotion.pressSpring(),
+        label = "search_song_press_scale"
+    )
+    val rowBg by animateColorAsState(
+        targetValue = if (isPressed) {
+            if (palette.isDark) Color.White.copy(alpha = 0.05f) else Color(0xFF101218).copy(alpha = 0.04f)
+        } else {
+            Color.Transparent
         },
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = groupedSongItemShape(index, totalCount),
-        modifier = Modifier.fillMaxWidth()
+        animationSpec = InfinityMotion.fastTween(),
+        label = "search_song_row_bg"
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
+            .clip(RoundedCornerShape(14.dp))
+            .background(rowBg, RoundedCornerShape(14.dp))
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+            ) {
+                HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                onClick()
+            }
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .size(48.dp)
+                .clip(RoundedCornerShape(10.dp))
         ) {
             M3ImageUtils.TrackImage(
                 imageUrl = artworkUri,
                 trackName = title,
-                modifier = Modifier.size(48.dp),
-                applyExpressiveShape = true
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxSize(),
+                applyExpressiveShape = false
             )
+        }
 
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 12.dp)
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 13.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 15.sp,
+                    letterSpacing = (-0.15).sp
+                ),
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = palette.foreground
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                Spacer(modifier = Modifier.height(2.dp))
-
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                    color = palette.mutedForeground,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
-
                 if (mode == "STREAMING") {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    val rowPalette = InfinityTokens.palette()
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(
-                                if (rowPalette.isDark) Color.White.copy(alpha = 0.08f)
-                                else Color(0xFF101218).copy(alpha = 0.06f)
-                            )
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = MaterialSymbolIcon("cloud", filled = true),
-                                contentDescription = null,
-                                modifier = Modifier.size(11.dp),
-                                tint = rowPalette.mutedForeground
-                            )
-                            Text(
-                                text = "Streaming",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Medium
-                                ),
-                                color = rowPalette.mutedForeground
-                            )
-                        }
-                    }
+                    Icon(
+                        imageVector = MaterialSymbolIcon("cloud", filled = true),
+                        contentDescription = "Streaming",
+                        modifier = Modifier.size(12.dp),
+                        tint = palette.mutedForeground.copy(alpha = 0.72f)
+                    )
                 }
             }
+        }
 
-            IconButton(
-                onClick = {
-                    HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-                    onMoreClick()
-                },
-                modifier = Modifier.size(36.dp)
-            ) {
-                Icon(
-                    imageVector = RhythmIcons.More,
-                    contentDescription = stringResource(R.string.content_desc_more_options),
-                    tint = InfinityTokens.palette().mutedForeground,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+        IconButton(
+            onClick = {
+                HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
+                onMoreClick()
+            },
+            modifier = Modifier.size(36.dp)
+        ) {
+            Icon(
+                imageVector = RhythmIcons.More,
+                contentDescription = stringResource(R.string.content_desc_more_options),
+                tint = palette.mutedForeground.copy(alpha = 0.56f),
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }
@@ -1908,123 +1690,260 @@ private fun SearchGridCard(
     isAlbum: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val palette = InfinityTokens.palette()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.92f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
+        targetValue = if (isPressed) 0.955f else 1f,
+        animationSpec = InfinityMotion.pressSpring(),
         label = "grid_card_scale"
     )
+    val cardWidth = if (isAlbum) 142.dp else 112.dp
 
-    val expressiveShape = RoundedCornerShape(
-        topStart = 28.dp,
-        topEnd = 8.dp,
-        bottomEnd = 28.dp,
-        bottomStart = 8.dp
-    )
-
-    Card(
-        onClick = {
-            HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-            item.onClick()
-        },
+    Column(
         modifier = modifier
-            .width(if (isAlbum) 160.dp else 140.dp)
+            .width(cardWidth)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
+            }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+            ) {
+                HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                item.onClick()
             },
-        shape = expressiveShape,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 0.dp,
-            pressedElevation = 0.dp
-        ),
-        interactionSource = interactionSource
+        horizontalAlignment = if (isAlbum) Alignment.Start else Alignment.CenterHorizontally
     ) {
-        Column(
-            modifier = Modifier.padding(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            if (isAlbum) {
+        if (isAlbum) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .clip(RoundedCornerShape(16.dp))
+            ) {
                 M3ImageUtils.AlbumArt(
                     imageUrl = item.artworkUrl,
                     albumName = item.title,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f),
-                    applyExpressiveShape = true
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    applyExpressiveShape = false
                 )
-            } else {
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(104.dp)
+                    .clip(CircleShape)
+            ) {
                 M3ImageUtils.ArtistImage(
                     imageUrl = item.artworkUrl,
                     artistName = item.title,
-                    modifier = Modifier
-                        .size(120.dp),
-                    applyExpressiveShape = true
+                    modifier = Modifier.fillMaxSize(),
+                    applyExpressiveShape = false
                 )
             }
+        }
 
-            Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
-            Text(
-                text = item.title,
-                style = MaterialTheme.typography.bodyMedium,
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontSize = 13.5.sp,
+                letterSpacing = (-0.1).sp
+            ),
+            fontWeight = FontWeight.Medium,
+            color = palette.foreground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = if (isAlbum) TextAlign.Start else TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = item.subtitle,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Normal
+            ),
+            color = palette.mutedForeground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = if (isAlbum) TextAlign.Start else TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
+private fun SearchRecentHeader(
+    title: String,
+    clearLabel: String,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = InfinityTokens.palette()
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp, bottom = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth()
-            )
+                letterSpacing = 0.2.sp
+            ),
+            color = palette.mutedForeground
+        )
+        Text(
+            text = clearLabel,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Medium
+            ),
+            color = palette.mutedForeground.copy(alpha = 0.85f),
+            modifier = Modifier
+                .clip(CircleShape)
+                .clickable(onClick = onClear)
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+        )
+    }
+}
 
-            Spacer(modifier = Modifier.height(2.dp))
-
-            Text(
-                text = item.subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            if (item.mode == "STREAMING") {
-                Spacer(modifier = Modifier.height(6.dp))
-                val cardPalette = InfinityTokens.palette()
+@Composable
+private fun SearchHistoryList(
+    history: List<String>,
+    onSelect: (String) -> Unit,
+    onRemove: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = InfinityTokens.palette()
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        history.forEach { item ->
+            val src = remember { MutableInteractionSource() }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .infinityPress(src, pressedScale = 0.985f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(interactionSource = src, indication = null) { onSelect(item) }
+                    .padding(horizontal = 6.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(
+                    imageVector = MaterialSymbolIcon("history"),
+                    contentDescription = null,
+                    tint = palette.mutedForeground.copy(alpha = 0.7f),
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = item,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                    color = palette.foreground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
                 Box(
                     modifier = Modifier
-                        .align(Alignment.Start)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(
-                            if (cardPalette.isDark) Color.White.copy(alpha = 0.08f)
-                            else Color(0xFF101218).copy(alpha = 0.06f)
-                        )
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .clickable { onRemove(item) },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = MaterialSymbolIcon("cloud", filled = true),
-                            contentDescription = null,
-                            modifier = Modifier.size(11.dp),
-                            tint = cardPalette.mutedForeground
-                        )
-                        Text(
-                            text = "Streaming",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Medium
-                            ),
-                            color = cardPalette.mutedForeground
-                        )
-                    }
+                    Icon(
+                        imageVector = MaterialSymbolIcon("close"),
+                        contentDescription = stringResource(R.string.universalsearchscreen_remove_search),
+                        tint = palette.mutedForeground.copy(alpha = 0.55f),
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchPlaylistsList(
+    header: String,
+    playlists: List<Pair<Triple<String, String, String>, () -> Unit>>,
+    onSelect: (() -> Unit) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = InfinityTokens.palette()
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = header,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
+            ),
+            color = palette.mutedForeground,
+            modifier = Modifier.padding(top = 6.dp, bottom = 4.dp)
+        )
+        playlists.forEach { (info, action) ->
+            val (mode, title, subtitle) = info
+            val src = remember { MutableInteractionSource() }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .infinityPress(src, pressedScale = 0.985f)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(interactionSource = src, indication = null) { onSelect(action) }
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(palette.fillCard),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (mode == "STREAMING") MaterialSymbolIcon("cloud") else RhythmIcons.Playlist,
+                        contentDescription = null,
+                        tint = palette.foreground.copy(alpha = 0.8f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
+                        fontWeight = FontWeight.Medium,
+                        color = palette.foreground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                        color = palette.mutedForeground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Icon(
+                    imageVector = MaterialSymbolIcon("chevron_right"),
+                    contentDescription = null,
+                    tint = palette.mutedForeground.copy(alpha = 0.5f),
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }
@@ -2051,7 +1970,7 @@ fun UniversalAllSongsPage(
     val miniPlayerBottomPadding = LocalMiniPlayerPadding.current.calculateBottomPadding()
     val contentBottomPadding = (miniPlayerBottomPadding + 20.dp).coerceAtLeast(96.dp)
     val isTablet = windowScreenWidthDp() >= 600
-    val horizontalPadding = if (isTablet) 32.dp else 24.dp
+    val horizontalPadding = if (isTablet) 28.dp else 18.dp
 
     CollapsibleHeaderScreen(
         title = stringResource(R.string.settings_tab_songs),
@@ -2110,65 +2029,53 @@ private fun UniversalGenreBrowseSection(
     isGenreDetectionComplete: Boolean,
     onGenreClick: (String) -> Unit
 ) {
-    val context = LocalContext.current
+    val palette = InfinityTokens.palette()
     val isActuallyLoading = !isGenreDetectionComplete && genres.isEmpty()
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 12.dp)
+            .padding(vertical = 8.dp)
             .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 4.dp).padding(bottom = 16.dp)
-        ) {
-            Icon(
-                imageVector = RhythmIcons.AutoAwesome,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.tertiary,
-                modifier = Modifier.size(32.dp)
-            )
-            Text(
-                text = stringResource(R.string.search_browse_by_genre),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(start = 12.dp)
-            )
-        }
+        Text(
+            text = stringResource(R.string.search_browse_by_genre),
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.2.sp
+            ),
+            color = palette.mutedForeground,
+            modifier = Modifier.padding(start = 4.dp, bottom = 10.dp)
+        )
 
         if (isActuallyLoading) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 32.dp),
+                    .padding(vertical = 28.dp),
                 contentAlignment = Alignment.Center
             ) {
                 M3CircularLoader(
-                    modifier = Modifier.size(36.dp),
-                    color = MaterialTheme.colorScheme.tertiary,
-                    strokeWidth = 3f
+                    modifier = Modifier.size(28.dp),
+                    color = palette.mutedForeground,
+                    strokeWidth = 2.5f
                 )
             }
         } else if (genres.isNotEmpty()) {
             val isTablet = windowScreenWidthDp() >= 600
             val columnsCount = if (isTablet) 3 else 2
             val rows = remember(genres, columnsCount) { genres.chunked(columnsCount) }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                rows.forEachIndexed { rowIndex, rowGenres ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                rows.forEach { rowGenres ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        rowGenres.forEachIndexed { colIndex, genre ->
-                            val itemIndex = rowIndex * columnsCount + colIndex
+                        rowGenres.forEach { genre ->
                             UniversalGenreBrowseItemCard(
                                 genre = genre,
                                 songCount = genreSongCounts[genre] ?: 0,
-                                index = itemIndex,
-                                totalItems = genres.size,
-                                columnsCount = columnsCount,
                                 onClick = { onGenreClick(genre) },
                                 modifier = Modifier.weight(1f)
                             )
@@ -2185,118 +2092,49 @@ private fun UniversalGenreBrowseSection(
     }
 }
 
-private fun getUniversalResponsiveGridItemShape(index: Int, totalItems: Int, columnsCount: Int): RoundedCornerShape {
-    if (totalItems <= 1) return RoundedCornerShape(24.dp)
-    val totalRows = (totalItems + columnsCount - 1) / columnsCount
-    val r = index / columnsCount
-    val c = index % columnsCount
-    val isTopRow = r == 0
-    val isBottomRow = r == totalRows - 1
-    val isLeftColumn = c == 0
-    val isRightColumn = c == columnsCount - 1 || index == totalItems - 1
-    val topStart = if (isTopRow && isLeftColumn) 24.dp else 8.dp
-    val topEnd = if (isTopRow && isRightColumn) 24.dp else 8.dp
-    val bottomStart = if (isBottomRow && isLeftColumn) 24.dp else 8.dp
-    val bottomEnd = if (isBottomRow && isRightColumn) 24.dp else 8.dp
-    return RoundedCornerShape(topStart = topStart, topEnd = topEnd, bottomStart = bottomStart, bottomEnd = bottomEnd)
-}
-
 @Composable
 private fun UniversalGenreBrowseItemCard(
     genre: String,
     songCount: Int,
-    index: Int,
-    totalItems: Int,
-    columnsCount: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val palette = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette()
-    val shape = RoundedCornerShape(20.dp)
-    val accentTint = when (index % 4) {
-        0 -> MaterialTheme.colorScheme.primary
-        1 -> MaterialTheme.colorScheme.tertiary
-        2 -> MaterialTheme.colorScheme.secondary
-        else -> palette.accent
-    }
+    val palette = InfinityTokens.palette()
+    val src = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(16.dp)
 
-    Box(
+    Row(
         modifier = modifier
-            .height(98.dp)
+            .height(54.dp)
+            .infinityPress(src, pressedScale = 0.968f)
             .clip(shape)
             .background(palette.fillCard, shape)
-            .background(
-                androidx.compose.ui.graphics.Brush.linearGradient(
-                    colors = listOf(accentTint.copy(alpha = 0.10f), androidx.compose.ui.graphics.Color.Transparent)
-                ),
-                shape,
-            )
-            .border(androidx.compose.foundation.BorderStroke(0.5.dp, palette.borderSubtle), shape)
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = src, indication = null, onClick = onClick)
+            .padding(horizontal = 15.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Icon(
-                imageVector = universalGenreIconFor(genre),
-                contentDescription = null,
-                tint = palette.foreground.copy(alpha = 0.09f),
-                modifier = Modifier
-                    .size(38.dp)
-                    .align(Alignment.TopEnd)
-                    .padding(top = 12.dp, end = 12.dp)
-            )
-
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.Bottom
-            ) {
-                Text(
-                    text = genre,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.foreground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "$songCount songs",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = palette.mutedForeground,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-        }
-    }
-}
-
-private fun universalGenreIconFor(genre: String): chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon {
-    val normalized = genre.lowercase()
-    return when {
-        normalized.contains("hip hop") || normalized.contains("hip-hop") || normalized.contains("rap") || normalized.contains("trap") ->
-            MaterialSymbolIcon("mic")
-
-        normalized.contains("rock") || normalized.contains("metal") || normalized.contains("punk") || normalized.contains("grunge") ->
-            RhythmIcons.Music.Audiotrack
-
-        normalized.contains("electronic") || normalized.contains("edm") || normalized.contains("house") || normalized.contains("techno") || normalized.contains("trance") || normalized.contains("synth") ->
-            RhythmIcons.Player.Equalizer
-
-        normalized.contains("classical") || normalized.contains("instrumental") || normalized.contains("orchestra") || normalized.contains("opera") ->
-            RhythmIcons.Music.Album
-
-        normalized.contains("jazz") || normalized.contains("blues") || normalized.contains("soul") || normalized.contains("r&b") || normalized.contains("funk") ->
-            RhythmIcons.Actions.Favorite
-
-        normalized.contains("ambient") || normalized.contains("chill") || normalized.contains("lofi") || normalized.contains("lo-fi") || normalized.contains("acoustic") ->
-            MaterialSymbolIcon("headphones")
-
-        normalized.contains("pop") || normalized.contains("dance") || normalized.contains("disco") || normalized.contains("k-pop") || normalized.contains("j-pop") ->
-            RhythmIcons.Music.MusicNote
-
-        normalized.contains("country") || normalized.contains("folk") ->
-            RhythmIcons.Music.Audiotrack
-
-        else -> RhythmIcons.Music.MusicNote
+        Text(
+            text = genre,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = (-0.15).sp
+            ),
+            color = palette.foreground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(end = 8.dp)
+        )
+        Text(
+            text = songCount.toString(),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Normal,
+                fontFeatureSettings = "tnum"
+            ),
+            color = palette.mutedForeground.copy(alpha = 0.72f),
+            maxLines = 1
+        )
     }
 }

@@ -244,6 +244,7 @@ class MainActivity : AppCompatActivity() {
             val useSystemTheme by themeViewModel.useSystemTheme.collectAsState()
             val darkMode by themeViewModel.darkMode.collectAsState()
             val amoledTheme by appSettings.amoledTheme.collectAsState()
+            val sakuraPinkTheme by appSettings.sakuraPinkTheme.collectAsState()
             val useDynamicColors by themeViewModel.useDynamicColors.collectAsState()
             val customColorScheme by appSettings.customColorScheme.collectAsState()
             val customFont by appSettings.customFont.collectAsState()
@@ -282,6 +283,7 @@ class MainActivity : AppCompatActivity() {
                 extractedAlbumColorsJson = extractedAlbumColors,
                 expressiveColors = expressiveColors,
                 themeIntensity = themeIntensity,
+                sakuraPinkTheme = sakuraPinkTheme,
                 enableDynamicEventTheme = false,
                 enableThemeEffects = false,
                 dynamicThemeMode = "OFF",

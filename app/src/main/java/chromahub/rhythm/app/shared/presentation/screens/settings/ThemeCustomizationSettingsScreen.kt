@@ -241,6 +241,7 @@ fun ThemeCustomizationSettingsScreen(
     val useSystemTheme by appSettings.useSystemTheme.collectAsState()
     val darkMode by appSettings.darkMode.collectAsState()
     val amoledTheme by appSettings.amoledTheme.collectAsState()
+    val sakuraPinkTheme by appSettings.sakuraPinkTheme.collectAsState()
     val useDynamicColors by appSettings.useDynamicColors.collectAsState()
     val customColorScheme by appSettings.customColorScheme.collectAsState()
     val colorSource by appSettings.colorSource.collectAsState()
@@ -362,9 +363,14 @@ fun ThemeCustomizationSettingsScreen(
         getPresetColorSchemeOptions(context, isCurrentDarkTheme, themeIntensity)
     }
 
-    // Font options - matching bottomsheet
+    // Font options - Inter is default, Geom and others stay selectable
     val fontOptions = remember(context) {
         listOf(
+            FontOption(
+                name = "Inter",
+                displayName = "Inter",
+                description = context.getString(R.string.font_inter_desc)
+            ),
             FontOption(
                 name = "Geom",
                 displayName = "Geom",
@@ -379,11 +385,6 @@ fun ThemeCustomizationSettingsScreen(
                 name = "Slate",
                 displayName = "Slate",
                 description = context.getString(R.string.font_slate_desc)
-            ),
-            FontOption(
-                name = "Inter",
-                displayName = "Inter",
-                description = context.getString(R.string.font_inter_desc)
             ),
             FontOption(
                 name = "JetBrains",
@@ -522,6 +523,14 @@ fun ThemeCustomizationSettingsScreen(
             SettingGroup(
                 title = context.getString(R.string.settings_color_customization),
                 items = listOf(
+                    SettingItem(
+                        MaterialSymbolIcon("favorite", filled = sakuraPinkTheme),
+                        "Sakura Pink Theme",
+                        "Soft pastel pink and rose-plum glass across the app",
+                        toggleState = sakuraPinkTheme,
+                        onToggleChange = { appSettings.setSakuraPinkTheme(it) },
+                        settingKey = "sakura_pink_theme"
+                    ),
                     SettingItem(
                         MaterialSymbolIcon("colorize"),
                         context.getString(R.string.settings_color_source),
@@ -760,10 +769,18 @@ fun ThemeCustomizationSettingsScreen(
 
                     context.getString(R.string.settings_color_customization) -> {
                         buildList {
+                            // Sakura Pink toggle + Color Source
                             add(
                                 toMaterial3SettingsItem(
                                     context = context,
                                     item = group.items[0],
+                                    hapticFeedback = haptic
+                                )
+                            )
+                            add(
+                                toMaterial3SettingsItem(
+                                    context = context,
+                                    item = group.items[1],
                                     hapticFeedback = haptic
                                 )
                             )
@@ -774,7 +791,7 @@ fun ThemeCustomizationSettingsScreen(
                                     title = { Text(context.getString(R.string.settings_color_schemes)) },
                                     description = {
                                         Column {
-                                            if (selectedColorSource == ColorSource.CUSTOM) {
+                                            if (selectedColorSource == ColorSource.CUSTOM && !sakuraPinkTheme) {
                                                 Text(
                                                     text = context.getString(R.string.settings_color_schemes_desc),
                                                     style = MaterialTheme.typography.bodySmall,
@@ -789,6 +806,12 @@ fun ThemeCustomizationSettingsScreen(
                                                         appSettings.setCustomColorScheme(scheme)
                                                     }
                                                 )
+                                            } else if (sakuraPinkTheme) {
+                                                Text(
+                                                    text = "Sakura Pink Theme is active. Turn it off above to use another scheme.",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
                                             } else {
                                                 Text(
                                                     text = context.getString(R.string.settings_custom_only),
@@ -800,7 +823,7 @@ fun ThemeCustomizationSettingsScreen(
                                     }
                                 )
                             )
-                            group.items.drop(1).forEach { item ->
+                            group.items.drop(2).forEach { item ->
                                 add(
                                     toMaterial3SettingsItem(
                                         context = context,

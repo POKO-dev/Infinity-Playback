@@ -89,7 +89,7 @@ jobs:
         GH_TOKEN: ${{ github.token }}
       run: |
         TAG="${GITHUB_REF_NAME}"
-        python3 -c '
+        python3 - <<'PY'
         import os
         tag = os.environ["GITHUB_REF_NAME"]
         notes = f"""## Oxytocin {tag}
@@ -100,20 +100,21 @@ jobs:
         - **Most phones (recommended):** `Oxytocin-*-githubRelease-arm64-v8a.apk`
         - **Universal installer:** `Oxytocin-*-githubRelease.apk`
 
-        ### What'\''s New in {tag}
-        - **Perceptual Color-Harmony Engine (Ambient Blur + Player Chrome):** Upgraded the 4x4 living ambient backdrop to a 5-cluster CIE Lab k-means harmony engine with warm skin/peach chroma protection so portraits stay velvety and moody instead of muddy terracotta, and harmonized the top Back/Menu buttons, Lyrics handle, Prev/Next buttons, and audio-quality badge using the same palette + live artwork blur
-        - **Seamless Now Playing Covers:** Anchored non-animated covers flush to the top edge (`y = 0`) with smart resolution-aware framing and a direct vertical `DstIn` dissolve — eliminating hard flat strips above the clock and straight cut lines above the quality badge
-        - **Fixed In-App Updates:** Fixed version parsing on prefixed release titles (`Oxytocin v2.5.0`) so updates are detected reliably, added markdown heading support for release notes (`### What's New`), and forced an immediate live check when opening **Settings → Software Update**
-        - **Fixed Library Scroll Lock & Loading Flicker:** Removed the orphaned scroll behavior blocking downward scrolling in Library, dropped the distracting background progress bar, and stopped Albums/Artists/Playlists from flashing centered spinners when cached data is already loaded
-        - **Faster & Smarter Media Indexing:** Stopped unconditional single-threaded TagLib reads on every FLAC file, parallelized metadata rescue (up to 6 workers), switched pull-to-refresh to fast differential scanning while preserving indexed audio quality and genres, and throttled background UI updates
-        - **Library Header Canvas & Same-Art Fallback:** Fixed Library header animated covers to pass fallback URLs cleanly at crisp opacity; for static covers, checks real `16x16` pixel differences between song and album art and stays on the current song's own art if identical
-        - **Rebuilt Library Song Rows, Selection Dock & Sheets:** Clean editorial rows with hairline dividers, `50dp` rounded art with subtle rims, `Artist · Album` typography, tabular durations, refined `⋮` icon, sleek smoked-glass active row with a leading `3dp` accent bar, spring press physics, sliding circular selection badges, auto-fading right-edge scrollbar, and unified smoked-glass overflow/multi-selection sheets & Selection Action Dock
-        - **Mini-Player Ambient Progress Sweep:** Replaced the recessed floating bar with a full-height feathered ambient glass progress sweep plus a razor-thin `1.5dp` edge-flush bottom hairline and tactile spring buttons
-        - **Polished Home Main Menu:** Added a compact 2x2 Jump Back In glass strip below the full-bleed hero, unified frameless album shelves (no floating Play circles covering covers), refined section headers with `See all` glass pills, and replaced stacked Material stats boxes with a single compact Listening Pulse card
+        ### What's New in {tag}
+        - **Rebuilt Library Songs List:** Clean, borderless song rows with rounded `48dp` cover art, balanced typography, subtle active-track tint and animated EQ bars, smooth press physics, and zero visual clutter
+        - **Cleaner Full Player & Mini-Player:** Removed outline rings from player buttons, lyrics handle, and quality badge so color-harmonized glass fills blend seamlessly; stripped the mini-player progress sweep and bottom bar for a pure frosted capsule
+        - **New Default Font (Inter):** Bundled multi-weight Inter (`Regular`, `Medium`, `SemiBold`, `Bold`) as the default typeface across the app, with existing font choices and custom TTF import still available in Settings
+        - **Handcrafted Search Tab:** Replaced legacy filter chips, rainbow genre boxes, and boxed cards with a clean search pill, connected filter rail, minimal recent searches, calm genre tiles, and borderless song, album, artist, and playlist results
+        - **Rebuilt Settings Menu:** Replaced the crowded card wall with calm, clearly grouped sections, restrained monochrome icons, clean quick controls, and an optional borderless 2-column grid view
+        - **Bottom Dock Physics & Pull:** Upgraded the floating Home/Library dock to match the top segment rail's spring-lift, continuous scrub, haptic detents, and elastic edge pull
+        - **Library Tab Cleanup:** Moved **Customize & Reorder Library Tabs** to **Settings → Library Settings**, removed the floating locate button, and wired tapping the active tab (or re-tapping **Library** in the dock) to smoothly scroll to the currently playing song or back to the top
+        - **Sakura Pink Theme (Optional, Off by Default):** Added a pastel pink and rose-plum dark / cherry-blossom cream light theme under **Settings → Theme & Appearance**
+        - **Color-Harmony Engine & Seamless Covers:** Upgraded the living ambient backdrop to a 5-cluster perceptual CIE Lab engine with skin-tone chroma protection and flush top-aligned cover dissolves
+        - **Updater, Scroll Lock & Faster Indexing Fixes:** Fixed prefixed release version detection, removed the Library scroll lock and tab spinners, sped up parallel media indexing, and kept the current song's own art when no distinct album art exists
         - **Seamless In-Place Updates:** Signed with the same permanent release key as **v2.3.0** and **v2.4.0** so updates install cleanly in-place from **Settings → Software Update**
         """
         open("release_notes.md", "w").write("\n".join(line[8:] if line.startswith("        ") else line for line in notes.splitlines()) + "\n")
-        '
+        PY
         gh release create "${TAG}" \
           app/build/outputs/apk/github/release/Oxytocin-*-githubRelease-arm64-v8a.apk \
           app/build/outputs/apk/github/release/Oxytocin-*-githubRelease.apk \

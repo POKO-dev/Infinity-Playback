@@ -2102,6 +2102,8 @@
     <string name="color_scheme_emerald_desc">Fresh emerald greens with natural forest hues</string>
     <string name="color_scheme_mint_title">Mint</string>
     <string name="color_scheme_mint_desc">Fresh and clean cyan and mint green tones</string>
+    <string name="color_scheme_sakura_title">Sakura Pink</string>
+    <string name="color_scheme_sakura_desc">Soft pastel pink and rose-plum glass</string>
 <string name="lyrics_settings_title">Lyrics</string>
     <string name="lyrics_settings_general">General Settings</string>
     <string name="lyrics_settings_open_fullscreen_desc">Tap lyrics to open full-screen view</string>

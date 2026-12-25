@@ -40,6 +40,7 @@ import chromahub.rhythm.app.shared.data.model.AppSettings
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityColors
 import chromahub.rhythm.app.shared.presentation.infinity.LocalInfinityBlurEnabled
 import chromahub.rhythm.app.shared.presentation.infinity.LocalInfinityClarity
+import chromahub.rhythm.app.shared.presentation.infinity.LocalSakuraPinkTheme
 import chromahub.rhythm.app.shared.presentation.theme.dynamic.LocalRhythmDynamicTheme
 import chromahub.rhythm.app.shared.presentation.theme.dynamic.RhythmThemeBlendMode
 import chromahub.rhythm.app.shared.presentation.theme.dynamic.RhythmThemeColorMutator
@@ -117,6 +118,70 @@ private val InfinityFrostLightScheme = lightColorScheme(
     onErrorContainer = Color(0xFF4F0E16),
 )
 
+private val InfinitySakuraDarkScheme = darkColorScheme(
+    primary = InfinityColors.SakuraDarkAccent,
+    onPrimary = Color(0xFF2B0F1F),
+    primaryContainer = Color(0xFF422235),
+    onPrimaryContainer = InfinityColors.SakuraDarkFg,
+    secondary = InfinityColors.SakuraDarkAccentSoft,
+    onSecondary = Color(0xFF2B0F1F),
+    secondaryContainer = Color(0xFF392030),
+    onSecondaryContainer = InfinityColors.SakuraDarkFg,
+    tertiary = Color(0xFFFFC9B9),
+    onTertiary = Color(0xFF2E1510),
+    tertiaryContainer = Color(0xFF432620),
+    onTertiaryContainer = Color(0xFFFFEDE8),
+    background = InfinityColors.SakuraDarkBg,
+    onBackground = InfinityColors.SakuraDarkFg,
+    surface = InfinityColors.SakuraDarkSurface,
+    onSurface = InfinityColors.SakuraDarkFg,
+    surfaceVariant = InfinityColors.SakuraDarkContainerHigh,
+    onSurfaceVariant = InfinityColors.SakuraDarkMuted,
+    surfaceContainerLowest = Color(0xFF0E080D),
+    surfaceContainerLow = Color(0xFF170F16),
+    surfaceContainer = InfinityColors.SakuraDarkContainer,
+    surfaceContainerHigh = InfinityColors.SakuraDarkContainerHigh,
+    surfaceContainerHighest = InfinityColors.SakuraDarkContainerHighest,
+    outline = Color(0xFF5D4053),
+    outlineVariant = Color(0xFF352432),
+    error = InfinityColors.ObsidianDanger,
+    onError = Color(0xFF1E060A),
+    errorContainer = Color(0xFF3A141A),
+    onErrorContainer = Color(0xFFFFD6DC),
+)
+
+private val InfinitySakuraLightScheme = lightColorScheme(
+    primary = InfinityColors.SakuraLightAccent,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFFFDFEC),
+    onPrimaryContainer = InfinityColors.SakuraLightFg,
+    secondary = Color(0xFFF38BBC),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFFFE5F0),
+    onSecondaryContainer = InfinityColors.SakuraLightFg,
+    tertiary = Color(0xFFD9789B),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFFFE8F0),
+    onTertiaryContainer = InfinityColors.SakuraLightFg,
+    background = InfinityColors.SakuraLightBg,
+    onBackground = InfinityColors.SakuraLightFg,
+    surface = InfinityColors.SakuraLightSurface,
+    onSurface = InfinityColors.SakuraLightFg,
+    surfaceVariant = InfinityColors.SakuraLightContainerHigh,
+    onSurfaceVariant = InfinityColors.SakuraLightMuted,
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFFFF8FA),
+    surfaceContainer = InfinityColors.SakuraLightContainer,
+    surfaceContainerHigh = InfinityColors.SakuraLightContainerHigh,
+    surfaceContainerHighest = InfinityColors.SakuraLightContainerHighest,
+    outline = Color(0xFFD8B0C2),
+    outlineVariant = Color(0xFFF3D7E4),
+    error = InfinityColors.FrostDanger,
+    onError = Color.White,
+    errorContainer = Color(0xFFFFE4E7),
+    onErrorContainer = Color(0xFF4F0E16),
+)
+
 private val DarkColorScheme: androidx.compose.material3.ColorScheme
     get() = InfinityObsidianDarkScheme
 
@@ -159,7 +224,8 @@ val PRESET_THEMES = listOf(
     ThemePresetDefinition("Amber", R.string.color_scheme_amber_title, R.string.color_scheme_amber_desc, PresetAmberSeed, "VIBRANT"),
     ThemePresetDefinition("Crimson", R.string.color_scheme_crimson_title, R.string.color_scheme_crimson_desc, PresetCrimsonSeed, "VIBRANT"),
     ThemePresetDefinition("Emerald", R.string.color_scheme_emerald_title, R.string.color_scheme_emerald_desc, PresetEmeraldSeed, "VIBRANT"),
-    ThemePresetDefinition("Mint", R.string.color_scheme_mint_title, R.string.color_scheme_mint_desc, PresetMintSeed, "EXPRESSIVE")
+    ThemePresetDefinition("Mint", R.string.color_scheme_mint_title, R.string.color_scheme_mint_desc, PresetMintSeed, "EXPRESSIVE"),
+    ThemePresetDefinition("Sakura", R.string.color_scheme_sakura_title, R.string.color_scheme_sakura_desc, InfinityColors.SakuraLightAccent, "EXPRESSIVE")
 )
 
 private val PRESET_THEMES_MAP = PRESET_THEMES.associateBy { it.name }
@@ -218,6 +284,9 @@ fun getCustomColorScheme(
     val preset = PRESET_THEMES_MAP[schemeName] ?: return if (darkTheme) DarkColorScheme else LightColorScheme
     if (schemeName == "Default") {
         return if (darkTheme) InfinityObsidianDarkScheme else InfinityFrostLightScheme
+    }
+    if (schemeName == "Sakura") {
+        return if (darkTheme) InfinitySakuraDarkScheme else InfinitySakuraLightScheme
     }
     val hct = Hct.fromInt(preset.seedColor.toArgb())
     val (contrastLevel, chromaMultiplier) = resolveIntensity(themeIntensity)
@@ -324,13 +393,14 @@ fun RhythmTheme(
     amoledTheme: Boolean = false,
     dynamicColor: Boolean = false,
     customColorScheme: String = "Default",
-    customFont: String = "System",
+    customFont: String = "Inter",
     fontSource: String = "SYSTEM",
     customFontPath: String? = null,
     colorSource: String = "CUSTOM",
     extractedAlbumColorsJson: String? = null,
     expressiveColors: Boolean = true,
     themeIntensity: String = "STANDARD",
+    sakuraPinkTheme: Boolean = false,
     enableDynamicEventTheme: Boolean = false,
     enableThemeEffects: Boolean = true,
     dynamicThemeMode: String = "AUTO",
@@ -390,12 +460,18 @@ fun RhythmTheme(
         }
     }
     
+    val isSakuraActive = sakuraPinkTheme || (colorSource == "CUSTOM" && customColorScheme == "Sakura")
+
     val colorScheme = remember(
         darkTheme, amoledTheme, dynamicColor, customColorScheme,
         colorSource, extractedAlbumColorsJson, expressiveColors, themeIntensity,
-        activeDynamicTheme, activeDoomVariantIndex
+        isSakuraActive, activeDynamicTheme, activeDoomVariantIndex
     ) {
         val rawBaseScheme = when {
+            // Explicit Sakura Pink toggle overrides with handcrafted pastel sakura/rose-plum palette
+            isSakuraActive -> {
+                if (darkTheme) InfinitySakuraDarkScheme else InfinitySakuraLightScheme
+            }
             // Album art colors take highest priority when available
             colorSource == "ALBUM_ART" && extractedAlbumColorsJson != null -> {
                 getAlbumArtColorScheme(extractedAlbumColorsJson, darkTheme, themeIntensity)
@@ -430,8 +506,8 @@ fun RhythmTheme(
             rawBaseScheme
         }
 
-        // Apply Expressive Color Set
-        val expressiveScheme = if (expressiveColors) {
+    // Apply Expressive Color Set (skip overriding Sakura Pink's handcrafted surfaces)
+        val expressiveScheme = if (expressiveColors && !isSakuraActive) {
             if (darkTheme) {
                 baseScheme.copy(
                     background = baseScheme.surfaceContainerLowest,
@@ -515,6 +591,7 @@ fun RhythmTheme(
         LocalRhythmDynamicTheme provides activeDynamicTheme,
         LocalInfinityClarity provides infinityClarity,
         LocalInfinityBlurEnabled provides (infinityBlurEnabled && !batterySaverEnabled),
+        LocalSakuraPinkTheme provides isSakuraActive,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

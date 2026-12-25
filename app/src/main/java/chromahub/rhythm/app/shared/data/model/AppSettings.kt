@@ -184,6 +184,8 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_USE_SYSTEM_THEME = "use_system_theme"
         private const val KEY_DARK_MODE = "dark_mode"
         private const val KEY_AMOLED_THEME = "amoled_theme"
+        private const val KEY_SAKURA_PINK_THEME = "sakura_pink_theme"
+        private const val KEY_FONT_MIGRATED_INTER_V25 = "font_migrated_inter_v25"
         private const val KEY_FLOATING_NAVIGATION_BAR = "floating_navigation_bar"
         private const val KEY_FLOATING_NAV_SEARCH_LEFT = "floating_nav_search_left"
         private const val KEY_USE_DYNAMIC_COLORS = "use_dynamic_colors"
@@ -967,8 +969,27 @@ class AppSettings private constructor(context: Context) {
     
     private val _customColorScheme = MutableStateFlow(prefs.getString(KEY_CUSTOM_COLOR_SCHEME, "Default") ?: "Default")
     val customColorScheme: StateFlow<String> = _customColorScheme.asStateFlow()
-    
-    private val _customFont = MutableStateFlow(prefs.getString(KEY_CUSTOM_FONT, "Geom") ?: "Geom")
+
+    private val _sakuraPinkTheme = MutableStateFlow(prefs.getBoolean(KEY_SAKURA_PINK_THEME, false))
+    val sakuraPinkTheme: StateFlow<Boolean> = _sakuraPinkTheme.asStateFlow()
+
+    private val _customFont = MutableStateFlow(
+        run {
+            val saved = prefs.getString(KEY_CUSTOM_FONT, null)
+            val migrated = prefs.getBoolean(KEY_FONT_MIGRATED_INTER_V25, false)
+            if (!migrated) {
+                prefs.edit {
+                    putBoolean(KEY_FONT_MIGRATED_INTER_V25, true)
+                    if (saved == null || saved == "Geom") {
+                        putString(KEY_CUSTOM_FONT, "Inter")
+                    }
+                }
+                if (saved == null || saved == "Geom") "Inter" else saved
+            } else {
+                saved ?: "Inter"
+            }
+        }
+    )
     val customFont: StateFlow<String> = _customFont.asStateFlow()
     
     private val _colorSource = MutableStateFlow(prefs.getString(KEY_COLOR_SOURCE, "CUSTOM") ?: "CUSTOM")
@@ -2859,6 +2880,11 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
     fun setCustomColorScheme(scheme: String) {
         prefs.edit { putString(KEY_CUSTOM_COLOR_SCHEME, scheme) }
         _customColorScheme.value = scheme
+    }
+
+    fun setSakuraPinkTheme(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_SAKURA_PINK_THEME, enabled) }
+        _sakuraPinkTheme.value = enabled
     }
     
     fun setCustomFont(font: String) {

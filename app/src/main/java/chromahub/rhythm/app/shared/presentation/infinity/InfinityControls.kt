@@ -315,8 +315,12 @@ private fun InfinityIconPillAny(
 }
 
 /**
- * Sleeker, narrower floating capsule bottom navigation bar matching Infinity Rebound
- * and the tight floating dock aesthetic, with spring sliding lens & finger-scrubbing.
+ * Sleeker floating capsule bottom navigation bar matching Infinity Rebound
+ * with exact top-segment physics:
+ * - Long-press or drag lifts the dock (`SCRUB_LIFT_SCALE`) and scrubs across items with haptic detents.
+ * - Elastic rubber-band stretch/pull past either end, snapping back smoothly on release.
+ * - Borderless live-blurred glass surface with spring sliding pill puck.
+ * - Tapping the already-selected tab invokes [onReselect] (used to locate the playing song / scroll to top).
  */
 @Composable
 fun <K> InfinityFloatingDock(
@@ -324,6 +328,7 @@ fun <K> InfinityFloatingDock(
     selected: K,
     onSelect: (K) -> Unit,
     modifier: Modifier = Modifier,
+    onReselect: ((K) -> Unit)? = null,
     compact: Boolean = false,
     moreIcon: Any? = null,
     moreLabel: String = "More",
@@ -336,15 +341,23 @@ fun <K> InfinityFloatingDock(
     val palette = InfinityTokens.palette()
     val view = LocalView.current
     val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
     val activeIdx = items.indexOfFirst { it.id == selected }
     var barWidthPx by remember { mutableIntStateOf(0) }
     var scrubIndex by remember { mutableIntStateOf(-1) }
+    var isScrubbing by remember { mutableStateOf(false) }
+    val elasticPullX = remember { Animatable(0f) }
     val targetIdx = if (scrubIndex in items.indices) scrubIndex else activeIdx
 
     val dockHeight by animateDpAsState(
-        targetValue = if (compact) 46.dp else InfinityTokens.BottomDockHeight,
+        targetValue = if (compact) 48.dp else InfinityTokens.BottomDockHeight,
         animationSpec = InfinityMotion.baseTween(),
         label = "inf_dock_height",
+    )
+    val dockLiftScale by animateFloatAsState(
+        targetValue = if (isScrubbing) InfinityMotion.SCRUB_LIFT_SCALE else 1f,
+        animationSpec = InfinityMotion.scrubLiftSpring(),
+        label = "inf_dock_lift_scale",
     )
 
     Row(
@@ -372,54 +385,104 @@ fun <K> InfinityFloatingDock(
         InfinitySurface(
             variant = InfinitySurfaceVariant.BAR,
             shape = CircleShape,
-            borderWidth = 0.5.dp,
+            borderWidth = 0.dp,
             modifier = Modifier
                 .weight(1f, fill = false)
-                .widthIn(max = if (compact) 216.dp else InfinityTokens.BottomDockMaxWidth)
+                .widthIn(max = if (compact) 208.dp else InfinityTokens.BottomDockMaxWidth)
                 .fillMaxWidth()
                 .height(dockHeight)
+                .graphicsLayer {
+                    scaleX = dockLiftScale
+                    scaleY = dockLiftScale
+                    translationX = elasticPullX.value
+                }
                 .onGloballyPositioned { barWidthPx = it.size.width }
-                .pointerInput(items) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { offset ->
-                            if (barWidthPx > 0) {
-                                val idx = ((offset.x / barWidthPx) * items.size)
-                                    .toInt()
-                                    .coerceIn(0, items.lastIndex)
-                                if (idx != scrubIndex) {
-                                    scrubIndex = idx
-                                    performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
+                .pointerInput(items, selected, onSelect, onReselect) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val downEvent = awaitPointerEvent(PointerEventPass.Initial)
+                            val down = downEvent.changes.firstOrNull { it.pressed } ?: continue
+                            val startPos = down.position
+                            val pointerId = down.id
+                            var scrubActive = false
+                            var lastIdx = ((startPos.x / barWidthPx.coerceAtLeast(1)) * items.size)
+                                .toInt()
+                                .coerceIn(0, items.lastIndex)
+
+                            val timerJob = scope.launch {
+                                delay(240L)
+                                if (!scrubActive) {
+                                    scrubActive = true
+                                    isScrubbing = true
+                                    scrubIndex = lastIdx
+                                    performInfinityHaptic(view, InfinityHapticKind.GESTURE_START)
                                 }
                             }
-                        },
-                        onHorizontalDrag = { change, _ ->
-                            change.consume()
-                            if (barWidthPx > 0) {
-                                val idx = ((change.position.x / barWidthPx) * items.size)
-                                    .toInt()
-                                    .coerceIn(0, items.lastIndex)
-                                if (idx != scrubIndex) {
-                                    scrubIndex = idx
-                                    performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
+
+                            var released = false
+                            while (!released) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val ch = event.changes.firstOrNull { it.id == pointerId } ?: break
+                                if (ch.changedToUpIgnoreConsumed()) {
+                                    released = true
+                                    break
+                                }
+                                val dxTotal = ch.position.x - startPos.x
+                                if (!scrubActive && abs(dxTotal) > viewConfiguration.touchSlop) {
+                                    timerJob.cancel()
+                                    scrubActive = true
+                                    isScrubbing = true
+                                    scrubIndex = lastIdx
+                                    performInfinityHaptic(view, InfinityHapticKind.GESTURE_START)
+                                }
+                                if (scrubActive) {
+                                    ch.consume()
+                                    val widthF = barWidthPx.toFloat().coerceAtLeast(1f)
+                                    val rawRatio = ch.position.x / widthF
+                                    val deltaX = ch.positionChange().x
+                                    val overPullingLeft = rawRatio < 0f || (lastIdx == 0 && deltaX > 0f && ch.position.x < widthF * 0.25f)
+                                    val overPullingRight = rawRatio > 1f || (lastIdx == items.lastIndex && deltaX < 0f && ch.position.x > widthF * 0.75f)
+                                    if (overPullingLeft || overPullingRight || abs(elasticPullX.value) > 0.5f) {
+                                        val maxPull = 18.dp.toPx()
+                                        val next = (elasticPullX.value + deltaX * 0.28f).coerceIn(-maxPull, maxPull)
+                                        scope.launch { elasticPullX.snapTo(next) }
+                                    }
+                                    val hitIdx = (rawRatio * items.size)
+                                        .toInt()
+                                        .coerceIn(0, items.lastIndex)
+                                    if (hitIdx != lastIdx) {
+                                        lastIdx = hitIdx
+                                        scrubIndex = hitIdx
+                                        performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
+                                    }
                                 }
                             }
-                        },
-                        onDragEnd = {
-                            if (scrubIndex in items.indices) {
-                                onSelect(items[scrubIndex].id)
-                                performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
+
+                            timerJob.cancel()
+                            if (scrubActive) {
+                                val finalIdx = if (scrubIndex in items.indices) scrubIndex else lastIdx
+                                val targetItem = items[finalIdx]
+                                isScrubbing = false
+                                scrubIndex = -1
+                                if (targetItem.id == selected) {
+                                    onReselect?.invoke(targetItem.id)
+                                } else {
+                                    onSelect(targetItem.id)
+                                    performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
+                                }
+                                scope.launch {
+                                    elasticPullX.animateTo(0f, animationSpec = InfinityMotion.elasticReturnSpring())
+                                }
                             }
-                            scrubIndex = -1
-                        },
-                        onDragCancel = { scrubIndex = -1 },
-                    )
+                        }
+                    }
                 },
         ) {
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
                     .fillMaxHeight()
-                    .padding(4.dp),
+                    .padding(5.dp),
             ) {
                 val innerWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
                 val slotWidthPx = innerWidthPx / items.size
@@ -429,6 +492,7 @@ fun <K> InfinityFloatingDock(
                     animationSpec = InfinityMotion.lensSpring(),
                     label = "inf_dock_lens_x",
                 )
+                val stretchRatio = (abs(elasticPullX.value) / with(density) { 18.dp.toPx() }).coerceIn(0f, 1f)
 
                 // Borderless luminous frosted lens puck behind active item (hidden when Search pill is active)
                 if (targetIdx in items.indices) {
@@ -437,6 +501,10 @@ fun <K> InfinityFloatingDock(
                             .offset { IntOffset(lensOffsetPx.roundToInt(), 0) }
                             .width(slotWidth)
                             .fillMaxHeight()
+                            .graphicsLayer {
+                                scaleX = 1f + stretchRatio * 0.06f
+                                scaleY = 1f - stretchRatio * 0.04f
+                            }
                             .clip(CircleShape)
                             .background(palette.dockPuckFill, CircleShape),
                     )
@@ -461,33 +529,37 @@ fun <K> InfinityFloatingDock(
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .clip(CircleShape)
-                                .infinityPress(tileSource)
+                                .infinityPress(tileSource, enabled = !isScrubbing)
                                 .clickable(
                                     interactionSource = tileSource,
                                     indication = null,
                                 ) {
                                     performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
-                                    onSelect(item.id)
+                                    if (item.id == selected) {
+                                        onReselect?.invoke(item.id)
+                                    } else {
+                                        onSelect(item.id)
+                                    }
                                 },
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
+                            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                         ) {
                             InfinityGlyph(
                                 icon = if (isActive) item.selectedIcon else item.icon,
                                 contentDescription = item.label,
                                 tint = tint,
-                                modifier = Modifier.size(if (compact) 18.dp else 19.dp),
+                                modifier = Modifier.size(if (compact) 19.dp else 20.dp),
                             )
                             if (!compact) {
                                 Text(
                                     text = item.label,
                                     color = tint,
-                                    fontSize = 9.5.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis,
-                                    letterSpacing = 0.01.sp,
+                                    letterSpacing = 0.sp,
                                 )
                             }
                         }
@@ -536,10 +608,10 @@ private fun InfinityDockActionPill(
         variant = InfinitySurfaceVariant.BAR,
         shape = CircleShape,
         customTint = palette.fillBar,
-        borderWidth = 0.5.dp,
+        borderWidth = 0.dp,
         modifier = Modifier
             .size(size)
-            .infinityPress(interactionSource)
+            .infinityPress(interactionSource, pressedScale = 0.90f)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,

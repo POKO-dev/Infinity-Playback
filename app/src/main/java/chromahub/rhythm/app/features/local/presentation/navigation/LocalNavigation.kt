@@ -1070,6 +1070,7 @@ private fun LocalNavigationContent(
     val unifiedLibraryEnabled by appSettings.unifiedLibraryEnabled.collectAsState()
     val floatingNavigationBar by appSettings.floatingNavigationBar.collectAsState()
     val floatingNavSearchLeft by appSettings.floatingNavSearchLeft.collectAsState()
+    var libraryLocateTrigger by remember { mutableIntStateOf(0) }
     val streamingSessions by streamingMusicViewModel.serviceSessions.collectAsState()
     val streamingLikedSongs by streamingMusicViewModel.likedSongs.collectAsState()
     val streamingSavedPlaylists by streamingMusicViewModel.savedPlaylists.collectAsState()
@@ -1673,6 +1674,11 @@ private fun LocalNavigationContent(
                                     }
                                     launchSingleTop = true
                                     restoreState = true
+                                }
+                            },
+                            onReselect = { route ->
+                                if (route == libraryRoute) {
+                                    libraryLocateTrigger++
                                 }
                             },
                             modifier = Modifier
@@ -3843,6 +3849,7 @@ private fun LocalNavigationContent(
                             viewModel.addSongToQueue(song)
                         },
                         initialTab = initialTab,
+                        locateTrigger = libraryLocateTrigger,
                         musicViewModel = viewModel, // Pass musicViewModel
                         onExportAllPlaylists = if (isStreamingMode) null else { format, includeDefault, userDirectoryUri, resultCallback ->
                             // Export all playlists with optional user-selected directory

@@ -43,6 +43,26 @@ object InfinityColors {
     val FrostMuted = Color(0xFF5A6275)
     val FrostAccent = Color(0xFF4B5DF0)
     val FrostDanger = Color(0xFFD93848)
+
+    // Optional Sakura Pink theme (OFF by default)
+    val SakuraDarkBg = Color(0xFF130C12)
+    val SakuraDarkSurface = Color(0xFF1A1118)
+    val SakuraDarkContainer = Color(0xFF241822)
+    val SakuraDarkContainerHigh = Color(0xFF2F202C)
+    val SakuraDarkContainerHighest = Color(0xFF3B2938)
+    val SakuraDarkFg = Color(0xFFFFF3F8)
+    val SakuraDarkMuted = Color(0xFFC9A6B8)
+    val SakuraDarkAccent = Color(0xFFFF9ECE)
+    val SakuraDarkAccentSoft = Color(0xFFFFB7DC)
+
+    val SakuraLightBg = Color(0xFFFFF5F8)
+    val SakuraLightSurface = Color(0xFFFFFFFF)
+    val SakuraLightContainer = Color(0xFFFFEBF2)
+    val SakuraLightContainerHigh = Color(0xFFFFDFEB)
+    val SakuraLightContainerHighest = Color(0xFFFFD1E3)
+    val SakuraLightFg = Color(0xFF2A1420)
+    val SakuraLightMuted = Color(0xFF8A5E73)
+    val SakuraLightAccent = Color(0xFFEC6CA6)
 }
 
 /**
@@ -72,6 +92,7 @@ fun InfinitySurfaceVariant.toShape(): RoundedCornerShape =
 val LocalInfinityHazeState = compositionLocalOf<HazeState?> { null }
 val LocalInfinityClarity = compositionLocalOf { 1f }
 val LocalInfinityBlurEnabled = compositionLocalOf { true }
+val LocalSakuraPinkTheme = compositionLocalOf { false }
 
 @Immutable
 data class InfinityMaterialPalette(
@@ -113,10 +134,10 @@ object InfinityTokens {
     val RadiusPill: Dp = 999.dp
 
     // Cohesive floating bottom dock geometry (Mochy × Rebound)
-    val BottomDockHeight: Dp = 56.dp
+    val BottomDockHeight: Dp = 58.dp
     val BottomDockPaddingHorizontal: Dp = 18.dp
-    val BottomDockMaxWidth: Dp = 276.dp
-    val BottomDockMoreSize: Dp = 56.dp
+    val BottomDockMaxWidth: Dp = 264.dp
+    val BottomDockMoreSize: Dp = 58.dp
     val BottomDockGap: Dp = 10.dp
     val BottomDockBottomInset: Dp = 12.dp
 
@@ -144,27 +165,40 @@ object InfinityTokens {
     ): InfinityMaterialPalette {
         val c = clarity.coerceIn(0f, 1f)
         val isDark = colorScheme.background.luminance() < 0.42f
-        val bg = if (isDark) colorScheme.background else colorScheme.background
+        val isSakura = LocalSakuraPinkTheme.current
+        val bg = colorScheme.background
         val fg = colorScheme.onBackground
-        val surface = if (isDark) InfinityColors.ObsidianContainer else Color.White
+        val surface = when {
+            isSakura && isDark -> InfinityColors.SakuraDarkContainer
+            isSakura && !isDark -> InfinityColors.SakuraLightSurface
+            isDark -> InfinityColors.ObsidianContainer
+            else -> Color.White
+        }
 
-        // Smoked obsidian translucent glass for dark mode; crisp frosted porcelain for light mode
-        val cardAlpha = if (isDark) (0.58f + c * 0.16f) else (0.72f + c * 0.14f)
-        val barAlpha = if (isDark) (0.52f + c * 0.18f) else (0.70f + c * 0.14f)
-        val sheetAlpha = if (isDark) 0.86f else 0.94f
-        val controlAlpha = if (isDark) (0.48f + c * 0.16f) else (0.68f + c * 0.14f)
+        // Smoked obsidian translucent glass for dark mode; crisp frosted porcelain for light mode;
+        // velvety rose-plum or blush cream when Sakura Pink is enabled.
+        val cardAlpha = if (isDark) (0.58f + c * 0.16f) else (0.76f + c * 0.12f)
+        val barAlpha = if (isDark) (0.54f + c * 0.18f) else (0.74f + c * 0.14f)
+        val sheetAlpha = if (isDark) 0.88f else 0.95f
+        val controlAlpha = if (isDark) (0.48f + c * 0.16f) else (0.70f + c * 0.14f)
 
-        val surfaceTinted = if (isDark) {
-            lerp(InfinityColors.ObsidianContainer, colorScheme.surfaceContainer, 0.28f)
-        } else {
-            lerp(Color.White, colorScheme.surfaceContainer, 0.22f)
+        val surfaceTinted = when {
+            isSakura && isDark -> lerp(InfinityColors.SakuraDarkContainer, InfinityColors.SakuraDarkContainerHigh, 0.25f)
+            isSakura && !isDark -> lerp(Color.White, InfinityColors.SakuraLightContainer, 0.45f)
+            isDark -> lerp(InfinityColors.ObsidianContainer, colorScheme.surfaceContainer, 0.28f)
+            else -> lerp(Color.White, colorScheme.surfaceContainer, 0.22f)
         }
 
         val fallbackCard = lerp(bg, surfaceTinted, if (isDark) 0.82f else 0.90f).copy(alpha = 0.94f)
         val fallbackBar = lerp(bg, surfaceTinted, if (isDark) 0.88f else 0.92f).copy(alpha = 0.96f)
         val fallbackSheet = lerp(bg, surfaceTinted, if (isDark) 0.24f else 0.08f).copy(alpha = 0.98f)
         val primaryCol = colorScheme.primary
-        val accentCol = if (isDark) InfinityColors.ObsidianAccent else InfinityColors.FrostAccent
+        val accentCol = when {
+            isSakura && isDark -> InfinityColors.SakuraDarkAccent
+            isSakura && !isDark -> InfinityColors.SakuraLightAccent
+            isDark -> InfinityColors.ObsidianAccent
+            else -> InfinityColors.FrostAccent
+        }
         val dangerCol = if (isDark) InfinityColors.ObsidianDanger else InfinityColors.FrostDanger
 
         return InfinityMaterialPalette(
@@ -172,10 +206,11 @@ object InfinityTokens {
             clarity = c,
             background = bg,
             foreground = fg,
-            mutedForeground = if (isDark) {
-                lerp(InfinityColors.ObsidianMuted, colorScheme.onSurfaceVariant, 0.35f)
-            } else {
-                colorScheme.onSurfaceVariant
+            mutedForeground = when {
+                isSakura && isDark -> InfinityColors.SakuraDarkMuted
+                isSakura && !isDark -> InfinityColors.SakuraLightMuted
+                isDark -> lerp(InfinityColors.ObsidianMuted, colorScheme.onSurfaceVariant, 0.35f)
+                else -> colorScheme.onSurfaceVariant
             },
             surfaceBase = surfaceTinted,
             primary = primaryCol,
@@ -189,13 +224,33 @@ object InfinityTokens {
             fallbackCard = fallbackCard,
             fallbackBar = fallbackBar,
             fallbackSheet = fallbackSheet,
-            borderSubtle = if (isDark) Color.White.copy(alpha = 0.055f) else Color(0xFF101218).copy(alpha = 0.05f),
-            borderStrong = if (isDark) Color.White.copy(alpha = 0.085f) else Color(0xFF101218).copy(alpha = 0.075f),
-            topHighlight = if (isDark) Color.White.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.55f),
-            topHighlightStrong = if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.72f),
-            dockPuckFill = if (isDark) Color.White.copy(alpha = 0.13f) else primaryCol.copy(alpha = 0.11f),
-            dockPuckBorder = if (isDark) Color.White.copy(alpha = 0.08f) else primaryCol.copy(alpha = 0.10f),
-            dividerHairline = if (isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF101218).copy(alpha = 0.06f),
+            borderSubtle = when {
+                isSakura && isDark -> InfinityColors.SakuraDarkAccentSoft.copy(alpha = 0.08f)
+                isSakura && !isDark -> InfinityColors.SakuraLightAccent.copy(alpha = 0.10f)
+                isDark -> Color.White.copy(alpha = 0.055f)
+                else -> Color(0xFF101218).copy(alpha = 0.05f)
+            },
+            borderStrong = when {
+                isSakura && isDark -> InfinityColors.SakuraDarkAccentSoft.copy(alpha = 0.13f)
+                isSakura && !isDark -> InfinityColors.SakuraLightAccent.copy(alpha = 0.15f)
+                isDark -> Color.White.copy(alpha = 0.085f)
+                else -> Color(0xFF101218).copy(alpha = 0.075f)
+            },
+            topHighlight = if (isDark) Color.White.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.62f),
+            topHighlightStrong = if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.78f),
+            dockPuckFill = when {
+                isSakura && isDark -> InfinityColors.SakuraDarkAccent.copy(alpha = 0.20f)
+                isSakura && !isDark -> Color.White
+                isDark -> Color.White.copy(alpha = 0.14f)
+                else -> Color.White
+            },
+            dockPuckBorder = Color.Transparent,
+            dividerHairline = when {
+                isSakura && isDark -> InfinityColors.SakuraDarkAccentSoft.copy(alpha = 0.10f)
+                isSakura && !isDark -> InfinityColors.SakuraLightAccent.copy(alpha = 0.10f)
+                isDark -> Color.White.copy(alpha = 0.07f)
+                else -> Color(0xFF101218).copy(alpha = 0.06f)
+            },
         )
     }
 }
