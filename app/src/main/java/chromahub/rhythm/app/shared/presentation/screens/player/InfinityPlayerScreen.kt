@@ -125,6 +125,7 @@ import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.presentation.infinity.LocalInfinityHazeState
+import chromahub.rhythm.app.shared.presentation.infinity.LocalOxytocinHdrConfig
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinAudioQualityBadge
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinBlurAnimatedText
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinIcons
@@ -133,6 +134,7 @@ import chromahub.rhythm.app.shared.presentation.infinity.isDolbyAtmosOrSpatial
 import chromahub.rhythm.app.shared.presentation.infinity.oxytocinGlassSheen
 import chromahub.rhythm.app.shared.presentation.infinity.performInfinityHaptic
 import chromahub.rhythm.app.shared.presentation.infinity.rememberLivingAmbientPalette
+import chromahub.rhythm.app.shared.presentation.infinity.toOxytocinHdrColor
 import chromahub.rhythm.app.shared.presentation.screens.settings.AudioRoutingDialog
 import chromahub.rhythm.app.util.LyricsParser
 import chromahub.rhythm.app.util.M3ImageUtils
@@ -1736,12 +1738,18 @@ private fun InfinityCapsuleSeekBar(
                 .clip(CircleShape)
                 .background(Color.White.copy(alpha = 0.22f)),
         ) {
+            val hdr = LocalOxytocinHdrConfig.current
+            val scrubberFill = if (hdr.uiHdrActive) {
+                Color.White.toOxytocinHdrColor(gain = hdr.uiAccentHdrGain, config = hdr)
+            } else {
+                Color.White
+            }
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
                     .fillMaxWidth(clamped)
                     .clip(CircleShape)
-                    .background(Color.White),
+                    .background(scrubberFill),
             )
         }
     }

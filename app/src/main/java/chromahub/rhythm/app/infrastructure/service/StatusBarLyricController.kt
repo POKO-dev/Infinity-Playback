@@ -8,14 +8,16 @@ package chromahub.rhythm.app.infrastructure.service
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
+import android.graphics.Bitmap
 import android.os.SystemClock
 import android.util.Log
-import androidx.core.app.NotificationCompat
 import chromahub.rhythm.app.R
 
 /**
- * Opt-in OEM status-bar ticker lyric bridge compatible with Flyme, HyperOS/MIUI, and Super
- * Status Bar hooks via [FLAG_ALWAYS_SHOW_TICKER] / [FLAG_ONLY_UPDATE_TICKER] notification flags.
+ * Live synced lyrics ticker bridge supporting:
+ * - Native Android 16/17 `PromotedOngoing` + `shortCriticalText` Live Updates (bridges natively to HyperOS Super Island)
+ * - Optional Xiaomi HyperOS Focus (`miui.focus.param`) metadata extras
+ * - Legacy Flyme / Super Status Bar ticker flags (`FLAG_ALWAYS_SHOW_TICKER` / `FLAG_ONLY_UPDATE_TICKER`)
  *
  * Uses rate limiting and string deduplication so Android NotificationManager rate shedding is never triggered.
  */
@@ -55,6 +57,8 @@ class StatusBarLyricController(
         enabled: Boolean,
         isPlaying: Boolean,
         hyperOsFocusEnabled: Boolean = false,
+        trackSubtitle: String? = null,
+        artwork: Bitmap? = null,
     ) {
         if (!enabled || !isPlaying || line.isNullOrBlank()) {
             clear()
@@ -68,47 +72,44 @@ class StatusBarLyricController(
         lastEmitTimeMs = now
 
         runCatching {
-            val builder = NotificationCompat.Builder(context, channelId)
+            val builder = Notification.Builder(context, channelId)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(clean)
+                .setContentText(trackSubtitle?.takeIf { it.isNotBlank() } ?: "Now Playing")
                 .setTicker(clean)
-                .setOngoing(false)
-                .setSilent(true)
+                .setOngoing(true)
                 .setOnlyAlertOnce(true)
-                .setPriority(NotificationCompat.PRIORITY_LOW)
-                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setAutoCancel(false)
+                .setCategory(Notification.CATEGORY_STATUS)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setContentIntent(OxytocinLiveUpdateController.buildOpenPlayerPendingIntent(context, 2005))
 
-            // Opt-in Xiaomi HyperOS Super Island / Focus notification metadata bridge
+            if (artwork != null && !artwork.isRecycled) {
+                builder.setLargeIcon(artwork)
+            }
+
+            // Apply Android 16/17 PromotedOngoing & shortCriticalText directly on the real builder!
+            OxytocinLiveUpdateController.applyPromotedOngoing(
+                builder = builder,
+                shortText = clean.take(28),
+            )
+
+            // Opt-in Xiaomi HyperOS Focus metadata bridge
             if (hyperOsFocusEnabled) {
-                val safeTitle = clean.replace("\\", "\\\\").replace("\"", "\\\"")
-                val focusExtras = android.os.Bundle().apply {
-                    putString(
-                        "miui.focus.param",
-                        """{"param_v2":{"protocol":1,"business":"music","ticker":"$safeTitle","baseInfo":{"title":"$safeTitle","type":2}}}"""
-                    )
-                    putBoolean("miui.focus.enable", true)
-                }
-                builder.addExtras(focusExtras)
+                OxytocinLiveUpdateController.applyHyperOsFocusExtras(
+                    builder = builder,
+                    ticker = clean,
+                    title = clean,
+                    business = "music",
+                )
             }
 
             val notification: Notification = builder.build()
             notification.flags = applyTickerFlags(notification.flags)
 
-            // Android 16+ PromotedOngoing live update hint via reflection (safe no-op on older OS)
-            if (android.os.Build.VERSION.SDK_INT >= 36) {
-                runCatching {
-                    val m = Notification.Builder::class.java.getMethod(
-                        "setRequestPromotedOngoing",
-                        Boolean::class.javaPrimitiveType,
-                    )
-                    val platformBuilder = Notification.Builder(context, channelId)
-                    m.invoke(platformBuilder, true)
-                }
-            }
-
             notificationManager?.notify(NOTIFICATION_ID, notification)
         }.onFailure { e ->
-            Log.v(TAG, "Unable to post OEM status-bar lyric ticker", e)
+            Log.v(TAG, "Unable to post live status-bar lyric pill", e)
         }
     }
 
@@ -119,7 +120,7 @@ class StatusBarLyricController(
         try {
             notificationManager?.cancel(NOTIFICATION_ID)
         } catch (e: Exception) {
-            Log.v(TAG, "Unable to cancel OEM status-bar lyric ticker", e)
+            Log.v(TAG, "Unable to cancel live status-bar lyric pill", e)
         }
     }
 }

@@ -597,11 +597,13 @@ fun RhythmTheme(
     val hdrToneMapping by appSettings.hdrToneMapping.collectAsState()
     val hdrGlowIntensity by appSettings.hdrGlowIntensity.collectAsState()
     val hdrLyricsBadges by appSettings.hdrLyricsBadges.collectAsState()
+    val hdrPresetMode by appSettings.hdrPresetMode.collectAsState()
     val twelveBitColorEnabled by appSettings.twelveBitColorEnabled.collectAsState()
     val twelveBitColorGamut by appSettings.twelveBitColorGamut.collectAsState()
     val twelveBitDithering by appSettings.twelveBitDithering.collectAsState()
     val hdrConfig = remember(
         experimentalHdrEnabled,
+        hdrPresetMode,
         hdrScope,
         hdrPeakHeadroom,
         hdrToneMapping,
@@ -613,6 +615,7 @@ fun RhythmTheme(
     ) {
         OxytocinHdrConfig(
             enabled = experimentalHdrEnabled,
+            presetMode = hdrPresetMode,
             scope = hdrScope,
             peakHeadroom = hdrPeakHeadroom,
             toneMapping = hdrToneMapping,

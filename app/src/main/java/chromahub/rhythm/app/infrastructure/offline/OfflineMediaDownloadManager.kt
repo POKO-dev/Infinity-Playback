@@ -155,6 +155,33 @@ class OfflineMediaDownloadManager private constructor(context: Context) {
         AppleMusicCanvasProvider.init(appContext)
         loadCanvasIndex()
         scope.launch { refreshStats() }
+        scope.launch {
+            var lastEmitMs = 0L
+            var lastCompleted = -1
+            var wasRunning = false
+            _state.collect { snap ->
+                val enabled = appSettings.liveUpdateOfflineDownloadEnabled.value
+                if (snap.isRunning && enabled) {
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (!wasRunning || snap.completedCount != lastCompleted && (now - lastEmitMs >= 550L || snap.completedCount >= snap.totalCount)) {
+                        lastEmitMs = now
+                        lastCompleted = snap.completedCount
+                        chromahub.rhythm.app.infrastructure.service.OxytocinLiveUpdateController.postOfflineDownloadLiveUpdate(
+                            context = appContext,
+                            completed = snap.completedCount,
+                            total = snap.totalCount,
+                            statusMessage = snap.currentTrackLabel.ifBlank { snap.statusMessage },
+                            hyperOsFocusEnabled = appSettings.hyperOsFocusLyricsEnabled.value,
+                        )
+                    }
+                    wasRunning = true
+                } else if (wasRunning) {
+                    wasRunning = false
+                    lastCompleted = -1
+                    chromahub.rhythm.app.infrastructure.service.OxytocinLiveUpdateController.cancelOfflineDownloadLiveUpdate(appContext)
+                }
+            }
+        }
     }
 
     private fun loadCanvasIndex() {

@@ -3013,11 +3013,17 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
                         // Update widgets
                         chromahub.rhythm.app.infrastructure.widget.glance.GlanceWidgetUpdater.updateLyrics(this@MediaPlaybackService, getProcessedLyricTexts(), lyricIndex)
 
+                        val activeTrackLabel = player.currentMediaItem?.mediaMetadata?.let { meta ->
+                            val t = meta.title?.toString().orEmpty()
+                            val a = meta.artist?.toString().orEmpty()
+                            if (t.isNotBlank() && a.isNotBlank()) "$t · $a" else t.ifBlank { a.ifBlank { null } }
+                        }
                         statusBarLyricController?.updateLyric(
                             line = lyricLine,
                             enabled = appSettings.uiPrefs.statusBarTickerEnabled.value,
                             isPlaying = player.isPlaying,
                             hyperOsFocusEnabled = appSettings.hyperOsFocusLyricsEnabled.value,
+                            trackSubtitle = activeTrackLabel,
                         )
                         
                         // Update Bluetooth metadata lyrics
@@ -3359,6 +3365,23 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
         // Update widget with new song info
         updateWidgetFromMediaItem(mediaItem)
         updatePlaybackQuality()
+
+        // Seed BPM telemetry immediately from embedded audio tags (TBPM / BPM / tmpo)
+        val trackUri = mediaItem?.localConfiguration?.uri
+        chromahub.rhythm.app.infrastructure.audio.OxytocinAudioTelemetry.onTrackChanged(transitionMediaId, null)
+        if (trackUri != null) {
+            serviceScope.launch(Dispatchers.IO) {
+                val tagBpm = runCatching {
+                    chromahub.rhythm.app.infrastructure.service.player.automix.TagBpmReader
+                        .readFromUri(applicationContext, trackUri)
+                        .bpm
+                }.getOrNull()
+                if (tagBpm != null && tagBpm in 58f..210f) {
+                    chromahub.rhythm.app.infrastructure.audio.OxytocinAudioTelemetry
+                        .onTrackChanged(transitionMediaId, tagBpm)
+                }
+            }
+        }
 
         lastHandledControllerTransitionMediaId = transitionMediaId
     }
@@ -4131,6 +4154,18 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
 
         val appSettings = chromahub.rhythm.app.shared.data.model.AppSettings.getInstance(applicationContext)
         if (!appSettings.sleepTimerNotificationsEnabled.value) {
+            return
+        }
+
+        if (appSettings.liveUpdateSleepTimerEnabled.value) {
+            OxytocinLiveUpdateController.postSleepTimerLiveUpdate(
+                context = applicationContext,
+                channelId = SLEEP_TIMER_CHANNEL_ID,
+                remainingMs = remainingMs,
+                totalMs = totalMs,
+                pauseOnly = pauseOnly,
+                hyperOsFocusEnabled = appSettings.hyperOsFocusLyricsEnabled.value,
+            )
             return
         }
 

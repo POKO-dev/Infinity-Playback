@@ -23,7 +23,7 @@ jobs:
       with:
         java-version: 17
         distribution: 'zulu'
-        cache: gradle
+    - uses: gradle/actions/setup-gradle@v4
 
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
@@ -59,22 +59,33 @@ jobs:
           echo "No KEYSTORE_BASE64 secret found; using Gradle fallback signing."
         fi
 
-    - name: Build Oxytocin (Official Release)
+    - name: Fast Kotlin Compile Check (main / PR)
+      if: ${{ !startsWith(github.ref, 'refs/tags/v') && github.event_name != 'workflow_dispatch' }}
       env:
         APPLE_MUSIC_FALLBACK_TOKEN: ${{ secrets.APPLE_MUSIC_FALLBACK_TOKEN }}
         CI: "true"
-      run: ./gradlew assembleGithubRelease
+      run: ./gradlew compileGithubReleaseKotlin --build-cache
+
+    - name: Build Oxytocin (Official Release)
+      if: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' }}
+      env:
+        APPLE_MUSIC_FALLBACK_TOKEN: ${{ secrets.APPLE_MUSIC_FALLBACK_TOKEN }}
+        CI: "true"
+      run: ./gradlew assembleGithubRelease --build-cache
 
     - name: List built release APKs
+      if: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' }}
       run: ls -lh app/build/outputs/apk/github/release/*.apk
 
     - name: Generate build info
+      if: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' }}
       run: |
         echo "Build completed at: $(date)" > build_info.txt
         echo "Commit: ${{ github.sha }}" >> build_info.txt
         echo "Ref: ${{ github.ref }}" >> build_info.txt
 
     - name: Upload APK artifacts
+      if: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' }}
       uses: actions/upload-artifact@v7
       with:
         name: oxytocin-release-apk
@@ -101,11 +112,11 @@ jobs:
         - **Universal installer:** `Oxytocin-*-githubRelease.apk`
 
         ### What's New in {tag}
-        - **Fixed HDR Gradient Crash:** Resolved the `All colors must be in the same ColorSpace!` crash on HDR and wide-gamut displays (`Android 15–17`) by keeping every gradient transparency stop in the exact same `ColorSpace` as its HDR highlight stop
-        - **Curved-Shoulder Enhanced Textures Polish:** Replaced straight flat cutoffs and arc cap ends with continuous outline-wrapping glass highlights that curve smoothly around the bottom dock, mini-player, and circular Search button, dissolving cleanly before reaching vertical edges — paired with distinct, restrained architectural treatments for cards, sheets, and segmented rails (Enhanced Textures remains off by default)
-        - **Fixed Transport Icon Halos & Synced Dock Icons:** Eliminated the double-alpha two-tone halo on `Play`, `Pause`, `Skip Next`, and `Skip Previous` across the mini-player and Now Playing screen, and synced the bottom dock (`Home`, `Library`, `Search`), 3-bar menu, and speech-bubble `Lyrics` icons to the upgraded custom vector family
-        - **Word-by-Word Lyrics Fixes & Seamless Header:** Fixed programmatic auto-scroll falsely triggering browse-mode bright flashes on surrounding lines, normalized word timestamps monotonically so words always highlight strictly left-to-right, fixed missing spaces before opening quotes, and replaced the hard dark header cutoff band with smooth per-line viewport edge fading
-        - **Live Frosted Player Quick-Actions Sheet:** Replaced the opaque dark player pop-up menu with a live-blurred frosted glass sheet dynamically tinted to the current artwork, complete with sleek frosted squircle tiles
+        - **Real Android 16/17 Live Updates & HyperOS Super Island:** Wired true `PromotedOngoing` live notifications (`POST_PROMOTED_NOTIFICATIONS`, `shortCriticalText`, and `ProgressStyle`) for live synced lyrics pills, ticking sleep timer countdowns with `+10 min` and `Cancel` actions, and live bulk offline download progress — plus a one-tap permission helper and clean toggles in System & HyperOS
+        - **Accurate BPM Detection & Banding-Free Ambient Glow:** Seeded tracks directly from embedded BPM tags with refined kick/snare onset detection and octave disambiguation (removing the synthetic fallback strobe), and upgraded header glows to a float AGSL shader with triangular-PDF dithering and smooth HDR luminance output
+        - **Anchored Library Actions, Custom Text & Immersive Artwork:** Replaced shifting per-tab header buttons with one anchored frosted expandable pill, added optional toggles (off by default) to hide the Library title, counts, or playtime, and added an optional immersive extended artwork mode with smart artwork-matched color blending and flash-free animated covers
+        - **Dramatic HDR Revamp & Two-Preset Settings:** Recalibrated HDR specular, UI, and backdrop curves so HDR stands apart clearly from SDR in both default and Enhanced Textures modes, added `Best Settings` and `I Want to Choose` presets, and tucked granular HDR & 12-bit controls under an expandable `Advanced HDR Settings` drawer
+        - **Faster Leaner Releases:** Upgraded CI build caching and trimmed unused emulator ABI splits so official updates build only `arm64-v8a` and universal APKs in a single pass
         """
         open("release_notes.md", "w").write("\n".join(line[8:] if line.startswith("        ") else line for line in notes.splitlines()) + "\n")
         PY

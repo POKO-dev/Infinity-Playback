@@ -146,7 +146,7 @@ private val SUPPORTED_OXY_ICONS = setOf(
     "close", "clear", "check", "check_circle", "add", "add_circle", "remove", "remove_circle_outline",
     "refresh", "autorenew", "sync", "sync_alt", "sync_disabled", "restart_alt", "restore",
     "restore_from_trash", "compare_arrows", "swap_horiz", "rotate_right",
-    "more_vert", "more_horiz", "menu", "drag_handle", "reorder", "unfold_less", "unfold_more",
+    "more_vert", "more_horiz", "menu", "drag_handle", "reorder", "unfold_less", "unfold_more", "library_actions",
     // Dock, Layout & View Controls
     "dock_to_bottom", "dock_to_left", "dock_to_right", "fullscreen", "zoom_out_map",
     "tab", "view_carousel", "view_column", "grid_on", "grid_view", "view_list", "view_agenda", "list", "apps",
@@ -509,6 +509,16 @@ private fun DrawScope.drawOxytocinNavAndChrome(
                 drawCircle(tint, r, Offset(w * 0.24f, cy))
                 drawCircle(tint, r, Offset(cx, cy))
                 drawCircle(tint, r, Offset(w * 0.76f, cy))
+            }
+
+            "library_actions" -> {
+                // Sculpted 4-node rounded diamond-grid trigger that rotates smoothly into an X when expanded
+                val r = m * 0.105f
+                val d = m * 0.205f
+                drawCircle(tint, r, Offset(cx - d, cy - d))
+                drawCircle(tint, r, Offset(cx + d, cy - d))
+                drawCircle(tint, r, Offset(cx - d, cy + d))
+                drawCircle(tint, r, Offset(cx + d, cy + d))
             }
 
             "menu" -> {

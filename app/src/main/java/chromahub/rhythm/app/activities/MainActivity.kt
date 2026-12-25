@@ -243,7 +243,7 @@ class MainActivity : AppCompatActivity() {
                             android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT
                     }
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-                        val targetHeadroom = if (experimentalHdrEnabled) hdrPeakHeadroom.coerceIn(1.2f, 3.0f) else 1.0f
+                        val targetHeadroom = if (experimentalHdrEnabled) hdrPeakHeadroom.coerceIn(1.2f, 3.5f) else 1.0f
                         val lp = window.attributes
                         lp.desiredHdrHeadroom = targetHeadroom
                         window.attributes = lp

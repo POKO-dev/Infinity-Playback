@@ -27,19 +27,26 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import chromahub.rhythm.app.infrastructure.service.OxytocinLiveUpdateController
 import chromahub.rhythm.app.shared.data.model.AppSettings
 import chromahub.rhythm.app.shared.presentation.components.common.CollapsibleHeaderScreen
-import chromahub.rhythm.app.ui.LocalMiniPlayerPadding
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityAmbientHeaderGlow
@@ -52,11 +59,11 @@ import chromahub.rhythm.app.shared.presentation.infinity.InfinitySectionCard
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySwitch
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.presentation.infinity.performInfinityHaptic
+import chromahub.rhythm.app.ui.LocalMiniPlayerPadding
 
 /**
- * Pure Infinity UI Settings screen for HyperOS / Xiaomi system enhancements
- * (Super Island focus lyrics, keep-alive after swiping away, Autostart shortcut,
- * and 120Hz display refresh preference) with safe fallbacks on all Android devices.
+ * Pure Infinity UI Settings screen for Android 16/17 Live Updates, HyperOS Super Island,
+ * background keep-alive, Autostart shortcut, and 120Hz display refresh preference.
  */
 @Composable
 fun HyperOsSettingsScreen(onBackClick: () -> Unit) {
@@ -67,8 +74,26 @@ fun HyperOsSettingsScreen(onBackClick: () -> Unit) {
 
     val stopOnClose by appSettings.stopPlaybackOnAppClose.collectAsState()
     val statusBarTicker by appSettings.uiPrefs.statusBarTickerEnabled.collectAsState()
+    val liveSleepTimer by appSettings.liveUpdateSleepTimerEnabled.collectAsState()
+    val liveOfflineDownload by appSettings.liveUpdateOfflineDownloadEnabled.collectAsState()
     val hyperOsFocus by appSettings.hyperOsFocusLyricsEnabled.collectAsState()
     val highRefreshHint by appSettings.highRefreshRateHint.collectAsState()
+
+    val promoSupported = remember { OxytocinLiveUpdateController.isPromotionSupported() }
+    var promoGranted by remember {
+        mutableStateOf(OxytocinLiveUpdateController.canPostPromotedNotifications(context))
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                promoGranted = OxytocinLiveUpdateController.canPostPromotedNotifications(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val keepPlayingAfterSwipe = !stopOnClose
 
@@ -102,7 +127,7 @@ fun HyperOsSettingsScreen(onBackClick: () -> Unit) {
         InfinityAmbientHeaderGlow(
             modifier = Modifier.fillMaxWidth(),
             depth = 220.dp,
-            peakAlpha = 0.20f,
+            peakAlpha = 0.22f,
         )
 
         CollapsibleHeaderScreen(
@@ -166,14 +191,73 @@ fun HyperOsSettingsScreen(onBackClick: () -> Unit) {
 
                 item {
                     InfinitySectionCard(
-                        title = "Super Island & Live Lyrics",
-                        subtitle = "Opt-in bridges for Xiaomi HyperOS, Flyme and Android 16+",
+                        title = "Super Island & Live Updates",
+                        subtitle = if (promoSupported) {
+                            if (promoGranted) "Android 16/17 Live Updates active · bridges natively to HyperOS Super Island"
+                            else "Grant Live Updates permission so pills pin directly into Super Island"
+                        } else {
+                            "Opt-in live status-bar pills for Xiaomi HyperOS, Flyme & Android 16+"
+                        },
                         contentPadding = PaddingValues(16.dp),
                     ) {
+                        if (promoSupported) {
+                            if (promoGranted) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(Color(0xFF4ADE80).copy(alpha = 0.14f))
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = MaterialSymbolIcon("check_circle", filled = true),
+                                        contentDescription = null,
+                                        tint = Color(0xFF4ADE80),
+                                    )
+                                    Text(
+                                        text = "Live Updates Permission Granted",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = palette.foreground,
+                                    )
+                                }
+                            } else {
+                                InfinityPillButton(
+                                    onClick = {
+                                        performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
+                                        runCatching {
+                                            context.startActivity(
+                                                OxytocinLiveUpdateController.createPromotedPermissionIntent(context)
+                                            )
+                                        }
+                                    },
+                                    tone = InfinityButtonTone.PRIMARY,
+                                    size = InfinityButtonSize.MD,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Icon(
+                                        imageVector = MaterialSymbolIcon("notifications", filled = true),
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "Grant Live Updates Permission",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color.White,
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(14.dp))
+                        }
+
                         HyperOsToggleRow(
                             icon = MaterialSymbolIcon("subtitles", filled = statusBarTicker),
-                            title = "Status-Bar Lyric Ticker",
-                            subtitle = "Broadcast current lyric line via status-bar ticker flags",
+                            title = "Live Synced Lyrics Pill",
+                            subtitle = "Show the active lyric line & artwork pill; tap to open Now Playing",
                             checked = statusBarTicker,
                             onCheckedChange = { enabled ->
                                 performInfinityHaptic(view, InfinityHapticKind.TICK)
@@ -181,19 +265,38 @@ fun HyperOsSettingsScreen(onBackClick: () -> Unit) {
                             },
                         )
 
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(0.75.dp)
-                                .background(palette.borderSubtle),
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        HyperOsToggleRow(
+                            icon = MaterialSymbolIcon("timer", filled = liveSleepTimer),
+                            title = "Live Sleep Timer Pill",
+                            subtitle = "Ticking countdown bar with quick +10 min and Cancel actions",
+                            checked = liveSleepTimer,
+                            onCheckedChange = { enabled ->
+                                performInfinityHaptic(view, InfinityHapticKind.TICK)
+                                appSettings.setLiveUpdateSleepTimerEnabled(enabled)
+                            },
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        HyperOsToggleRow(
+                            icon = MaterialSymbolIcon("download", filled = liveOfflineDownload),
+                            title = "Offline Download Progress Pill",
+                            subtitle = "Live progress bar & X / Y count while caching covers and lyrics",
+                            checked = liveOfflineDownload,
+                            onCheckedChange = { enabled ->
+                                performInfinityHaptic(view, InfinityHapticKind.TICK)
+                                appSettings.setLiveUpdateOfflineDownloadEnabled(enabled)
+                            },
+                        )
+
+                        Spacer(modifier = Modifier.height(14.dp))
 
                         HyperOsToggleRow(
                             icon = MaterialSymbolIcon("dynamic_feed", filled = hyperOsFocus),
-                            title = "HyperOS Focus Lyrics",
-                            subtitle = "Attach opt-in miui.focus.param extras for Super Island",
+                            title = "HyperOS Focus Bridge",
+                            subtitle = "Also attach miui.focus metadata for older HyperOS builds",
                             checked = hyperOsFocus,
                             onCheckedChange = { enabled ->
                                 performInfinityHaptic(view, InfinityHapticKind.TICK)

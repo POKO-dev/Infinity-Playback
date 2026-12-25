@@ -72,6 +72,7 @@ import chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTextureTarget
+import chromahub.rhythm.app.shared.presentation.infinity.toOxytocinHdrColor
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinIcons
 import chromahub.rhythm.app.shared.presentation.infinity.infinityPress
@@ -442,10 +443,21 @@ fun InfinityMiniPlayer(
         val cardShape = RoundedCornerShape(28.dp)
         val bpmPulse by rememberBpmGlowPulse(isPlaying = isPlaying)
         val ambientColors = rememberLivingAmbientPalette(song?.artworkUri)
-        val glowColor = if (song?.artworkUri != null) ambientColors.accent else palette.accent
-        val glowAlpha = if (isPlaying) (0.10f + bpmPulse * 0.58f) else 0.04f
+        val hdr = chromahub.rhythm.app.shared.presentation.infinity.LocalOxytocinHdrConfig.current
+        val rawGlowColor = if (song?.artworkUri != null) ambientColors.accent else palette.accent
+        val glowColor = if (hdr.uiHdrActive) {
+            rawGlowColor.toOxytocinHdrColor(gain = hdr.uiAccentHdrGain, config = hdr)
+        } else {
+            rawGlowColor
+        }
+        val glowSeam = if (hdr.uiHdrActive) {
+            ambientColors.seamRight.toOxytocinHdrColor(gain = hdr.uiAccentHdrGain * 0.9f, config = hdr)
+        } else {
+            ambientColors.seamRight
+        }
+        val glowAlpha = if (isPlaying) (0.10f + bpmPulse * 0.62f) else 0.04f
         Box(modifier = cardModifier) {
-            // Soft feathered radial ambient aura behind the mini-player (no hard rectangle edge)
+            // Soft feathered radial ambient aura behind the mini-player (ColorSpace-safe HDR fade)
             androidx.compose.foundation.Canvas(
                 modifier = Modifier
                     .matchParentSize()
@@ -461,8 +473,8 @@ fun InfinityMiniPlayer(
                 drawOval(
                     brush = androidx.compose.ui.graphics.Brush.radialGradient(
                         0.0f to glowColor.copy(alpha = 0.85f),
-                        0.45f to ambientColors.seamRight.copy(alpha = 0.36f),
-                        1.0f to Color.Transparent,
+                        0.45f to glowSeam.copy(alpha = 0.36f),
+                        1.0f to glowColor.copy(alpha = 0f),
                         center = androidx.compose.ui.geometry.Offset(cx, cy),
                         radius = maxOf(rx, ry),
                     ),

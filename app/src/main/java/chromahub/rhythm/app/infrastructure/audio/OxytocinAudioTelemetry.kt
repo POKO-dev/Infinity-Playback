@@ -405,8 +405,8 @@ object OxytocinAudioTelemetry {
         if (frames <= 0) return
 
         val nowMs = SystemClock.elapsedRealtime()
-        val dtSub = 1.0 - exp(-2.0 * PI * 130.0 / sampleRate)
-        val dtPunch = 1.0 - exp(-2.0 * PI * 380.0 / sampleRate)
+        val dtSub = 1.0 - exp(-2.0 * PI * 140.0 / sampleRate)
+        val dtPunch = 1.0 - exp(-2.0 * PI * 450.0 / sampleRate)
         val dtVocal = 1.0 - exp(-2.0 * PI * 1800.0 / sampleRate)
         val dtAir = 1.0 - exp(-2.0 * PI * 4500.0 / sampleRate)
 
@@ -500,16 +500,14 @@ object OxytocinAudioTelemetry {
                 }
             }
 
-            // Log-compressed positive spectral flux for crisp BPM onset detection
-            val logSub = ln(1.0 + 40.0 * rmsSub)
-            val logPunch = ln(1.0 + 48.0 * rmsPunch)
-            val logVocal = ln(1.0 + 52.0 * rmsVocal)
-            val flux = max(0.0, logSub - prevLogSub) * 0.52 +
-                max(0.0, logPunch - prevLogPunch) * 0.32 +
-                max(0.0, logVocal - prevLogVocal) * 0.16
+            // Kick/snare-focused log-compressed positive spectral flux (ignores vocal/pad wash)
+            val logSub = ln(1.0 + 44.0 * rmsSub)
+            val logPunch = ln(1.0 + 46.0 * rmsPunch)
+            val flux = max(0.0, logSub - prevLogSub) * 0.72 +
+                max(0.0, logPunch - prevLogPunch) * 0.28
             prevLogSub = logSub
             prevLogPunch = logPunch
-            prevLogVocal = logVocal
+            prevLogVocal = ln(1.0 + 40.0 * rmsVocal)
 
             fluxAccum += flux
             fluxAccumCount++
@@ -522,25 +520,36 @@ object OxytocinAudioTelemetry {
                 fluxAccumCount = 0
                 lastOnsetSampleMs = nowMs
 
-                fluxAvg = fluxAvg * 0.88 + frameFlux * 0.12
+                fluxAvg = fluxAvg * 0.87 + frameFlux * 0.13
+                var medianFlux = fluxAvg.toFloat()
+                if (onsetFilled >= 12) {
+                    val sampleN = min(onsetFilled, 24)
+                    val sorted = FloatArray(sampleN)
+                    for (k in 0 until sampleN) {
+                        sorted[k] = onsetRing[(onsetWriteIdx - 1 - k + ONSET_RING_SIZE) % ONSET_RING_SIZE]
+                    }
+                    sorted.sort()
+                    medianFlux = sorted[sampleN / 2]
+                }
+                val adaptiveThresh = max(0.015f, max(fluxAvg.toFloat() * 1.24f, medianFlux * 1.55f))
                 val sinceBeat = nowMs - lastBeatMs
-                if (frameFlux > 0.014f && frameFlux > fluxAvg * 1.26f && sinceBeat >= 250L) {
-                    if (lastBeatMs > 0L && sinceBeat in 280L..1200L) {
+                if (frameFlux > adaptiveThresh && sinceBeat >= 240L) {
+                    if (lastBeatMs > 0L && sinceBeat in 260L..1200L) {
                         ioiRing[ioiIdx] = sinceBeat
                         ioiIdx = (ioiIdx + 1) % ioiRing.size
                         if (ioiCount < ioiRing.size) ioiCount++
-                        if (ioiCount >= 3 && !bpmSeeded && bpmConfidence < 0.20f) {
+                        if (ioiCount >= 4 && !bpmSeeded && bpmConfidence < 0.22f) {
                             var sumIoi = 0L
                             for (i in 0 until ioiCount) sumIoi += ioiRing[i]
-                            val warmBpm = (60_000f / (sumIoi.toFloat() / ioiCount)).coerceIn(68f, 176f)
+                            val warmBpm = (60_000f / (sumIoi.toFloat() / ioiCount)).coerceIn(60f, 195f)
                             estimatedBpm = if (estimatedBpm <= 0f) warmBpm else estimatedBpm * 0.55f + warmBpm * 0.45f
-                            bpmConfidence = max(bpmConfidence, 0.22f)
+                            bpmConfidence = max(bpmConfidence, 0.24f)
                         }
                     }
                     lastBeatMs = nowMs
-                    beatPulse = (0.74f + (frameFlux / (fluxAvg.toFloat() + 0.008f) - 1.1f) * 0.26f).coerceIn(0.62f, 1f)
+                    beatPulse = (0.78f + (frameFlux / (adaptiveThresh + 0.006f) - 1.0f) * 0.22f).coerceIn(0.68f, 1f)
                 } else {
-                    beatPulse = (beatPulse * 0.84f).coerceAtLeast(0f)
+                    beatPulse = (beatPulse * 0.85f).coerceAtLeast(0f)
                 }
             } else {
                 beatPulse = (beatPulse * 0.93f).coerceAtLeast(0f)
@@ -1005,8 +1014,8 @@ object OxytocinAudioTelemetry {
         }
         if (variance < 1e-6) return
 
-        val minLag = (ONSET_HZ * 60.0 / 176.0).roundToInt().coerceAtLeast(10)
-        val maxLag = (ONSET_HZ * 60.0 / 68.0).roundToInt().coerceAtMost(n / 2 - 1)
+        val minLag = (ONSET_HZ * 60.0 / 195.0).roundToInt().coerceAtLeast(8)
+        val maxLag = (ONSET_HZ * 60.0 / 60.0).roundToInt().coerceAtMost(n / 2 - 1)
         if (maxLag <= minLag) return
 
         fun normCorr(lag: Int): Double {
@@ -1026,20 +1035,21 @@ object OxytocinAudioTelemetry {
         var bestIdx = -1; var bestScore = -1.0; var sumScore = 0.0
         for (lag in minLag..maxLag) {
             val bpm = (ONSET_HZ * 60.0) / lag
-            val combined = normCorr(lag) * 0.62 + normCorr(lag * 2) * 0.24 + normCorr((lag / 2).coerceAtLeast(1)) * 0.14
-            val octDist = ln(bpm / 118.0) / ln(2.0)
-            val prior = exp(-(octDist * octDist) / (2.0 * 0.62 * 0.62))
-            val score = combined * (0.68 + 0.32 * prior)
+            val combined = normCorr(lag) * 0.60 + normCorr(lag * 2) * 0.25 + normCorr((lag / 2).coerceAtLeast(1)) * 0.15
+            val octDist = ln(bpm / 120.0) / ln(2.0)
+            val octaveBoost = if (bpm in 82.0..164.0) 1.0 else 0.88
+            val prior = exp(-(octDist * octDist) / (2.0 * 0.65 * 0.65)) * octaveBoost
+            val score = combined * (0.64 + 0.36 * prior)
             val idx = lag - minLag
             rawScores[idx] = score
             sumScore += score
             if (score > bestScore) { bestScore = score; bestIdx = idx }
         }
-        if (bestIdx < 0 || bestScore <= 0.08) return
+        if (bestIdx < 0 || bestScore <= 0.10) return
 
         val avgScore = sumScore / rawScores.size
         val conf = ((bestScore - avgScore) / (bestScore + 1e-4)).toFloat().coerceIn(0f, 1f)
-        if (conf < 0.12f) return
+        if (conf < 0.15f) return
 
         val bestLag = minLag + bestIdx
         val leftS = if (bestIdx > 0) rawScores[bestIdx - 1] else bestScore
@@ -1047,17 +1057,17 @@ object OxytocinAudioTelemetry {
         val denom = leftS - 2.0 * bestScore + rightS
         val shift = if (abs(denom) > 1e-6) (0.5 * (leftS - rightS) / denom).coerceIn(-0.48, 0.48) else 0.0
         val refinedLag = (bestLag + shift).coerceAtLeast(minLag.toDouble())
-        val detectedBpm = ((ONSET_HZ * 60.0) / refinedLag).toFloat().coerceIn(68f, 176f)
+        val detectedBpm = ((ONSET_HZ * 60.0) / refinedLag).toFloat().coerceIn(60f, 195f)
 
         if (estimatedBpm <= 0f || (!bpmSeeded && bpmConfidence < 0.28f)) {
             estimatedBpm = detectedBpm
             bpmConfidence = conf
         } else {
-            val blend = if (conf > 0.50f) 0.28f else 0.16f
+            val blend = if (conf > 0.50f) 0.28f else 0.15f
             val ratio = detectedBpm / estimatedBpm
             val candidate = when {
                 ratio in 1.88f..2.12f && estimatedBpm in 68f..104f -> estimatedBpm
-                ratio in 0.47f..0.53f && estimatedBpm in 118f..176f -> estimatedBpm
+                ratio in 0.47f..0.53f && estimatedBpm in 118f..195f -> estimatedBpm
                 else -> detectedBpm
             }
             estimatedBpm = estimatedBpm * (1f - blend) + candidate * blend
@@ -1121,21 +1131,28 @@ fun rememberBpmGlowPulse(isPlaying: Boolean): State<Float> {
             val useClockFallback = (nowNs - lastPcmActiveNs) > 350_000_000L
 
             val target = if (!useClockFallback) {
-                val transient = snap.beatPulse.coerceIn(0f, 1f).toDouble().pow(0.68).toFloat()
-                val energyLift = (snap.overallEnergy * 0.20f).coerceIn(0f, 0.16f)
-                (0.06f + transient * 0.86f + energyLift).coerceIn(0.06f, 1f)
+                val transient = snap.beatPulse.coerceIn(0f, 1f).toDouble().pow(0.62).toFloat()
+                val energyLift = (snap.overallEnergy * 0.18f).coerceIn(0f, 0.16f)
+                (0.05f + transient * 0.89f + energyLift).coerceIn(0.05f, 1f)
             } else {
-                val bpm = snap.estimatedBpm.takeIf { it in 68f..176f } ?: 118f
-                phase = (phase + dtSec * (bpm / 60.0)) % 1.0
-                val wave = if (phase < 0.07) {
-                    (phase / 0.07).toFloat()
+                val realBpm = snap.estimatedBpm.takeIf { it in 60f..195f }
+                if (realBpm != null) {
+                    phase = (phase + dtSec * (realBpm / 60.0)) % 1.0
+                    val wave = if (phase < 0.065) {
+                        (phase / 0.065).toFloat()
+                    } else {
+                        exp(-(phase - 0.065) * 5.6).toFloat()
+                    }
+                    (0.05f + wave * 0.86f).coerceIn(0.05f, 1f)
                 } else {
-                    exp(-(phase - 0.07) * 5.2).toFloat()
+                    // Calm breathing aura when audio offload bypasses PCM and track has no BPM yet
+                    phase = (phase + dtSec * 0.34) % 1.0
+                    val breathe = 0.5f + 0.5f * kotlin.math.sin(phase * 2.0 * PI).toFloat()
+                    0.08f + breathe * 0.20f
                 }
-                (0.06f + wave * 0.88f).coerceIn(0.06f, 1f)
             }
 
-            val lerpRate = if (target > smoothed) 0.55f else 0.18f
+            val lerpRate = if (target > smoothed) 0.68f else 0.14f
             smoothed += (target - smoothed) * lerpRate
             pulseState.floatValue = smoothed.coerceIn(0f, 1f)
         }

@@ -227,6 +227,7 @@ fun LabsSettingsScreen(
     val statusBarTickerEnabled by uiPrefs.statusBarTickerEnabled.collectAsState()
     val stallMonitorEnabled by appSettings.mainThreadStallMonitorEnabled.collectAsState()
     val experimentalHdrEnabled by appSettings.experimentalHdrEnabled.collectAsState()
+    val hdrPresetMode by appSettings.hdrPresetMode.collectAsState()
     val hdrScope by appSettings.hdrScope.collectAsState()
     val hdrPeakHeadroom by appSettings.hdrPeakHeadroom.collectAsState()
     val hdrToneMapping by appSettings.hdrToneMapping.collectAsState()
@@ -236,6 +237,7 @@ fun LabsSettingsScreen(
     val twelveBitColorGamut by appSettings.twelveBitColorGamut.collectAsState()
     val twelveBitDithering by appSettings.twelveBitDithering.collectAsState()
     val displayHdrInfo = remember(context) { inspectDisplayHdrCapabilities(context) }
+    var showAdvancedHdr by remember { mutableStateOf(hdrPresetMode == "CUSTOM") }
     val playlistSyncUri by appSettings.playlistSyncUri.collectAsState()
 
     val listenBrainzToken by streamingPrefs.listenBrainzToken.collectAsState()
@@ -306,9 +308,12 @@ fun LabsSettingsScreen(
                 )
             )
             if (experimentalHdrEnabled) {
-                add(SettingGroup(title = "HDR Scope", items = emptyList()))
-                add(SettingGroup(title = "Advanced HDR", items = emptyList()))
-                add(SettingGroup(title = "12-Bit Color Pipeline", items = emptyList()))
+                add(SettingGroup(title = "HDR Presets", items = emptyList()))
+                if (showAdvancedHdr) {
+                    add(SettingGroup(title = "HDR Scope", items = emptyList()))
+                    add(SettingGroup(title = "Advanced HDR", items = emptyList()))
+                    add(SettingGroup(title = "12-Bit Color Pipeline", items = emptyList()))
+                }
             }
             add(
                 SettingGroup(
@@ -590,6 +595,70 @@ fun LabsSettingsScreen(
                 Spacer(modifier = Modifier.height(24.dp))
 
                 val materialItems = when (group.title) {
+                    "HDR Presets" -> listOf(
+                        Material3SettingsItem(
+                            icon = MaterialSymbolIcon("auto_awesome", filled = true),
+                            title = { Text("HDR Profile") },
+                            description = {
+                                Column {
+                                    Text(
+                                        text = if (hdrPresetMode == "BEST") {
+                                            "Auto-tuned for your display: full HDR scope, vivid highlight curve, 12-bit Display P3 + dithering"
+                                        } else {
+                                            "Manual control over headroom, tone mapping, scope, and 12-bit pipeline"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    ExpressiveButtonGroup(
+                                        items = listOf("Best Settings", "I Want to Choose"),
+                                        selectedIndex = if (hdrPresetMode == "CUSTOM") 1 else 0,
+                                        onItemClick = { index ->
+                                            HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                            if (index == 0) {
+                                                appSettings.applyBestHdrPreset(displayHdrInfo.hdrSdrRatio)
+                                            } else {
+                                                appSettings.setHdrPresetMode("CUSTOM")
+                                                showAdvancedHdr = true
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    chromahub.rhythm.app.shared.presentation.infinity.InfinityPillButton(
+                                        onClick = {
+                                            HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                            showAdvancedHdr = !showAdvancedHdr
+                                        },
+                                        tone = chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonTone.SURFACE,
+                                        size = chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonSize.MD,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Icon(
+                                            imageVector = MaterialSymbolIcon("tune", filled = true),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = if (showAdvancedHdr) "Hide Advanced HDR Settings" else "Advanced HDR Settings",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Icon(
+                                            imageVector = MaterialSymbolIcon(if (showAdvancedHdr) "expand_less" else "expand_more"),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            },
+                        )
+                    )
+
                     "HDR Scope" -> listOf(
                         Material3SettingsItem(
                             icon = MaterialSymbolIcon("layers", filled = true),
@@ -634,8 +703,11 @@ fun LabsSettingsScreen(
                                     Spacer(modifier = Modifier.height(8.dp))
                                     InfinitySlider(
                                         value = hdrPeakHeadroom,
-                                        onValueChange = { appSettings.setHdrPeakHeadroom(it) },
-                                        valueRange = 1.2f..3.0f,
+                                        onValueChange = {
+                                            appSettings.setHdrPresetMode("CUSTOM")
+                                            appSettings.setHdrPeakHeadroom(it)
+                                        },
+                                        valueRange = 1.2f..3.5f,
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                 }

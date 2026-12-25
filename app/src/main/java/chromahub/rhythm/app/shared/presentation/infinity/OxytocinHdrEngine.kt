@@ -22,10 +22,11 @@ import java.util.Locale
 @Immutable
 data class OxytocinHdrConfig(
     val enabled: Boolean = false,
+    val presetMode: String = "BEST", // "BEST" or "CUSTOM"
     val scope: String = "EVERYTHING", // "UI_ONLY" or "EVERYTHING"
-    val peakHeadroom: Float = 1.85f, // 1.2f..3.0f
-    val toneMapping: String = "NATURAL", // "NATURAL", "CINEMA", "VIVID"
-    val glowIntensity: Float = 0.68f, // 0f..1f
+    val peakHeadroom: Float = 2.35f, // 1.2f..3.5f
+    val toneMapping: String = "VIVID", // "NATURAL", "CINEMA", "VIVID"
+    val glowIntensity: Float = 0.85f, // 0f..1f
     val hdrLyricsAndBadges: Boolean = true,
     val twelveBitEnabled: Boolean = false,
     val colorGamut: String = "DISPLAY_P3", // "DISPLAY_P3", "BT2020", "EXTENDED_SRGB"
@@ -38,34 +39,50 @@ data class OxytocinHdrConfig(
     val contentHdrActive: Boolean get() = enabled && scope == "EVERYTHING"
 
     /**
-     * Optical specular gain (`1.0f..2.35f`) for Enhanced Textures crown bloom & curved bevel rim.
-     * Calibrated conservatively so specular highlights gleam like real glass without neon blowout.
+     * Optical specular gain (`1.0f..2.85f`) for Enhanced Textures curved glass rims.
+     * Calibrated so HDR highlights visibly gleam above SDR without harsh clipping.
      */
     val effectiveSpecularGain: Float
         get() {
             if (!uiHdrActive) return 1f
-            val headroomBudget = (peakHeadroom.coerceIn(1.2f, 3.0f) - 1f)
+            val headroomBudget = (peakHeadroom.coerceIn(1.2f, 3.5f) - 1f)
             val toneScale = when (toneMapping) {
-                "CINEMA" -> 0.52f
-                "VIVID" -> 0.85f
-                else -> 0.68f
+                "CINEMA" -> 0.62f
+                "VIVID" -> 1.05f
+                else -> 0.84f
             }
-            return (1f + headroomBudget * toneScale * glowIntensity.coerceIn(0f, 1f)).coerceIn(1f, 2.35f)
+            return (1f + headroomBudget * toneScale * glowIntensity.coerceIn(0f, 1f)).coerceIn(1f, 2.85f)
         }
 
     /**
-     * Subtle backdrop gain (`1.0f..1.45f`) applied to living ambient shaders when scope is `EVERYTHING`.
+     * Luminous HDR backdrop gain (`1.0f..1.85f`) applied to float AGSL backdrops & aurora header glow.
      */
     val backdropHdrGain: Float
         get() {
             if (!contentHdrActive) return 1f
-            val headroomBudget = (peakHeadroom.coerceIn(1.2f, 3.0f) - 1f)
+            val headroomBudget = (peakHeadroom.coerceIn(1.2f, 3.5f) - 1f)
             val toneScale = when (toneMapping) {
-                "CINEMA" -> 0.16f
-                "VIVID" -> 0.28f
-                else -> 0.21f
+                "CINEMA" -> 0.24f
+                "VIVID" -> 0.42f
+                else -> 0.32f
             }
-            return (1f + headroomBudget * toneScale).coerceIn(1f, 1.45f)
+            return (1f + headroomBudget * toneScale).coerceIn(1f, 1.85f)
+        }
+
+    /**
+     * Dedicated HDR accent gain (`1.0f..2.25f`) for active lyrics, audio quality emblems,
+     * scrubber fill, and mini-player beat aura even when Enhanced Textures is OFF.
+     */
+    val uiAccentHdrGain: Float
+        get() {
+            if (!uiHdrActive) return 1f
+            val headroomBudget = (peakHeadroom.coerceIn(1.2f, 3.5f) - 1f)
+            val toneScale = when (toneMapping) {
+                "CINEMA" -> 0.36f
+                "VIVID" -> 0.62f
+                else -> 0.48f
+            }
+            return (1f + headroomBudget * toneScale * (0.55f + 0.45f * glowIntensity.coerceIn(0f, 1f))).coerceIn(1f, 2.25f)
         }
 
     /** Tone-mapping curve selector passed into AGSL shaders (`0f = Natural`, `1f = Cinema`, `2f = Vivid`). */

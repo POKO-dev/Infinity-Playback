@@ -184,6 +184,11 @@ fun LibrarySettingsScreen(onBackClick: () -> Unit) {
     val lyricallyApiEnabled by appSettings.lyricallyApiEnabled.collectAsState()
     val autoFetchArtwork by appSettings.autoFetchArtwork.collectAsState()
     val artistArtworkSource by appSettings.artistArtworkSource.collectAsState()
+    val libraryHideHeaderTitle by appSettings.libraryHideHeaderTitle.collectAsState()
+    val libraryHideHeaderCount by appSettings.libraryHideHeaderCount.collectAsState()
+    val libraryHideHeaderPlaytime by appSettings.libraryHideHeaderPlaytime.collectAsState()
+    val libraryHideHeaderAll by appSettings.libraryHideHeaderAll.collectAsState()
+    val libraryImmersiveArtworkEnabled by appSettings.libraryImmersiveArtworkEnabled.collectAsState()
 
     var showLibraryTabOrderBottomSheet by remember { mutableStateOf(false) }
     var showDefaultLibraryTabBottomSheet by remember { mutableStateOf(false) }
@@ -255,6 +260,58 @@ fun LibrarySettingsScreen(onBackClick: () -> Unit) {
                         onToggleChange = { appSettings.setBottomNavIconOnly(it) }
                     )
                 )
+            ),
+            SettingGroup(
+                title = "Library Header & Immersion",
+                items = buildList {
+                    add(
+                        SettingItem(
+                            MaterialSymbolIcon("wallpaper", filled = libraryImmersiveArtworkEnabled),
+                            "Immersive Extended Artwork",
+                            "Pull header cover art deeper with smart artwork-matched colors instead of a dark cutoff",
+                            toggleState = libraryImmersiveArtworkEnabled,
+                            onToggleChange = { appSettings.setLibraryImmersiveArtworkEnabled(it) }
+                        )
+                    )
+                    add(
+                        SettingItem(
+                            MaterialSymbolIcon("visibility_off", filled = libraryHideHeaderAll),
+                            "Hide All Header Text",
+                            "Hide title, counts, and playtime for pure artwork immersion (off by default)",
+                            toggleState = libraryHideHeaderAll,
+                            onToggleChange = { appSettings.setLibraryHideHeaderAll(it) }
+                        )
+                    )
+                    if (!libraryHideHeaderAll) {
+                        add(
+                            SettingItem(
+                                MaterialSymbolIcon("text_fields", filled = libraryHideHeaderTitle),
+                                "Hide \"Library\" Title",
+                                "Hide the top header title while keeping counts or actions accessible",
+                                toggleState = libraryHideHeaderTitle,
+                                onToggleChange = { appSettings.setLibraryHideHeaderTitle(it) }
+                            )
+                        )
+                        add(
+                            SettingItem(
+                                MaterialSymbolIcon("format_list_numbered", filled = libraryHideHeaderCount),
+                                "Hide Item Count",
+                                "Hide track, album, artist, and playlist counts from the header",
+                                toggleState = libraryHideHeaderCount,
+                                onToggleChange = { appSettings.setLibraryHideHeaderCount(it) }
+                            )
+                        )
+                        add(
+                            SettingItem(
+                                MaterialSymbolIcon("schedule", filled = libraryHideHeaderPlaytime),
+                                "Hide Total Playtime",
+                                "Hide total library duration (e.g. 62h 27m) from the Songs header",
+                                toggleState = libraryHideHeaderPlaytime,
+                                onToggleChange = { appSettings.setLibraryHideHeaderPlaytime(it) }
+                            )
+                        )
+                    }
+                }
             ),
             SettingGroup(
                 title = context.getString(R.string.settings_library_group_artwork),

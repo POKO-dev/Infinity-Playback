@@ -40,8 +40,8 @@ android {
         
         val overrideVersionCode = project.findProperty("versionCodeOverride")?.toString()?.toIntOrNull()
         val overrideVersionName = project.findProperty("versionNameOverride")?.toString()
-        versionCode = overrideVersionCode ?: 21201
-        versionName = overrideVersionName ?: "2.12.1"
+        versionCode = overrideVersionCode ?: 21300
+        versionName = overrideVersionName ?: "2.13.0"
 
         val overrideReleaseDate = project.findProperty("releaseDateOverride")?.toString()
         buildConfigField("String", "RELEASE_DATE", "\"${overrideReleaseDate ?: "2026-12-25"}\"")
@@ -180,13 +180,13 @@ android {
         }
     }
 
-    // ABI splits: create smaller per-architecture APKs (reduces size by ~5–10 MB each)
+    // ABI splits: ship arm64-v8a + universal only for faster CI builds and lean releases
     splits {
         abi {
             isEnable = true
             reset()
-            include("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
-            isUniversalApk = true // also keep a universal APK for IzzyOnDroid/F-Droid
+            include("arm64-v8a")
+            isUniversalApk = true
         }
     }
 

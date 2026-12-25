@@ -524,14 +524,20 @@ half4 main(float2 fragCoord) {
 
     col *= 1.0 - 0.14 * smoothstep(0.62, 1.0, uv.y);
 
-    // Highlight tone mapping (0 = Natural, 1 = Cinema, 2 = Vivid)
+    // Filmic HDR tone mapping preserving deep OLED blacks while lifting peaks cleanly above 1.0
     if (toneMode > 0.5 && toneMode < 1.5) {
-        col = pow(max(col, float3(0.0)), float3(1.12));
+        col = pow(max(col, float3(0.0)), float3(1.16));
     } else if (toneMode >= 1.5) {
         float luma = dot(col, float3(0.2126, 0.7152, 0.0722));
-        col = mix(float3(luma), col, 1.18);
+        col = mix(float3(luma), col, 1.24);
+        col = pow(max(col, float3(0.0)), float3(1.06));
     }
-    col = max(col, float3(0.0)) * max(hdrGain, 1.0);
+    if (hdrGain > 1.005) {
+        float lumaPre = dot(col, float3(0.2126, 0.7152, 0.0722));
+        float shadowMask = smoothstep(0.04, 0.42, lumaPre);
+        float dynamicGain = mix(1.0, hdrGain, 0.35 + 0.65 * shadowMask);
+        col = max(col, float3(0.0)) * dynamicGain;
+    }
 
     // Triangular-PDF dithering for banding-free 10-bit & 12-bit OLED gradients
     float g1 = fract(sin(dot(fragCoord, float2(12.9898, 78.233))) * 43758.5453);
