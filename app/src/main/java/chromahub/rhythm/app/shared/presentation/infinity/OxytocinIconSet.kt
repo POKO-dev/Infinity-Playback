@@ -611,7 +611,7 @@ fun renderOxytocinSymbol(
                 drawLine(tint, Offset(w * 0.22f, h * 0.26f), Offset(w * 0.78f, h * 0.26f), sw, StrokeCap.Round)
                 drawLine(tint, Offset(w * 0.39f, h * 0.17f), Offset(w * 0.61f, h * 0.17f), sw, StrokeCap.Round)
                 val bin = Path().apply {
-                    addRoundRect(RoundRect(Rect(w * 0.26f, h * 0.32f, w * 0.74f, h * 0.84f), bottomLeftCornerRadius = CornerRadius(w * 0.10f), bottomRightCornerRadius = CornerRadius(w * 0.10f)))
+                    addRoundRect(RoundRect(left = w * 0.26f, top = h * 0.32f, right = w * 0.74f, bottom = h * 0.84f, bottomLeftCornerRadius = CornerRadius(w * 0.10f), bottomRightCornerRadius = CornerRadius(w * 0.10f)))
                 }
                 drawPath(bin, color = tint, style = thin)
                 drawLine(tint, Offset(w * 0.42f, h * 0.46f), Offset(w * 0.42f, h * 0.70f), sw * 0.78f, StrokeCap.Round)

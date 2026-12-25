@@ -705,6 +705,7 @@ fun AlbumDetailScreen(
                                     .padding(horizontal = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
+                                val albumPalette = InfinityTokens.palette()
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
