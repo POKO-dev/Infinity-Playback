@@ -429,52 +429,53 @@ fun ArtistCollapsibleHeaderScreen(
                     )
 
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val headerPalette = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette()
                         androidx.compose.material3.Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer
+                            shape = RoundedCornerShape(999.dp),
+                            color = headerPalette.fillControl
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
                                     imageVector = chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons.Album,
                                     contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                    modifier = Modifier.size(15.dp),
+                                    tint = headerPalette.foreground.copy(alpha = 0.88f)
                                 )
                                 Text(
                                     text = "$artistAlbumsCount albums",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = headerPalette.foreground,
                                     fontWeight = FontWeight.Medium
                                 )
                             }
                         }
 
                         androidx.compose.material3.Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer
+                            shape = RoundedCornerShape(999.dp),
+                            color = headerPalette.fillControl
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
                                     imageVector = chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons.Music.Song,
                                     contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer
+                                    modifier = Modifier.size(15.dp),
+                                    tint = headerPalette.foreground.copy(alpha = 0.88f)
                                 )
                                 Text(
                                     text = "$artistSongsCount songs",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = headerPalette.foreground,
                                     fontWeight = FontWeight.Medium
                                 )
                             }

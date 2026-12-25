@@ -41,7 +41,7 @@ fun Modifier.infinitySurfaceModifier(
     blurEnabled: Boolean = LocalInfinityBlurEnabled.current,
     clarity: Float = LocalInfinityClarity.current,
     customTint: Color? = null,
-    borderWidth: Dp = 0.5.dp,
+    borderWidth: Dp = 0.dp,
     strongBorder: Boolean = false,
 ): Modifier {
     val palette = InfinityTokens.palette(clarity = clarity)
@@ -107,7 +107,7 @@ fun InfinitySurface(
     clarity: Float = LocalInfinityClarity.current,
     customTint: Color? = null,
     contentColor: Color? = null,
-    borderWidth: Dp = 0.5.dp,
+    borderWidth: Dp = 0.dp,
     strongBorder: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {

@@ -285,7 +285,7 @@ fun AutoEQProfileSelector(
                             animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
                             label = "chipCornerRadius"
                         )
-                        FilterChip(
+                        chromahub.rhythm.app.shared.presentation.components.common.ExpressiveFilterChip(
                             selected = isSelected,
                             onClick = { selectedBrand = null },
                             label = { Text(stringResource(R.string.autoeqprofileselector_all)) },
@@ -316,7 +316,7 @@ fun AutoEQProfileSelector(
                             animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
                             label = "chipCornerRadius"
                         )
-                        FilterChip(
+                        chromahub.rhythm.app.shared.presentation.components.common.ExpressiveFilterChip(
                             selected = isSelected,
                             onClick = { selectedBrand = brand },
                             label = { Text(brand) },
@@ -366,7 +366,7 @@ fun AutoEQProfileSelector(
                             animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
                             label = "chipCornerRadius"
                         )
-                        FilterChip(
+                        chromahub.rhythm.app.shared.presentation.components.common.ExpressiveFilterChip(
                             selected = isSelected,
                             onClick = { selectedType = null },
                             label = { Text(stringResource(R.string.autoeqprofileselector_all)) },
@@ -397,7 +397,7 @@ fun AutoEQProfileSelector(
                             animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
                             label = "chipCornerRadius"
                         )
-                        FilterChip(
+                        chromahub.rhythm.app.shared.presentation.components.common.ExpressiveFilterChip(
                             selected = isSelected,
                             onClick = { selectedType = type },
                             label = { Text(type) },

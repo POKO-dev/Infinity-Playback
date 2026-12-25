@@ -45,6 +45,7 @@ import chromahub.rhythm.app.network.CanvasArtwork
 import chromahub.rhythm.app.infrastructure.provider.RhythmAlbumArtProvider
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinCatEmptyBadge
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinCatMood
 import chromahub.rhythm.app.shared.presentation.infinity.infinityPress
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -1274,7 +1275,7 @@ fun LibraryScreen(
                             variant = InfinitySurfaceVariant.PILL,
                             shape = CircleShape,
                             customTint = if (libPalette.isDark) Color.White.copy(alpha = 0.14f) else libPalette.fillCard,
-                            borderWidth = 0.5.dp,
+                            borderWidth = 0.dp,
                             modifier = Modifier
                                 .size(42.dp)
                                 .clickable {
@@ -3012,6 +3013,7 @@ fun SingleCardPlaylistsContent(
             message = context.getString(R.string.library_no_playlists_yet),
             subtitle = context.getString(R.string.library_no_playlists_yet_desc),
             icon = RhythmIcons.Music.Playlist,
+            catMood = OxytocinCatMood.BOX,
             onRefresh = onRefreshClick
         )
     } else {
@@ -3294,7 +3296,8 @@ fun PlaylistsTab(
         EmptyState(
             message = context.getString(R.string.library_no_playlists_yet),
             subtitle = context.getString(R.string.library_no_playlists_yet_desc),
-            icon = RhythmIcons.Music.Playlist
+            icon = RhythmIcons.Music.Playlist,
+            catMood = OxytocinCatMood.BOX
         )
     } else {
         Column(
@@ -4534,6 +4537,7 @@ fun EmptyState(
     icon: MaterialSymbolIcon,
     subtitle: String? = null,
     actionLabel: String? = null,
+    catMood: OxytocinCatMood = OxytocinCatMood.SLEEP,
     onRefresh: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -4551,7 +4555,6 @@ fun EmptyState(
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(28.dp),
-            border = BorderStroke(0.5.dp, palette.borderSubtle),
             colors = CardDefaults.cardColors(
                 containerColor = palette.fillCard
             )
@@ -4563,7 +4566,7 @@ fun EmptyState(
                     .padding(horizontal = 28.dp, vertical = 32.dp)
             ) {
                 if (catsEnabled) {
-                    OxytocinCatEmptyBadge(message = message)
+                    OxytocinCatEmptyBadge(message = message, mood = catMood)
                 } else {
                     Surface(
                         shape = RoundedCornerShape(22.dp),
@@ -6184,7 +6187,7 @@ private fun LibraryBottomBar(
         InfinitySurface(
             variant = InfinitySurfaceVariant.BAR,
             shape = CircleShape,
-            borderWidth = 0.5.dp,
+            borderWidth = 0.dp,
             modifier = if (isTablet) {
                 Modifier
                     .width(420.dp)

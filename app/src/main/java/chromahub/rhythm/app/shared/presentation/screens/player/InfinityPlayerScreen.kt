@@ -1235,7 +1235,7 @@ fun InfinityPlayerScreen(
                     variant = InfinitySurfaceVariant.SHEET,
                     shape = RoundedCornerShape(30.dp),
                     customTint = Color(0xFF141722).copy(alpha = 0.93f),
-                    borderWidth = 0.5.dp,
+                    borderWidth = 0.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(

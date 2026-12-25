@@ -884,22 +884,15 @@ fun PlayerCustomizationSettingsScreen(
                     .padding(horizontal = 24.dp)
                     .padding(bottom = 24.dp)
             ) {
-                val radiusSliderState = rememberSyncedSliderState(
+                chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider(
                     value = tempRadius.toFloat(),
-                    steps = 39,
-                    valueRange = 0f..40f
-                )
-                Slider(
-                    state = radiusSliderState,
+                    valueRange = 0f..40f,
                     onValueChange = { tempRadius = it.roundToInt() },
                     onValueChangeFinished = {
                         HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
                         appSettings.setPlayerArtworkCornerRadius(tempRadius)
                     },
-                    colors = SliderDefaults.colors(
-                        thumbColor = MaterialTheme.colorScheme.primary,
-                        activeTrackColor = MaterialTheme.colorScheme.primary
-                    )
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -964,22 +957,15 @@ fun PlayerCustomizationSettingsScreen(
                     .padding(horizontal = 24.dp)
                     .padding(bottom = 24.dp)
             ) {
-                val intensitySliderState = rememberSyncedSliderState(
+                chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider(
                     value = tempIntensity,
-                    steps = 39,
-                    valueRange = 0.0f..1.0f
-                )
-                Slider(
-                    state = intensitySliderState,
+                    valueRange = 0.0f..1.0f,
                     onValueChange = { tempIntensity = it },
                     onValueChangeFinished = {
                         HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
                         appSettings.setPlayerAmbientBackdropIntensity(tempIntensity)
                     },
-                    colors = SliderDefaults.colors(
-                        thumbColor = MaterialTheme.colorScheme.primary,
-                        activeTrackColor = MaterialTheme.colorScheme.primary
-                    )
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Row(

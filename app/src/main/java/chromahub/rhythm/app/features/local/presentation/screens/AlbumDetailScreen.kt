@@ -1446,7 +1446,7 @@ private fun AlbumDiscFilterChips(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {
-            FilterChip(
+            chromahub.rhythm.app.shared.presentation.components.common.ExpressiveFilterChip(
                 selected = selectedDisc == 0,
                 onClick = { onDiscSelected(0) },
                 label = {
@@ -1469,7 +1469,7 @@ private fun AlbumDiscFilterChips(
         }
 
         items(availableDiscs) { disc ->
-            FilterChip(
+            chromahub.rhythm.app.shared.presentation.components.common.ExpressiveFilterChip(
                 selected = selectedDisc == disc,
                 onClick = { onDiscSelected(disc) },
                 label = {

@@ -1027,7 +1027,7 @@ fun EqualizerScreen(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    FilterChip(
+                    chromahub.rhythm.app.shared.presentation.components.common.ExpressiveFilterChip(
                         selected = doublePrecisionPeqEnabled,
                         onClick = {
                             HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)

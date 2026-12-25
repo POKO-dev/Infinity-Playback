@@ -828,7 +828,7 @@ fun ExpressiveFilterChip(
         trailingIcon = trailingIcon,
         shape = shape,
         colors = resolvedColors,
-        border = BorderStroke(1.dp, if (selected) palette.primary else palette.borderSubtle),
+        border = null,
         interactionSource = interactionSource
     )
 }
@@ -858,6 +858,7 @@ fun ExpressiveAssistChip(
         label = "assist_chip_scale"
     )
     
+    val assistPalette = InfinityTokens.palette()
     androidx.compose.material3.AssistChip(
         onClick = onClick,
         label = label,
@@ -869,6 +870,12 @@ fun ExpressiveAssistChip(
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
         shape = shape,
+        colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(
+            containerColor = assistPalette.fillControl,
+            labelColor = assistPalette.foreground,
+            leadingIconContentColor = assistPalette.foreground,
+        ),
+        border = null,
         interactionSource = interactionSource
     )
 }

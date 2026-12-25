@@ -383,6 +383,182 @@ object OxytocinIcons {
             }
         }
     }
+
+    /**
+     * Softly-rounded Oxytocin Home dock icon (organic dome roof + wide curved doorway).
+     */
+    @Composable
+    fun DockHome(
+        filled: Boolean,
+        modifier: Modifier = Modifier.size(22.dp),
+        tint: Color = LocalContentColor.current,
+    ) {
+        Canvas(
+            modifier = modifier.graphicsLayer {
+                compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+            },
+        ) {
+            val w = size.width
+            val h = size.height
+            val sw = minOf(w, h) * 0.088f
+            val house = Path().apply {
+                moveTo(w * 0.16f, h * 0.45f)
+                cubicTo(w * 0.16f, h * 0.40f, w * 0.21f, h * 0.34f, w * 0.45f, h * 0.16f)
+                cubicTo(w * 0.48f, h * 0.135f, w * 0.52f, h * 0.135f, w * 0.55f, h * 0.16f)
+                cubicTo(w * 0.79f, h * 0.34f, w * 0.84f, h * 0.40f, w * 0.84f, h * 0.45f)
+                lineTo(w * 0.84f, h * 0.74f)
+                cubicTo(w * 0.84f, h * 0.82f, w * 0.79f, h * 0.86f, w * 0.71f, h * 0.86f)
+                lineTo(w * 0.29f, h * 0.86f)
+                cubicTo(w * 0.21f, h * 0.86f, w * 0.16f, h * 0.82f, w * 0.16f, h * 0.74f)
+                close()
+            }
+            if (filled) {
+                drawPath(path = house, color = tint)
+                drawRoundRect(
+                    color = Color.Transparent,
+                    topLeft = Offset(w * 0.40f, h * 0.62f),
+                    size = Size(w * 0.20f, h * 0.24f),
+                    cornerRadius = CornerRadius(w * 0.09f, w * 0.09f),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.Clear,
+                )
+            } else {
+                drawPath(
+                    path = house,
+                    color = tint,
+                    style = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                )
+                drawLine(
+                    color = tint,
+                    start = Offset(w * 0.42f, h * 0.68f),
+                    end = Offset(w * 0.58f, h * 0.68f),
+                    strokeWidth = sw,
+                    cap = StrokeCap.Round,
+                )
+            }
+        }
+    }
+
+    /**
+     * Softly-rounded Oxytocin Library dock icon (layered vinyl sleeves / rounded music stacks).
+     */
+    @Composable
+    fun DockLibrary(
+        filled: Boolean,
+        modifier: Modifier = Modifier.size(22.dp),
+        tint: Color = LocalContentColor.current,
+    ) {
+        Canvas(
+            modifier = modifier.graphicsLayer {
+                compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+            },
+        ) {
+            val w = size.width
+            val h = size.height
+            val sw = minOf(w, h) * 0.085f
+            val frontRect = androidx.compose.ui.geometry.RoundRect(
+                rect = Rect(w * 0.14f, h * 0.28f, w * 0.74f, h * 0.86f),
+                cornerRadius = CornerRadius(w * 0.14f, w * 0.14f),
+            )
+            // Back peeking sleeve curve
+            val backPath = Path().apply {
+                moveTo(w * 0.30f, h * 0.20f)
+                lineTo(w * 0.72f, h * 0.20f)
+                cubicTo(w * 0.82f, h * 0.20f, w * 0.86f, h * 0.24f, w * 0.86f, h * 0.34f)
+                lineTo(w * 0.86f, h * 0.72f)
+            }
+            drawPath(
+                path = backPath,
+                color = tint.copy(alpha = if (filled) tint.alpha * 0.62f else tint.alpha * 0.75f),
+                style = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round),
+            )
+            val frontPath = Path().apply { addRoundRect(frontRect) }
+            if (filled) {
+                drawPath(path = frontPath, color = tint)
+                // Clean cutout musical note dot + stem
+                drawCircle(
+                    color = Color.Transparent,
+                    radius = w * 0.08f,
+                    center = Offset(w * 0.39f, h * 0.66f),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.Clear,
+                )
+                drawLine(
+                    color = Color.Transparent,
+                    start = Offset(w * 0.46f, h * 0.65f),
+                    end = Offset(w * 0.46f, h * 0.45f),
+                    strokeWidth = sw * 0.92f,
+                    cap = StrokeCap.Round,
+                    blendMode = androidx.compose.ui.graphics.BlendMode.Clear,
+                )
+                drawLine(
+                    color = Color.Transparent,
+                    start = Offset(w * 0.46f, h * 0.45f),
+                    end = Offset(w * 0.56f, h * 0.48f),
+                    strokeWidth = sw * 0.92f,
+                    cap = StrokeCap.Round,
+                    blendMode = androidx.compose.ui.graphics.BlendMode.Clear,
+                )
+            } else {
+                drawPath(
+                    path = frontPath,
+                    color = tint,
+                    style = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                )
+                drawCircle(
+                    color = tint,
+                    radius = w * 0.068f,
+                    center = Offset(w * 0.39f, h * 0.66f),
+                )
+                drawLine(
+                    color = tint,
+                    start = Offset(w * 0.45f, h * 0.65f),
+                    end = Offset(w * 0.45f, h * 0.46f),
+                    strokeWidth = sw * 0.85f,
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    color = tint,
+                    start = Offset(w * 0.45f, h * 0.46f),
+                    end = Offset(w * 0.55f, h * 0.49f),
+                    strokeWidth = sw * 0.85f,
+                    cap = StrokeCap.Round,
+                )
+            }
+        }
+    }
+
+    /**
+     * Softly-rounded Oxytocin Search dock icon (sculpted lens + detached rounded handle).
+     */
+    @Composable
+    fun DockSearch(
+        filled: Boolean,
+        modifier: Modifier = Modifier.size(22.dp),
+        tint: Color = LocalContentColor.current,
+    ) {
+        Canvas(modifier = modifier) {
+            val w = size.width
+            val h = size.height
+            val sw = minOf(w, h) * (if (filled) 0.115f else 0.095f)
+            val center = Offset(w * 0.44f, h * 0.44f)
+            val radius = w * 0.27f
+            if (filled) {
+                drawCircle(color = tint.copy(alpha = tint.alpha * 0.18f), radius = radius, center = center)
+            }
+            drawCircle(
+                color = tint,
+                radius = radius,
+                center = center,
+                style = Stroke(width = sw),
+            )
+            drawLine(
+                color = tint,
+                start = Offset(w * 0.66f, h * 0.66f),
+                end = Offset(w * 0.83f, h * 0.83f),
+                strokeWidth = sw,
+                cap = StrokeCap.Round,
+            )
+        }
+    }
 }
 
 /**

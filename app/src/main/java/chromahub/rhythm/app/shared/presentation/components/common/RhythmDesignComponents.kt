@@ -180,78 +180,11 @@ fun RhythmAnimatedSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    val context = LocalContext.current
-    val hapticFeedback = LocalHapticFeedback.current
-    Switch(
+    chromahub.rhythm.app.shared.presentation.infinity.InfinitySwitch(
         checked = checked,
-        onCheckedChange = {
-            HapticUtils.performHapticFeedback(context, hapticFeedback, HapticType.LIGHT)
-            onCheckedChange(it)
-        },
+        onCheckedChange = onCheckedChange,
         modifier = modifier,
         enabled = enabled,
-        thumbContent = {
-            val thumbSize by animateDpAsState(
-                targetValue = if (checked) 28.dp else 24.dp,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                ),
-                label = "switch_thumb_size"
-            )
-
-            val iconColor by animateColorAsState(
-                targetValue = if (checked) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHighest
-                },
-                animationSpec = spring(stiffness = Spring.StiffnessMedium),
-                label = "switch_icon_color"
-            )
-
-            Box(
-                modifier = Modifier.size(thumbSize),
-                contentAlignment = Alignment.Center
-            ) {
-                AnimatedContent(
-                    targetState = checked,
-                    transitionSpec = {
-                        (fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) +
-                                scaleIn(
-                                    initialScale = 0.5f,
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioHighBouncy,
-                                        stiffness = Spring.StiffnessMediumLow
-                                    )
-                                ))
-                            .togetherWith(
-                                fadeOut(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) +
-                                        scaleOut(
-                                            targetScale = 0.5f,
-                                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
-                                        )
-                            )
-                    },
-                    label = "switch_icon_anim"
-                ) { isChecked ->
-                    RhythmIcon(
-                        imageVector = if (isChecked) RhythmIcons.Check else RhythmIcons.Close,
-                        contentDescription = null,
-                        modifier = Modifier.size(if (isChecked) 18.dp else 16.dp),
-                        tint = iconColor
-                    )
-                }
-            }
-        },
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-            checkedTrackColor = MaterialTheme.colorScheme.primary,
-            uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            disabledUncheckedThumbColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-            disabledUncheckedTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
-        )
     )
 }
 

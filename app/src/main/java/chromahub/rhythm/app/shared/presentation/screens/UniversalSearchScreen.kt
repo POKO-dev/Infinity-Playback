@@ -18,6 +18,7 @@ import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinCatEmptyBadge
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinCatMood
 import chromahub.rhythm.app.shared.presentation.infinity.infinityPress
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
@@ -530,7 +531,8 @@ fun UniversalSearchScreen(
                                                 if (isGoModeActive) R.string.universalsearchscreen_search_across_local_streaming
                                                 else R.string.universalsearchscreen_search_everywhere
                                             ),
-                                            size = 96.dp,
+                                            mood = OxytocinCatMood.DETECTIVE,
+                                            size = 104.dp,
                                         )
                                     } else {
                                         Text(
@@ -597,7 +599,8 @@ fun UniversalSearchScreen(
                                 if (catsOn) {
                                     OxytocinCatEmptyBadge(
                                         message = stringResource(R.string.search_no_results_query_format, query),
-                                        size = 96.dp
+                                        mood = OxytocinCatMood.DETECTIVE,
+                                        size = 104.dp
                                     )
                                 } else {
                                     Text(

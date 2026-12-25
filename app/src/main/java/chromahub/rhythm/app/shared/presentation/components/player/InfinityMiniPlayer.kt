@@ -442,7 +442,7 @@ fun InfinityMiniPlayer(
         val bpmPulse by rememberBpmGlowPulse(isPlaying = isPlaying)
         val ambientColors = rememberLivingAmbientPalette(song?.artworkUri)
         val glowColor = if (song?.artworkUri != null) ambientColors.accent else palette.accent
-        val glowAlpha = if (isPlaying) (0.16f + bpmPulse * 0.24f) else 0.04f
+        val glowAlpha = if (isPlaying) (0.10f + bpmPulse * 0.58f) else 0.04f
         Box(modifier = cardModifier) {
             // Soft feathered radial ambient aura behind the mini-player (no hard rectangle edge)
             androidx.compose.foundation.Canvas(
@@ -455,12 +455,12 @@ fun InfinityMiniPlayer(
             ) {
                 val cx = size.width * 0.5f
                 val cy = size.height * 0.55f
-                val rx = size.width * (0.58f + bpmPulse * 0.06f)
-                val ry = size.height * (0.95f + bpmPulse * 0.14f)
+                val rx = size.width * (0.58f + bpmPulse * 0.14f)
+                val ry = size.height * (0.95f + bpmPulse * 0.28f)
                 drawOval(
                     brush = androidx.compose.ui.graphics.Brush.radialGradient(
-                        0.0f to glowColor.copy(alpha = 0.72f),
-                        0.45f to ambientColors.seamRight.copy(alpha = 0.28f),
+                        0.0f to glowColor.copy(alpha = 0.85f),
+                        0.45f to ambientColors.seamRight.copy(alpha = 0.36f),
                         1.0f to Color.Transparent,
                         center = androidx.compose.ui.geometry.Offset(cx, cy),
                         radius = maxOf(rx, ry),

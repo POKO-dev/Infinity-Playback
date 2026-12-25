@@ -533,17 +533,15 @@ fun RhythmGuardSettingsScreen(onBackClick: () -> Unit) {
                                 }
                             }
                             Spacer(modifier = Modifier.height(12.dp))
-                            val auraAgeSliderState = rememberSyncedSliderState(
+                            chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider(
                                 value = auraAge.toFloat(),
-                                steps = 71,
-                                valueRange = 8f..80f
-                            )
-                            Slider(
-                                state = auraAgeSliderState,
+                                valueRange = 8f..80f,
                                 onValueChange = {
-                                    HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                                    appSettings.setRhythmGuardAge(it.roundToInt())
-                                }
+                                    val v = it.roundToInt()
+                                    if (v != auraAge) HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                    appSettings.setRhythmGuardAge(v)
+                                },
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }
@@ -634,7 +632,7 @@ fun RhythmGuardSettingsScreen(onBackClick: () -> Unit) {
                                                 animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
                                                 label = "alertThresholdCornerRadius"
                                             )
-                                            FilterChip(
+                                            chromahub.rhythm.app.shared.presentation.components.common.ExpressiveFilterChip(
                                                 selected = isSelected,
                                                 onClick = {
                                                     appSettings.setRhythmGuardAlertThresholdMinutes(
@@ -666,19 +664,15 @@ fun RhythmGuardSettingsScreen(onBackClick: () -> Unit) {
                                             )
                                         }
                                     }
-                                    val alertThresholdSliderState = rememberSyncedSliderState(
+                                    chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider(
                                         value = maxOf(alertThresholdMinutes, 15).toFloat(),
-                                        steps = 344,
-                                        valueRange = 15f..360f
-                                    )
-                                    Slider(
-                                        state = alertThresholdSliderState,
+                                        valueRange = 15f..360f,
                                         onValueChange = {
-                                            HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                                            appSettings.setRhythmGuardAlertThresholdMinutes(
-                                                it.roundToInt()
-                                            )
-                                        }
+                                            val v = it.roundToInt()
+                                            if (v != alertThresholdMinutes) HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                            appSettings.setRhythmGuardAlertThresholdMinutes(v)
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
                                     )
                                 }
 
@@ -705,7 +699,7 @@ fun RhythmGuardSettingsScreen(onBackClick: () -> Unit) {
                                                 animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
                                                 label = "warningTimeoutCornerRadius"
                                             )
-                                            FilterChip(
+                                            chromahub.rhythm.app.shared.presentation.components.common.ExpressiveFilterChip(
                                                 selected = isSelected,
                                                 onClick = {
                                                     appSettings.setRhythmGuardWarningTimeoutMinutes(
@@ -733,19 +727,15 @@ fun RhythmGuardSettingsScreen(onBackClick: () -> Unit) {
                                             )
                                         }
                                     }
-                                    val warningTimeoutSliderState = rememberSyncedSliderState(
+                                    chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider(
                                         value = warningTimeoutMinutes.toFloat(),
-                                        steps = 28,
-                                        valueRange = 1f..30f
-                                    )
-                                    Slider(
-                                        state = warningTimeoutSliderState,
+                                        valueRange = 1f..30f,
                                         onValueChange = {
-                                            HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                                            appSettings.setRhythmGuardWarningTimeoutMinutes(
-                                                it.roundToInt()
-                                            )
-                                        }
+                                            val v = it.roundToInt()
+                                            if (v != warningTimeoutMinutes) HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                            appSettings.setRhythmGuardWarningTimeoutMinutes(v)
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
                                     )
                                 }
 
@@ -772,7 +762,7 @@ fun RhythmGuardSettingsScreen(onBackClick: () -> Unit) {
                                                 animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
                                                 label = "postTimeoutCooldownCornerRadius"
                                             )
-                                            FilterChip(
+                                            chromahub.rhythm.app.shared.presentation.components.common.ExpressiveFilterChip(
                                                 selected = isSelected,
                                                 onClick = {
                                                     appSettings.setRhythmGuardPostTimeoutCooldownMinutes(
@@ -800,19 +790,15 @@ fun RhythmGuardSettingsScreen(onBackClick: () -> Unit) {
                                             )
                                         }
                                     }
-                                    val postTimeoutCooldownSliderState = rememberSyncedSliderState(
+                                    chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider(
                                         value = postTimeoutCooldownMinutes.toFloat(),
-                                        steps = 28,
-                                        valueRange = 1f..30f
-                                    )
-                                    Slider(
-                                        state = postTimeoutCooldownSliderState,
+                                        valueRange = 1f..30f,
                                         onValueChange = {
-                                            HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                                            appSettings.setRhythmGuardPostTimeoutCooldownMinutes(
-                                                it.roundToInt()
-                                            )
-                                        }
+                                            val v = it.roundToInt()
+                                            if (v != postTimeoutCooldownMinutes) HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                            appSettings.setRhythmGuardPostTimeoutCooldownMinutes(v)
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
                                     )
                                 }
 
@@ -839,7 +825,7 @@ fun RhythmGuardSettingsScreen(onBackClick: () -> Unit) {
                                                 animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
                                                 label = "breakResumeCornerRadius"
                                             )
-                                            FilterChip(
+                                            chromahub.rhythm.app.shared.presentation.components.common.ExpressiveFilterChip(
                                                 selected = isSelected,
                                                 onClick = {
                                                     appSettings.setRhythmGuardBreakResumeMinutes(
@@ -867,19 +853,15 @@ fun RhythmGuardSettingsScreen(onBackClick: () -> Unit) {
                                             )
                                         }
                                     }
-                                    val breakResumeSliderState = rememberSyncedSliderState(
+                                    chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider(
                                         value = breakResumeMinutes.toFloat(),
-                                        steps = 118,
-                                        valueRange = 1f..120f
-                                    )
-                                    Slider(
-                                        state = breakResumeSliderState,
+                                        valueRange = 1f..120f,
                                         onValueChange = {
-                                            HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                                            appSettings.setRhythmGuardBreakResumeMinutes(
-                                                it.roundToInt()
-                                            )
-                                        }
+                                            val v = it.roundToInt()
+                                            if (v != breakResumeMinutes) HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                            appSettings.setRhythmGuardBreakResumeMinutes(v)
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
                                     )
                                 }
 
@@ -912,7 +894,7 @@ fun RhythmGuardSettingsScreen(onBackClick: () -> Unit) {
                                                 animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
                                                 label = "presetCornerRadius"
                                             )
-                                            FilterChip(
+                                            chromahub.rhythm.app.shared.presentation.components.common.ExpressiveFilterChip(
                                                 selected = isSelected,
                                                 onClick = {
                                                     val values = rhythmGuardPresetValues(preset)
@@ -1050,7 +1032,7 @@ fun RhythmGuardSettingsScreen(onBackClick: () -> Unit) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 8.dp, bottomEnd = 8.dp),
+                                shape = RoundedCornerShape(24.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
                             ) {
                                 Column(modifier = Modifier.padding(16.dp)) {
@@ -1069,20 +1051,16 @@ fun RhythmGuardSettingsScreen(onBackClick: () -> Unit) {
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Spacer(modifier = Modifier.height(10.dp))
-                                    val manualVolumeThresholdSliderState = rememberSyncedSliderState(
+                                    chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider(
                                         value = manualVolumeThreshold,
-                                        valueRange = 0.40f..0.95f
-                                    )
-                                    Slider(
-                                        state = manualVolumeThresholdSliderState,
+                                        valueRange = 0.40f..0.95f,
                                         onValueChange = {
-                                            appSettings.setRhythmGuardManualVolumeThreshold(
-                                                it
-                                            )
+                                            appSettings.setRhythmGuardManualVolumeThreshold(it)
                                         },
                                         onValueChangeFinished = {
                                             HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                                        }
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
                                     )
                                 }
                             }

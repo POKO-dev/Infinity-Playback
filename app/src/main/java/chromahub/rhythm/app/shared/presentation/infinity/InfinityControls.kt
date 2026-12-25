@@ -115,9 +115,10 @@ private fun InfinityGlyph(
 data class InfinityDockItem<K>(
     val id: K,
     val label: String,
-    val icon: Any,
+    val icon: Any = Unit,
     val selectedIcon: Any = icon,
     val badge: Int = 0,
+    val customIcon: (@Composable (selected: Boolean, tint: Color, modifier: Modifier) -> Unit)? = null,
 )
 
 @Immutable
@@ -331,6 +332,7 @@ fun <K> InfinityFloatingDock(
     onReselect: ((K) -> Unit)? = null,
     compact: Boolean = false,
     moreIcon: Any? = null,
+    customMoreIcon: (@Composable (selected: Boolean, tint: Color, modifier: Modifier) -> Unit)? = null,
     moreLabel: String = "More",
     moreSelected: Boolean = false,
     onMoreClick: (() -> Unit)? = null,
@@ -372,14 +374,15 @@ fun <K> InfinityFloatingDock(
         horizontalArrangement = Arrangement.spacedBy(InfinityTokens.BottomDockGap, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (moreOnLeft && moreIcon != null && onMoreClick != null) {
+        if (moreOnLeft && (moreIcon != null || customMoreIcon != null) && onMoreClick != null) {
             InfinityDockActionPill(
                 icon = moreIcon,
+                customIcon = customMoreIcon,
                 contentDescription = moreLabel,
                 selected = moreSelected,
                 onClick = onMoreClick,
                 size = dockHeight,
-                iconSize = if (compact) 18.dp else 21.dp,
+                iconSize = if (compact) 19.dp else 22.dp,
             )
         }
         InfinitySurface(
@@ -388,7 +391,7 @@ fun <K> InfinityFloatingDock(
             borderWidth = 0.dp,
             modifier = Modifier
                 .weight(1f, fill = false)
-                .widthIn(max = if (compact) 208.dp else InfinityTokens.BottomDockMaxWidth)
+                .widthIn(max = if (compact) 184.dp else InfinityTokens.BottomDockMaxWidth)
                 .fillMaxWidth()
                 .height(dockHeight)
                 .graphicsLayer {
@@ -482,7 +485,7 @@ fun <K> InfinityFloatingDock(
                 modifier = Modifier
                     .fillMaxWidth()
                     .fillMaxHeight()
-                    .padding(5.dp),
+                    .padding(4.dp),
             ) {
                 val innerWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
                 val slotWidthPx = innerWidthPx / items.size
@@ -544,22 +547,34 @@ fun <K> InfinityFloatingDock(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                         ) {
-                            InfinityGlyph(
-                                icon = if (isActive) item.selectedIcon else item.icon,
-                                contentDescription = item.label,
-                                tint = tint,
-                                modifier = Modifier.size(if (compact) 19.dp else 20.dp),
-                            )
+                            val customIconFn = item.customIcon
+                            if (customIconFn != null) {
+                                customIconFn(
+                                    isActive,
+                                    tint,
+                                    Modifier.size(if (compact) 20.dp else 22.dp),
+                                )
+                            } else {
+                                InfinityGlyph(
+                                    icon = if (isActive) item.selectedIcon else item.icon,
+                                    contentDescription = item.label,
+                                    tint = tint,
+                                    modifier = Modifier.size(if (compact) 20.dp else 22.dp),
+                                )
+                            }
                             if (!compact) {
                                 Text(
                                     text = item.label,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 11.sp,
+                                        lineHeight = 13.sp,
+                                        fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+                                        letterSpacing = 0.sp,
+                                    ),
                                     color = tint,
-                                    fontSize = 10.sp,
-                                    fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis,
-                                    letterSpacing = 0.sp,
                                 )
                             }
                         }
@@ -568,14 +583,15 @@ fun <K> InfinityFloatingDock(
             }
         }
 
-        if (!moreOnLeft && moreIcon != null && onMoreClick != null) {
+        if (!moreOnLeft && (moreIcon != null || customMoreIcon != null) && onMoreClick != null) {
             InfinityDockActionPill(
                 icon = moreIcon,
+                customIcon = customMoreIcon,
                 contentDescription = moreLabel,
                 selected = moreSelected,
                 onClick = onMoreClick,
                 size = dockHeight,
-                iconSize = if (compact) 18.dp else 21.dp,
+                iconSize = if (compact) 19.dp else 22.dp,
             )
         }
     }
@@ -583,12 +599,13 @@ fun <K> InfinityFloatingDock(
 
 @Composable
 private fun InfinityDockActionPill(
-    icon: Any,
+    icon: Any?,
     contentDescription: String,
     selected: Boolean,
     onClick: () -> Unit,
     size: Dp,
     iconSize: Dp,
+    customIcon: (@Composable (selected: Boolean, tint: Color, modifier: Modifier) -> Unit)? = null,
 ) {
     val palette = InfinityTokens.palette()
     val view = LocalView.current
@@ -630,12 +647,16 @@ private fun InfinityDockActionPill(
                 .background(activeBg, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            InfinityGlyph(
-                icon = icon,
-                contentDescription = contentDescription,
-                tint = iconTint,
-                modifier = Modifier.size(iconSize),
-            )
+            if (customIcon != null) {
+                customIcon.invoke(selected, iconTint, Modifier.size(iconSize))
+            } else if (icon != null) {
+                InfinityGlyph(
+                    icon = icon,
+                    contentDescription = contentDescription,
+                    tint = iconTint,
+                    modifier = Modifier.size(iconSize),
+                )
+            }
         }
     }
 }
@@ -713,7 +734,7 @@ fun <K> InfinitySegmentedRail(
     InfinitySurface(
         variant = InfinitySurfaceVariant.BAR,
         shape = CircleShape,
-        borderWidth = 0.5.dp,
+        borderWidth = 0.dp,
         modifier = modifier
             .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)
             .height(pillHeight + 8.dp)

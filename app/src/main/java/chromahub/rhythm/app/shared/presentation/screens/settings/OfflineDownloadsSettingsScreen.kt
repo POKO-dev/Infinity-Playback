@@ -57,6 +57,8 @@ import chromahub.rhythm.app.shared.presentation.infinity.InfinityPillButton
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySectionCard
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySwitch
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinCatEmptyBadge
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinCatMood
 import chromahub.rhythm.app.shared.presentation.infinity.performInfinityHaptic
 import chromahub.rhythm.app.ui.LocalMiniPlayerPadding
 import java.util.Locale
@@ -141,6 +143,17 @@ fun OfflineDownloadsSettingsScreen(onBackClick: () -> Unit) {
                                     color = palette.mutedForeground,
                                 )
                             }
+                        }
+
+                        val catsEnabled by appSettings.cuteCatsEnabled.collectAsState()
+                        if (!state.isRunning && catsEnabled) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            OxytocinCatEmptyBadge(
+                                message = if (state.downloadedCovers > 0) "All cozy & saved offline" else "Ready when you are",
+                                mood = OxytocinCatMood.COZY,
+                                size = 82.dp,
+                                modifier = Modifier.align(Alignment.CenterHorizontally),
+                            )
                         }
 
                         if (state.isRunning || state.statusMessage.isNotBlank()) {

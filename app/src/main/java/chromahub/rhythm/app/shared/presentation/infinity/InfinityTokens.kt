@@ -133,11 +133,11 @@ object InfinityTokens {
     val RadiusArtLg: Dp = 26.dp
     val RadiusPill: Dp = 999.dp
 
-    // Cohesive floating bottom dock geometry (Mochy × Rebound)
-    val BottomDockHeight: Dp = 58.dp
+    // Cohesive floating bottom dock geometry
+    val BottomDockHeight: Dp = 56.dp
     val BottomDockPaddingHorizontal: Dp = 18.dp
-    val BottomDockMaxWidth: Dp = 264.dp
-    val BottomDockMoreSize: Dp = 58.dp
+    val BottomDockMaxWidth: Dp = 218.dp
+    val BottomDockMoreSize: Dp = 56.dp
     val BottomDockGap: Dp = 10.dp
     val BottomDockBottomInset: Dp = 12.dp
 

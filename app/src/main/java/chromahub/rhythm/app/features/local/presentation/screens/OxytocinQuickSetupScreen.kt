@@ -179,8 +179,7 @@ fun OxytocinQuickSetupScreen(
                 modifier = Modifier
                     .size(72.dp)
                     .clip(RoundedCornerShape(22.dp))
-                    .background(Color.White)
-                    .border(BorderStroke(0.5.dp, palette.borderStrong), RoundedCornerShape(22.dp)),
+                    .background(Color.White),
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
@@ -286,13 +285,6 @@ fun OxytocinQuickSetupScreen(
                                     if (selected) palette.accent.copy(alpha = 0.22f) else palette.fillControl,
                                     CircleShape,
                                 )
-                                .border(
-                                    BorderStroke(
-                                        0.5.dp,
-                                        if (selected) palette.accent.copy(alpha = 0.55f) else palette.borderSubtle,
-                                    ),
-                                    CircleShape,
-                                )
                                 .clickable {
                                     performInfinityHaptic(view, InfinityHapticKind.TICK)
                                     val willBeEmpty = selected && whitelistedFolders.size <= 1
@@ -330,7 +322,6 @@ fun OxytocinQuickSetupScreen(
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(palette.fillControl, CircleShape)
-                            .border(BorderStroke(0.5.dp, palette.borderStrong), CircleShape)
                             .clickable {
                                 performInfinityHaptic(view, InfinityHapticKind.TICK)
                                 runCatching { folderPickerLauncher.launch(null) }

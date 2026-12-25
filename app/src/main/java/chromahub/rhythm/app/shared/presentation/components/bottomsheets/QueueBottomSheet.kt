@@ -115,6 +115,7 @@ import chromahub.rhythm.app.shared.data.model.Song
 import chromahub.rhythm.app.shared.presentation.components.common.M3PlaceholderType
 import chromahub.rhythm.app.shared.presentation.components.common.DragDropLazyColumn
 import chromahub.rhythm.app.shared.presentation.components.common.ExpressiveCookieEmptyState
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinCatMood
 import chromahub.rhythm.app.shared.presentation.components.common.ExpressiveFilledTonalIconButton
 import chromahub.rhythm.app.shared.presentation.components.common.ExpressiveShapeTarget
 import chromahub.rhythm.app.shared.presentation.components.common.rememberExpressiveShapeFor
@@ -1462,7 +1463,8 @@ private fun QueueEmptyState(
             accentIcon = RhythmIcons.MusicNote,
             cornerIcon = RhythmIcons.MusicNote,
             containerColor = containerColor,
-            contentColor = contentColor
+            contentColor = contentColor,
+            catMood = OxytocinCatMood.BOX
         )
     }
 }

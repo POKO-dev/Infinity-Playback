@@ -119,7 +119,7 @@ fun AboutScreen(
                         variant = InfinitySurfaceVariant.CARD,
                         shape = RoundedCornerShape(24.dp),
                         strongBorder = false,
-                        borderWidth = 0.5.dp,
+                        borderWidth = 0.dp,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(
@@ -132,8 +132,7 @@ fun AboutScreen(
                                 modifier = Modifier
                                     .size(78.dp)
                                     .clip(RoundedCornerShape(InfinityTokens.RadiusCard))
-                                    .background(Color.White)
-                                    .border(BorderStroke(1.dp, palette.borderStrong), RoundedCornerShape(InfinityTokens.RadiusCard)),
+                                    .background(Color.White),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Image(
@@ -158,7 +157,6 @@ fun AboutScreen(
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .background(palette.accent.copy(alpha = 0.14f), CircleShape)
-                                    .border(BorderStroke(0.75.dp, palette.accent.copy(alpha = 0.35f)), CircleShape)
                                     .padding(horizontal = 12.dp, vertical = 4.dp),
                             ) {
                                 Text(
@@ -235,8 +233,7 @@ fun AboutScreen(
                                 modifier = Modifier
                                     .size(54.dp)
                                     .clip(CircleShape)
-                                    .background(palette.fillControl)
-                                    .border(BorderStroke(1.dp, palette.borderStrong), CircleShape),
+                                    .background(palette.fillControl),
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(

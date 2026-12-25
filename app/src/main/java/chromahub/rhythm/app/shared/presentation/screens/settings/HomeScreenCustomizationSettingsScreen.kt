@@ -407,16 +407,13 @@ fun HomeScreenCustomizationSettingsScreen(onBackClick: () -> Unit) {
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.primary
                                         )
-                                        val recentlyPlayedSliderState = rememberSyncedSliderState(
+                                        chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider(
                                             value = recentlyPlayedCount.toFloat(),
-                                            steps = 8,
-                                            valueRange = 3f..12f
-                                        )
-                                        Slider(
-                                            state = recentlyPlayedSliderState,
+                                            valueRange = 3f..12f,
                                             onValueChange = {
-                                                HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                                                appSettings.setHomeRecentlyPlayedCount(it.roundToInt())
+                                                val v = it.roundToInt()
+                                                if (v != recentlyPlayedCount) HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                                appSettings.setHomeRecentlyPlayedCount(v)
                                             },
                                             modifier = Modifier.fillMaxWidth()
                                         )
@@ -448,16 +445,13 @@ fun HomeScreenCustomizationSettingsScreen(onBackClick: () -> Unit) {
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.primary
                                         )
-                                        val artistsSliderState = rememberSyncedSliderState(
+                                        chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider(
                                             value = artistsCount.toFloat(),
-                                            steps = 15,
-                                            valueRange = 4f..20f
-                                        )
-                                        Slider(
-                                            state = artistsSliderState,
+                                            valueRange = 4f..20f,
                                             onValueChange = {
-                                                HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                                                appSettings.setHomeArtistsCount(it.roundToInt())
+                                                val v = it.roundToInt()
+                                                if (v != artistsCount) HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                                appSettings.setHomeArtistsCount(v)
                                             },
                                             modifier = Modifier.fillMaxWidth()
                                         )
@@ -489,16 +483,13 @@ fun HomeScreenCustomizationSettingsScreen(onBackClick: () -> Unit) {
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.primary
                                         )
-                                        val newReleasesSliderState = rememberSyncedSliderState(
+                                        chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider(
                                             value = newReleasesCount.toFloat(),
-                                            steps = 15,
-                                            valueRange = 4f..20f
-                                        )
-                                        Slider(
-                                            state = newReleasesSliderState,
+                                            valueRange = 4f..20f,
                                             onValueChange = {
-                                                HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                                                appSettings.setHomeNewReleasesCount(it.roundToInt())
+                                                val v = it.roundToInt()
+                                                if (v != newReleasesCount) HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                                appSettings.setHomeNewReleasesCount(v)
                                             },
                                             modifier = Modifier.fillMaxWidth()
                                         )
@@ -530,16 +521,13 @@ fun HomeScreenCustomizationSettingsScreen(onBackClick: () -> Unit) {
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.primary
                                         )
-                                        val recentlyAddedSliderState = rememberSyncedSliderState(
+                                        chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider(
                                             value = recentlyAddedCount.toFloat(),
-                                            steps = 15,
-                                            valueRange = 4f..20f
-                                        )
-                                        Slider(
-                                            state = recentlyAddedSliderState,
+                                            valueRange = 4f..20f,
                                             onValueChange = {
-                                                HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                                                appSettings.setHomeRecentlyAddedCount(it.roundToInt())
+                                                val v = it.roundToInt()
+                                                if (v != recentlyAddedCount) HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                                appSettings.setHomeRecentlyAddedCount(v)
                                             },
                                             modifier = Modifier.fillMaxWidth()
                                         )
@@ -571,16 +559,13 @@ fun HomeScreenCustomizationSettingsScreen(onBackClick: () -> Unit) {
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.primary
                                         )
-                                        val recommendedSliderState = rememberSyncedSliderState(
+                                        chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider(
                                             value = recommendedCount.toFloat(),
-                                            steps = 5,
-                                            valueRange = 2f..8f
-                                        )
-                                        Slider(
-                                            state = recommendedSliderState,
+                                            valueRange = 2f..8f,
                                             onValueChange = {
-                                                HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                                                appSettings.setHomeRecommendedCount(it.roundToInt())
+                                                val v = it.roundToInt()
+                                                if (v != recommendedCount) HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                                appSettings.setHomeRecommendedCount(v)
                                             },
                                             modifier = Modifier.fillMaxWidth()
                                         )
@@ -714,16 +699,13 @@ fun HomeScreenCustomizationSettingsScreen(onBackClick: () -> Unit) {
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 color = MaterialTheme.colorScheme.primary
                                             )
-                                            val discoverSliderState = rememberSyncedSliderState(
+                                            chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider(
                                                 value = discoverItemCount.toFloat(),
-                                                steps = 8,
-                                                valueRange = 3f..12f
-                                            )
-                                            Slider(
-                                                state = discoverSliderState,
+                                                valueRange = 3f..12f,
                                                 onValueChange = {
-                                                    HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                                                    appSettings.setHomeDiscoverItemCount(it.roundToInt())
+                                                    val v = it.roundToInt()
+                                                    if (v != discoverItemCount) HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                                    appSettings.setHomeDiscoverItemCount(v)
                                                 },
                                                 modifier = Modifier.fillMaxWidth()
                                             )
@@ -1007,23 +989,18 @@ fun HomeSettingsSliderCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            val sliderState = rememberSyncedSliderState(
+            chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider(
                 value = value,
-                steps = steps,
-                valueRange = valueRange
-            )
-
-            Slider(
-                state = sliderState,
+                valueRange = valueRange,
                 onValueChange = {
+                    val v = if (steps > 0) {
+                        val stepSize = (valueRange.endInclusive - valueRange.start) / (steps + 1)
+                        val snapped = valueRange.start + kotlin.math.round((it - valueRange.start) / stepSize) * stepSize
+                        snapped.coerceIn(valueRange.start, valueRange.endInclusive)
+                    } else it
                     HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                    onValueChange(it)
+                    onValueChange(v)
                 },
-                colors = SliderDefaults.colors(
-                    thumbColor = MaterialTheme.colorScheme.primary,
-                    activeTrackColor = MaterialTheme.colorScheme.primary,
-                    inactiveTrackColor = MaterialTheme.colorScheme.primaryContainer
-                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp)
@@ -1094,23 +1071,18 @@ fun HomeSettingsSliderRow(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        val sliderState = rememberSyncedSliderState(
+        chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider(
             value = value,
-            steps = steps,
-            valueRange = valueRange
-        )
-
-        Slider(
-            state = sliderState,
+            valueRange = valueRange,
             onValueChange = {
+                val v = if (steps > 0) {
+                    val stepSize = (valueRange.endInclusive - valueRange.start) / (steps + 1)
+                    val snapped = valueRange.start + kotlin.math.round((it - valueRange.start) / stepSize) * stepSize
+                    snapped.coerceIn(valueRange.start, valueRange.endInclusive)
+                } else it
                 HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                onValueChange(it)
+                onValueChange(v)
             },
-            colors = SliderDefaults.colors(
-                thumbColor = MaterialTheme.colorScheme.primary,
-                activeTrackColor = MaterialTheme.colorScheme.primary,
-                inactiveTrackColor = MaterialTheme.colorScheme.primaryContainer
-            ),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 56.dp, end = 8.dp)

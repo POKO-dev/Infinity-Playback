@@ -60,6 +60,8 @@ import chromahub.rhythm.app.shared.presentation.components.common.RhythmGroupedB
 import chromahub.rhythm.app.shared.presentation.components.common.RhythmButtonWeighted
 import chromahub.rhythm.app.shared.presentation.components.common.RhythmButtonSize
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinCatEmptyBadge
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinCatMood
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -253,8 +255,7 @@ fun SleepTimerBottomSheetNew(
                                         // Timer Status Card — Oxytocin smoked-glass accent card
                                         Card(
                                         colors = CardDefaults.cardColors(containerColor = palette.fillCard),
-                                        border = BorderStroke(0.5.dp, palette.accent.copy(alpha = 0.35f)),
-                                        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 10.dp, bottomEnd = 10.dp),
+                                        shape = RoundedCornerShape(InfinityTokens.RadiusCard),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Box(
@@ -428,8 +429,7 @@ fun SleepTimerBottomSheetNew(
                                     // Quick Presets
                                     Card(
                                         colors = CardDefaults.cardColors(containerColor = palette.fillCard),
-                                        border = BorderStroke(0.5.dp, palette.borderSubtle),
-                                        shape = RoundedCornerShape(26.dp),
+                                        shape = RoundedCornerShape(InfinityTokens.RadiusCard),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Column(modifier = Modifier.padding(20.dp)) {
@@ -448,7 +448,13 @@ fun SleepTimerBottomSheetNew(
                                                     text = context.getString(R.string.sleep_timer_quick),
                                                     style = MaterialTheme.typography.titleMedium,
                                                     fontWeight = FontWeight.SemiBold,
-                                                    color = MaterialTheme.colorScheme.onSurface
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                OxytocinCatEmptyBadge(
+                                                    message = "",
+                                                    mood = OxytocinCatMood.COZY,
+                                                    size = 48.dp,
                                                 )
                                             }
 

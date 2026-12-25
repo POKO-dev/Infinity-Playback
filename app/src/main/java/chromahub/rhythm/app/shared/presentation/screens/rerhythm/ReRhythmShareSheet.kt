@@ -411,7 +411,7 @@ private suspend fun saveReRhythmBitmap(context: Context, bitmap: Bitmap, year: I
                     put(MediaStore.Images.Media.MIME_TYPE, "image/png")
                     put(
                         MediaStore.Images.Media.RELATIVE_PATH,
-                        Environment.DIRECTORY_PICTURES + "/Rhythm"
+                        Environment.DIRECTORY_PICTURES + "/Oxytocin"
                     )
                     put(MediaStore.Images.Media.IS_PENDING, 1)
                 }

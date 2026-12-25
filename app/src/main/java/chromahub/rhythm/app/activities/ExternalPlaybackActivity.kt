@@ -740,9 +740,8 @@ fun ExternalPlaybackBottomSheet(
                                     isPlaying = isPlaying
                                 )
                             } else {
-                                val seekSliderState = rememberSyncedSliderState(value = displayedProgress)
-                                Slider(
-                                    state = seekSliderState,
+                                chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider(
+                                    value = displayedProgress,
                                     onValueChange = { newProgress ->
                                         isScrubbing = true
                                         scrubProgress = newProgress.coerceIn(0f, 1f)
@@ -766,12 +765,7 @@ fun ExternalPlaybackBottomSheet(
                                         }
                                         isScrubbing = false
                                     },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = SliderDefaults.colors(
-                                        thumbColor = MaterialTheme.colorScheme.primary,
-                                        activeTrackColor = MaterialTheme.colorScheme.primary,
-                                        inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
-                                    )
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                             }
                             

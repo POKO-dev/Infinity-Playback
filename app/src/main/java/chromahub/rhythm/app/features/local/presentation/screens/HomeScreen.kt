@@ -59,6 +59,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.ui.platform.LocalDensity
+import java.util.Locale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -418,9 +419,32 @@ fun HomeScreen(
     // Select featured content from all albums (enhanced selection)
     val featuredContent = albums
 
-    // Get all unique artists
-    val availableArtists = remember(artists) {
-        artists.sortedBy { it.name }
+    // Rank artists by real listening affinity (recently played recency + frequency + library depth), never alphabetically
+    val availableArtists = remember(artists, recentlyPlayed, songs) {
+        val affinity = mutableMapOf<String, Int>()
+        recentlyPlayed.forEachIndexed { idx, song ->
+            val key = song.artist.trim().lowercase(Locale.ROOT)
+            if (key.isNotEmpty()) {
+                val recencyBonus = (recentlyPlayed.size - idx).coerceAtLeast(1)
+                affinity[key] = (affinity[key] ?: 0) + 10 + recencyBonus * 2
+            }
+        }
+        val trackCounts = mutableMapOf<String, Int>()
+        songs.forEach { song ->
+            val key = song.artist.trim().lowercase(Locale.ROOT)
+            if (key.isNotEmpty()) {
+                trackCounts[key] = (trackCounts[key] ?: 0) + 1
+            }
+        }
+        artists.sortedWith(
+            compareByDescending<Artist> { artist ->
+                val key = artist.name.trim().lowercase(Locale.ROOT)
+                affinity[key] ?: 0
+            }.thenByDescending { artist ->
+                val key = artist.name.trim().lowercase(Locale.ROOT)
+                maxOf(trackCounts[key] ?: 0, artist.numberOfTracks)
+            }.thenBy { it.name.lowercase(Locale.ROOT) }
+        )
     }
 
     val quickPicks = songs.take(8)
@@ -1649,6 +1673,60 @@ private fun ModernScrollableContent(
     ) {
         val pullToRefreshState = rememberPullToRefreshState()
         val isListAtTop by remember { derivedStateOf { lazyListState.firstVisibleItemIndex == 0 && lazyListState.firstVisibleItemScrollOffset == 0 } }
+        // Strict cross-shelf deduplication so the same songs/albums never repeat across Home
+        val heroAlbumIds = remember(currentFeaturedAlbums) { currentFeaturedAlbums.map { it.id }.toSet() }
+        val heroSongIds = remember(currentFeaturedAlbums) { currentFeaturedAlbums.flatMap { it.songs }.map { it.id }.toSet() }
+        val jumpBackInSongs = remember(recentlyPlayed, heroSongIds) {
+            if (recentlyPlayed.size >= 4) {
+                recentlyPlayed.distinctBy { it.id }.filter { it.id !in heroSongIds }.take(4)
+                    .ifEmpty { recentlyPlayed.distinctBy { it.id }.take(4) }
+            } else {
+                emptyList()
+            }
+        }
+        val jumpBackInIds = remember(jumpBackInSongs) { jumpBackInSongs.map { it.id }.toSet() }
+        val recentlyPlayedRemainder = remember(recentlyPlayed, jumpBackInIds, heroSongIds, recentlyPlayedCount) {
+            recentlyPlayed
+                .distinctBy { it.id }
+                .filter { it.id !in jumpBackInIds && it.id !in heroSongIds }
+                .take(recentlyPlayedCount)
+        }
+        val usedSongIds = remember(heroSongIds, jumpBackInIds, recentlyPlayedRemainder) {
+            heroSongIds + jumpBackInIds + recentlyPlayedRemainder.map { it.id }.toSet()
+        }
+        val pickedForYouSongs = remember(allSongs, recentlyPlayed, usedSongIds, recommendedCount) {
+            val artistWeights = mutableMapOf<String, Int>()
+            recentlyPlayed.forEachIndexed { idx, s ->
+                val key = s.artist.trim().lowercase(Locale.ROOT)
+                if (key.isNotEmpty()) {
+                    artistWeights[key] = (artistWeights[key] ?: 0) + (recentlyPlayed.size - idx).coerceAtLeast(1) + 4
+                }
+            }
+            allSongs
+                .asSequence()
+                .distinctBy { it.id }
+                .filter { it.id !in usedSongIds }
+                .sortedWith(
+                    compareByDescending<Song> { s ->
+                        val artBonus = if (s.artworkUri != null) 8 else 0
+                        val tasteBonus = artistWeights[s.artist.trim().lowercase(Locale.ROOT)] ?: 0
+                        val yearBonus = if (s.year >= 2022) 2 else 0
+                        tasteBonus * 3 + artBonus + yearBonus
+                    }.thenByDescending { it.dateAdded }
+                )
+                .take(recommendedCount.coerceIn(6, 12))
+                .toList()
+        }
+        val dedupedNewReleases = remember(newReleases, heroAlbumIds, newReleasesCount) {
+            newReleases.filter { it.id !in heroAlbumIds }.take(newReleasesCount)
+        }
+        val dedupedRecentlyAddedAlbums = remember(recentlyAddedAlbums, heroAlbumIds, dedupedNewReleases, recentlyAddedCount) {
+            val shownNewReleaseIds = dedupedNewReleases.map { it.id }.toSet()
+            recentlyAddedAlbums
+                .filter { it.id !in heroAlbumIds && it.id !in shownNewReleaseIds }
+                .take(recentlyAddedCount)
+        }
+
         PullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = onRefresh,
@@ -1669,16 +1747,17 @@ private fun ModernScrollableContent(
             verticalArrangement = Arrangement.spacedBy(26.dp),
             contentPadding = PaddingValues(
                 top = 0.dp,
-                bottom = 32.dp + LocalMiniPlayerPadding.current.calculateBottomPadding(),
+                bottom = 48.dp + LocalMiniPlayerPadding.current.calculateBottomPadding(),
             )
         ) {
+
         @Composable
         fun RenderLocalSection(sectionId: String) {
             when (sectionId) {
                 "RECENTLY_PLAYED" -> {
-                    if (showRecentlyPlayed) {
+                    if (showRecentlyPlayed && recentlyPlayedRemainder.isNotEmpty()) {
                         ModernRecentlyPlayedSection(
-                            recentlyPlayed = recentlyPlayed.take(recentlyPlayedCount),
+                            recentlyPlayed = recentlyPlayedRemainder,
                             onSongClick = onSongClick,
                             musicViewModel = musicViewModel,
                             coroutineScope = coroutineScope,
@@ -1705,7 +1784,7 @@ private fun ModernScrollableContent(
                                     subtitle = null,
                                     viewAllAction = onViewAllArtists
                                 )
-                                Spacer(modifier = Modifier.height(20.dp))
+                                Spacer(modifier = Modifier.height(16.dp))
                                 ModernEmptyState(
                                     icon = RhythmIcons.ArtistFilled,
                                     title = context.getString(R.string.home_no_artists),
@@ -1717,108 +1796,80 @@ private fun ModernScrollableContent(
                     }
                 }
                 "NEW_RELEASES" -> {
-                    if (showNewReleases) {
+                    if (showNewReleases && dedupedNewReleases.isNotEmpty()) {
                         Column {
                             ModernSectionTitle(
                                 title = context.getString(R.string.home_new_releases),
                                 subtitle = null,
-                                onPlayAll = {
-                                    coroutineScope.launch {
-                                        val allNewReleaseSongs = newReleases.flatMap { album ->
-                                            musicViewModel.getMusicRepository().getSongsForAlbumLocal(album.id)
-                                        }
-                                        if (allNewReleaseSongs.isNotEmpty()) {
-                                            musicViewModel.playSongs(allNewReleaseSongs)
-                                        }
-                                    }
-                                }
                             )
-                            Spacer(modifier = Modifier.height(20.dp))
-                            if (newReleases.isNotEmpty()) {
-                                val newReleasesListState = rememberLazyListState()
-                                LazyRow(
-                                    state = newReleasesListState,
-                                    modifier = Modifier.horizontalEdgeBlend(
-                                        lazyListState = newReleasesListState,
-                                        fadeWidth = 16.dp
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 4.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                                ) {
-                                    items(
-                                        items = newReleases.take(newReleasesCount),
-                                        key = { "newrelease_${it.id}" },
-                                        contentType = { "album" }
-                                    ) { album ->
-                                        ModernAlbumCard(
-                                            album = album,
-                                            onClick = { onAlbumClick(album) },
-                                            widthSizeClass = widthSizeClass,
-                                            heightSizeClass = heightSizeClass
-                                        )
-                                    }
+                            Spacer(modifier = Modifier.height(16.dp))
+                            val newReleasesListState = rememberLazyListState()
+                            LazyRow(
+                                state = newReleasesListState,
+                                modifier = Modifier.horizontalEdgeBlend(
+                                    lazyListState = newReleasesListState,
+                                    fadeWidth = 16.dp
+                                ),
+                                contentPadding = PaddingValues(horizontal = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                items(
+                                    items = dedupedNewReleases,
+                                    key = { "newrelease_${it.id}" },
+                                    contentType = { "album" }
+                                ) { album ->
+                                    ModernAlbumCard(
+                                        album = album,
+                                        onClick = { onAlbumClick(album) },
+                                        widthSizeClass = widthSizeClass,
+                                        heightSizeClass = heightSizeClass
+                                    )
                                 }
-                            } else {
-                                ModernEmptyState(
-                                    icon = MaterialSymbolIcon("new_releases", filled = true),
-                                    title = context.getString(R.string.home_no_new_releases),
-                                    subtitle = context.getString(R.string.home_no_new_releases_desc),
-                                    iconSize = 32.dp
-                                )
                             }
                         }
                     }
                 }
                 "RECENTLY_ADDED" -> {
-                    if (showRecentlyAdded) {
+                    if (showRecentlyAdded && dedupedRecentlyAddedAlbums.isNotEmpty()) {
                         Column {
                             ModernSectionTitle(
                                 title = context.getString(R.string.home_recently_added),
                                 subtitle = null,
-                                onPlayAll = {
-                                    if (recentlyAddedSongs.isNotEmpty()) {
-                                        musicViewModel.playSongs(recentlyAddedSongs)
-                                    }
-                                }
                             )
-                            Spacer(modifier = Modifier.height(20.dp))
-                            if (recentlyAddedAlbums.isNotEmpty()) {
-                                val recentlyAddedListState = rememberLazyListState()
-                                LazyRow(
-                                    state = recentlyAddedListState,
-                                    modifier = Modifier.horizontalEdgeBlend(
-                                        lazyListState = recentlyAddedListState,
-                                        fadeWidth = 16.dp
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 4.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                                ) {
-                                    items(
-                                        items = recentlyAddedAlbums.take(recentlyAddedCount),
-                                        key = { "recentalbum_${it.id}" },
-                                        contentType = { "album" }
-                                    ) { album ->
-                                        ModernAlbumCard(
-                                            album = album,
-                                            onClick = { onAlbumClick(album) },
-                                            widthSizeClass = widthSizeClass,
-                                            heightSizeClass = heightSizeClass
-                                        )
-                                    }
+                            Spacer(modifier = Modifier.height(16.dp))
+                            val recentlyAddedListState = rememberLazyListState()
+                            LazyRow(
+                                state = recentlyAddedListState,
+                                modifier = Modifier.horizontalEdgeBlend(
+                                    lazyListState = recentlyAddedListState,
+                                    fadeWidth = 16.dp
+                                ),
+                                contentPadding = PaddingValues(horizontal = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                items(
+                                    items = dedupedRecentlyAddedAlbums,
+                                    key = { "recentalbum_${it.id}" },
+                                    contentType = { "album" }
+                                ) { album ->
+                                    ModernAlbumCard(
+                                        album = album,
+                                        onClick = { onAlbumClick(album) },
+                                        widthSizeClass = widthSizeClass,
+                                        heightSizeClass = heightSizeClass
+                                    )
                                 }
-                            } else {
-                                ModernEmptyState(
-                                    icon = MaterialSymbolIcon("library_add", filled = true),
-                                    title = context.getString(R.string.home_no_recently_added),
-                                    subtitle = context.getString(R.string.home_no_recently_added_desc),
-                                    iconSize = 32.dp
-                                )
                             }
                         }
                     }
                 }
                 "RECOMMENDED" -> {
-                    // Intentionally omitted on local Home (replaced by sleek quick-pick grid & editorial shelves)
+                    if (pickedForYouSongs.isNotEmpty()) {
+                        OxytocinPickedForYouShelf(
+                            songs = pickedForYouSongs,
+                            onSongClick = onSongClick,
+                        )
+                    }
                 }
                 "RHYTHM_GUARD" -> {
                     if (showRhythmGuardWidget && rhythmGuardMode != AppSettings.RHYTHM_GUARD_MODE_OFF) {
@@ -1850,11 +1901,11 @@ private fun ModernScrollableContent(
         }
 
         fun isLocalSectionVisible(sectionId: String): Boolean = when (sectionId) {
-            "RECENTLY_PLAYED" -> showRecentlyPlayed
-            "ARTISTS" -> showArtists
-            "NEW_RELEASES" -> showNewReleases
-            "RECENTLY_ADDED" -> showRecentlyAdded
-            "RECOMMENDED" -> false
+            "RECENTLY_PLAYED" -> showRecentlyPlayed && recentlyPlayedRemainder.isNotEmpty()
+            "ARTISTS" -> showArtists && availableArtists.isNotEmpty()
+            "NEW_RELEASES" -> showNewReleases && dedupedNewReleases.isNotEmpty()
+            "RECENTLY_ADDED" -> showRecentlyAdded && dedupedRecentlyAddedAlbums.isNotEmpty()
+            "RECOMMENDED" -> pickedForYouSongs.isNotEmpty()
             "RHYTHM_GUARD" -> showRhythmGuardWidget && rhythmGuardMode != AppSettings.RHYTHM_GUARD_MODE_OFF
             "STATS" -> showListeningStats
             else -> false
@@ -1953,13 +2004,22 @@ private fun ModernScrollableContent(
                                             )
                                         }
                                     }
-                                    if (recentlyPlayed.size >= 4) {
+                                    if (jumpBackInSongs.isNotEmpty()) {
                                         Spacer(modifier = Modifier.height(16.dp))
                                         OxytocinJumpBackInStrip(
-                                            songs = recentlyPlayed.take(4),
+                                            songs = jumpBackInSongs,
                                             onSongClick = onSongClick,
                                             modifier = Modifier.padding(horizontal = horizontalPadding),
                                         )
+                                    }
+                                    if (!sectionOrder.contains("RECOMMENDED") && pickedForYouSongs.isNotEmpty()) {
+                                        Spacer(modifier = Modifier.height(24.dp))
+                                        Box(modifier = Modifier.padding(horizontal = horizontalPadding)) {
+                                            OxytocinPickedForYouShelf(
+                                                songs = pickedForYouSongs,
+                                                onSongClick = onSongClick,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1978,27 +2038,26 @@ private fun ModernScrollableContent(
             }
         }
 
-            // Bottom Editorial Footer: one-time tutorial tip + Edit Layout & Settings buttons
+            // Bottom Footer: clean borderless Customize Home pill
             item(key = "home_bottom_controls_footer") {
                 val footerPalette = InfinityTokens.palette()
                 val footerView = androidx.compose.ui.platform.LocalView.current
-                val tutorialShown by appSettings.homeBottomNavTutorialShown.collectAsState()
-                Column(
+                val editSrc = remember { MutableInteractionSource() }
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = horizontalPadding)
-                        .padding(top = 8.dp, bottom = 18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                        .padding(top = 4.dp, bottom = 12.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    // Calm centered Edit Home pill (Settings now lives cleanly in Library's top-right)
                     InfinitySurface(
                         variant = InfinitySurfaceVariant.PILL,
                         shape = CircleShape,
-                        borderWidth = 0.5.dp,
+                        borderWidth = 0.dp,
                         modifier = Modifier
                             .height(44.dp)
-                            .clickable {
+                            .infinityPress(editSrc, pressedScale = 0.95f)
+                            .clickable(interactionSource = editSrc, indication = null) {
                                 performInfinityHaptic(footerView, InfinityHapticKind.TICK)
                                 onEditSectionsClick()
                             },
@@ -2011,11 +2070,11 @@ private fun ModernScrollableContent(
                             Icon(
                                 imageVector = RhythmIcons.Edit,
                                 contentDescription = context.getString(R.string.cd_reorder_home_sections),
-                                tint = footerPalette.foreground,
+                                tint = footerPalette.foreground.copy(alpha = 0.88f),
                                 modifier = Modifier.size(16.dp),
                             )
                             Text(
-                                text = "Edit Home",
+                                text = "Customize Home",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = footerPalette.foreground,
@@ -2048,16 +2107,9 @@ private fun ModernRecentlyPlayedSection(
         ModernSectionTitle(
             title = context.getString(R.string.home_recently_played),
             subtitle = null,
-            onPlayAll = {
-                coroutineScope.launch {
-                    if (recentlyPlayed.isNotEmpty()) {
-                        musicViewModel.playSongs(recentlyPlayed)
-                    }
-                }
-            }
         )
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         if (recentlyPlayed.isNotEmpty()) {
             val isTablet = widthSizeClass != WindowWidthSizeClass.Compact
@@ -2119,14 +2171,7 @@ private fun ModernRecentlyPlayedSection(
                             Box(
                                 modifier = Modifier
                                     .size(136.dp)
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .border(
-                                        BorderStroke(
-                                            0.5.dp,
-                                            if (palette.isDark) Color.White.copy(alpha = 0.09f) else palette.borderSubtle,
-                                        ),
-                                        RoundedCornerShape(18.dp),
-                                    ),
+                                    .clip(RoundedCornerShape(18.dp)),
                             ) {
                                 M3ImageUtils.TrackImage(
                                     imageUrl = song.artworkUri,
@@ -2318,7 +2363,7 @@ private fun ModernSectionTitle(
                     variant = InfinitySurfaceVariant.PILL,
                     shape = CircleShape,
                     customTint = palette.fillCard,
-                    borderWidth = 0.5.dp,
+                    borderWidth = 0.dp,
                     modifier = Modifier
                         .height(32.dp)
                         .infinityPress(playSrc, pressedScale = 0.92f)
@@ -2354,7 +2399,7 @@ private fun ModernSectionTitle(
                     variant = InfinitySurfaceVariant.PILL,
                     shape = CircleShape,
                     customTint = palette.fillCard,
-                    borderWidth = 0.5.dp,
+                    borderWidth = 0.dp,
                     modifier = Modifier
                         .height(30.dp)
                         .infinityPress(seeAllSrc, pressedScale = 0.92f)
@@ -2561,10 +2606,6 @@ private fun ModernFeaturedSection(
                                             containerColor = Color.White.copy(alpha = 0.22f),
                                             contentColor = Color.White
                                         ),
-                                        border = androidx.compose.foundation.BorderStroke(
-                                            0.5.dp,
-                                            Color.White.copy(alpha = 0.14f)
-                                        ),
                                         contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
                                         modifier = Modifier.height(44.dp)
                                     ) {
@@ -2734,31 +2775,35 @@ private fun ModernFeaturedSection(
                         }
 
                         if (showPlayButton) {
-                            Box(
+                            val playSrc = remember { MutableInteractionSource() }
+                            InfinitySurface(
+                                variant = InfinitySurfaceVariant.PILL,
+                                shape = CircleShape,
+                                customTint = Color.White.copy(alpha = 0.20f),
+                                borderWidth = 0.dp,
+                                contentColor = Color.White,
                                 modifier = Modifier
                                     .height(42.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.94f))
-                                    .clickable {
+                                    .infinityPress(playSrc, pressedScale = 0.93f)
+                                    .clickable(interactionSource = playSrc, indication = null) {
                                         HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
                                         if (onPlayAlbum != null) onPlayAlbum(album) else viewModel.playAlbum(album)
-                                    }
-                                    .padding(horizontal = 22.dp),
-                                contentAlignment = Alignment.Center,
+                                    },
                             ) {
                                 Row(
+                                    modifier = Modifier.padding(horizontal = 22.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     OxytocinIcons.Play(
-                                        tint = Color(0xFF101218),
+                                        tint = Color.White,
                                         modifier = Modifier.size(16.dp),
                                     )
                                     Text(
                                         text = context.getString(R.string.action_play),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF101218),
+                                        color = Color.White,
                                     )
                                 }
                             }
@@ -2896,14 +2941,7 @@ private fun ModernArtistCard(
         Box(
             modifier = Modifier
                 .size(cardSize)
-                .clip(CircleShape)
-                .border(
-                    BorderStroke(
-                        0.5.dp,
-                        if (palette.isDark) Color.White.copy(alpha = 0.10f) else palette.borderSubtle,
-                    ),
-                    CircleShape,
-                ),
+                .clip(CircleShape),
         ) {
             M3ImageUtils.ArtistImage(
                 imageUrl = resolvedArtUri,
@@ -2963,14 +3001,7 @@ private fun ModernAlbumCard(
         Box(
             modifier = Modifier
                 .size(artSize)
-                .clip(RoundedCornerShape(18.dp))
-                .border(
-                    BorderStroke(
-                        0.5.dp,
-                        if (palette.isDark) Color.White.copy(alpha = 0.09f) else palette.borderSubtle,
-                    ),
-                    RoundedCornerShape(18.dp),
-                ),
+                .clip(RoundedCornerShape(18.dp)),
         ) {
             M3ImageUtils.AlbumArt(
                 imageUrl = album.artworkUri,
@@ -3010,7 +3041,6 @@ private fun OxytocinJumpBackInStrip(
     val palette = InfinityTokens.palette()
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val rimColor = if (palette.isDark) Color.White.copy(alpha = 0.09f) else palette.borderSubtle
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -3027,7 +3057,7 @@ private fun OxytocinJumpBackInStrip(
                         variant = InfinitySurfaceVariant.CARD,
                         shape = RoundedCornerShape(16.dp),
                         customTint = palette.fillCard,
-                        borderWidth = 0.5.dp,
+                        borderWidth = 0.dp,
                         modifier = Modifier
                             .weight(1f)
                             .height(54.dp)
@@ -3047,8 +3077,7 @@ private fun OxytocinJumpBackInStrip(
                             Box(
                                 modifier = Modifier
                                     .size(40.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .border(BorderStroke(0.5.dp, rimColor), RoundedCornerShape(10.dp)),
+                                    .clip(RoundedCornerShape(10.dp)),
                             ) {
                                 M3ImageUtils.TrackImage(
                                     imageUrl = song.artworkUri,
@@ -3118,7 +3147,7 @@ private fun ModernListeningStatsSection(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         ModernSectionTitle(
-            title = context.getString(R.string.home_listening_stats),
+            title = "Listening Pulse",
             subtitle = null,
             viewAllAction = onClick,
         )
@@ -3127,22 +3156,13 @@ private fun ModernListeningStatsSection(
             variant = InfinitySurfaceVariant.CARD,
             shape = RoundedCornerShape(24.dp),
             customTint = palette.fillCard,
-            borderWidth = 0.5.dp,
+            borderWidth = 0.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .infinityPress(cardSrc, pressedScale = 0.97f)
                 .clickable(interactionSource = cardSrc, indication = null) { onClick() },
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
-                val ringColor = if (palette.isDark) Color.White.copy(alpha = 0.055f) else Color(0xFF101218).copy(alpha = 0.05f)
-                Canvas(modifier = Modifier.matchParentSize()) {
-                    drawCircle(
-                        color = ringColor,
-                        radius = size.height * 0.85f,
-                        center = Offset(size.width * 0.96f, size.height * 0.14f),
-                        style = Stroke(width = 1.dp.toPx()),
-                    )
-                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -3212,6 +3232,82 @@ private fun OxytocinPulseStat(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+@Composable
+private fun OxytocinPickedForYouShelf(
+    songs: List<Song>,
+    onSongClick: (Song) -> Unit,
+) {
+    val palette = InfinityTokens.palette()
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val shelfState = rememberLazyListState()
+
+    Column {
+        ModernSectionTitle(
+            title = "Picked For You",
+            subtitle = null,
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        LazyRow(
+            state = shelfState,
+            modifier = Modifier.horizontalEdgeBlend(
+                lazyListState = shelfState,
+                fadeWidth = 14.dp,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            items(
+                items = songs,
+                key = { "picked_for_you_${it.id}" },
+                contentType = { "song" },
+            ) { song ->
+                val tileSrc = remember { MutableInteractionSource() }
+                Column(
+                    modifier = Modifier
+                        .width(142.dp)
+                        .infinityPress(tileSrc, pressedScale = 0.95f)
+                        .clickable(interactionSource = tileSrc, indication = null) {
+                            HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                            onSongClick(song)
+                        },
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(142.dp)
+                            .clip(RoundedCornerShape(18.dp)),
+                    ) {
+                        M3ImageUtils.TrackImage(
+                            imageUrl = song.artworkUri,
+                            trackName = song.title,
+                            shape = RoundedCornerShape(18.dp),
+                            applyExpressiveShape = false,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            text = song.title,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.foreground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = song.artist,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.mutedForeground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -3578,7 +3674,7 @@ private fun HomeReRhythmHeaderBanner(
     InfinitySurface(
         variant = InfinitySurfaceVariant.BAR,
         shape = RoundedCornerShape(20.dp),
-        borderWidth = 0.5.dp,
+        borderWidth = 0.dp,
         contentColor = onContainer,
         modifier = Modifier
             .fillMaxWidth()

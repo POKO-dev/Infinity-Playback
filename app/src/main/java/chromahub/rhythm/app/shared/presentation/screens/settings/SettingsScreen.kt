@@ -307,8 +307,8 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxWidth(),
             leftColor = if (currentSong?.artworkUri != null) trackAmbient.seamLeft else null,
             rightColor = if (currentSong?.artworkUri != null) trackAmbient.accent else null,
-            depth = 290.dp,
-            peakAlpha = (0.18f + bpmPulse * 0.16f).coerceIn(0f, 0.42f),
+            depth = 320.dp,
+            pulse = { bpmPulse },
         )
 
         Column(
@@ -2015,7 +2015,7 @@ fun SettingsTipsCarousel(
                 } else {
                     palette.fillCard
                 },
-                borderWidth = 0.5.dp,
+                borderWidth = 0.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable {

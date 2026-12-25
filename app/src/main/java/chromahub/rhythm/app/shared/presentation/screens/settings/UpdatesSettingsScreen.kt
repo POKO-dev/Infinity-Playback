@@ -65,6 +65,8 @@ import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolI
 import chromahub.rhythm.app.infrastructure.audio.rememberBpmGlowPulse
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityAmbientHeaderGlow
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonSize
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinCatEmptyBadge
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinCatMood
 import chromahub.rhythm.app.shared.presentation.infinity.rememberLivingAmbientPalette
 import chromahub.rhythm.app.shared.presentation.viewmodel.rememberMusicViewModel
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonTone
@@ -176,8 +178,8 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             leftColor = if (currentSong?.artworkUri != null) trackAmbient.seamLeft else null,
             rightColor = if (currentSong?.artworkUri != null) trackAmbient.accent else null,
-            depth = 290.dp,
-            peakAlpha = ((if (updateAvailable || isChecking) 0.28f else 0.16f) + bpmPulse * 0.18f).coerceIn(0f, 0.48f),
+            depth = 320.dp,
+            pulse = { if (updateAvailable || isChecking) (bpmPulse * 0.85f + 0.15f).coerceIn(0f, 1f) else bpmPulse },
         )
 
         CollapsibleHeaderScreen(
@@ -202,7 +204,7 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
                         variant = InfinitySurfaceVariant.CARD,
                         shape = RoundedCornerShape(24.dp),
                         strongBorder = false,
-                        borderWidth = 0.5.dp,
+                        borderWidth = 0.dp,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(
@@ -219,6 +221,15 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
                                 .padding(horizontal = 22.dp, vertical = 28.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
+                            val catsEnabled by appSettings.cuteCatsEnabled.collectAsState()
+                            val isUpToDate = !isChecking && !updateAvailable && downloadedFile == null && !isDownloading && errorMessage.isNullOrBlank()
+                            if (isUpToDate && catsEnabled) {
+                                OxytocinCatEmptyBadge(
+                                    message = "",
+                                    mood = OxytocinCatMood.SPARKLE,
+                                    size = 96.dp,
+                                )
+                            } else {
                             Box(
                                 modifier = Modifier.size(116.dp),
                                 contentAlignment = Alignment.Center,
@@ -240,8 +251,7 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
                                     modifier = Modifier
                                         .size(82.dp)
                                         .clip(RoundedCornerShape(InfinityTokens.RadiusCard))
-                                        .background(Color.White)
-                                        .border(BorderStroke(1.dp, palette.borderStrong), RoundedCornerShape(InfinityTokens.RadiusCard)),
+                                        .background(Color.White),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Image(
@@ -250,6 +260,7 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
                                         modifier = Modifier.size(72.dp),
                                     )
                                 }
+                            }
                             }
 
                             Spacer(modifier = Modifier.height(16.dp))
@@ -276,12 +287,11 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
 
                             Spacer(modifier = Modifier.height(14.dp))
 
-                            // Frosted Status Pill
+                            // Borderless Frosted Status Pill
                             Box(
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .background(statusTint.copy(alpha = 0.14f), CircleShape)
-                                    .border(BorderStroke(0.75.dp, statusTint.copy(alpha = 0.35f)), CircleShape)
                                     .padding(horizontal = 14.dp, vertical = 6.dp),
                             ) {
                                 Text(

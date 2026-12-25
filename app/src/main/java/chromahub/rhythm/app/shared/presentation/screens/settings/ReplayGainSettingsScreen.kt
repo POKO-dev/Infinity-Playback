@@ -211,16 +211,15 @@ fun ReplayGainSettingsScreen(
                                 Column(modifier = Modifier.fillMaxWidth()) {
                                     Text(stringResource(R.string.replay_gain_preamp_tagged_desc))
                                     Spacer(modifier = Modifier.height(8.dp))
-                                    val preampSliderState = rememberSyncedSliderState(
+                                    chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider(
                                         value = replayGainPreamp,
-                                        steps = 30,
-                                        valueRange = -15f..15f
-                                    )
-                                    Slider(
-                                        state = preampSliderState,
+                                        valueRange = -15f..15f,
                                         onValueChange = {
-                                            HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                                            appSettings.setReplayGainPreamp(it)
+                                            val snapped = kotlin.math.round(it)
+                                            if (snapped != replayGainPreamp) {
+                                                HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                            }
+                                            appSettings.setReplayGainPreamp(snapped)
                                         },
                                         modifier = Modifier.fillMaxWidth()
                                     )
@@ -246,16 +245,15 @@ fun ReplayGainSettingsScreen(
                                 Column(modifier = Modifier.fillMaxWidth()) {
                                     Text(stringResource(R.string.replay_gain_preamp_untagged_desc))
                                     Spacer(modifier = Modifier.height(8.dp))
-                                    val untaggedPreampSliderState = rememberSyncedSliderState(
+                                    chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider(
                                         value = replayGainPreampUntagged,
-                                        steps = 30,
-                                        valueRange = -15f..15f
-                                    )
-                                    Slider(
-                                        state = untaggedPreampSliderState,
+                                        valueRange = -15f..15f,
                                         onValueChange = {
-                                            HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                                            appSettings.setReplayGainPreampUntagged(it)
+                                            val snapped = kotlin.math.round(it)
+                                            if (snapped != replayGainPreampUntagged) {
+                                                HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                            }
+                                            appSettings.setReplayGainPreampUntagged(snapped)
                                         },
                                         modifier = Modifier.fillMaxWidth()
                                     )

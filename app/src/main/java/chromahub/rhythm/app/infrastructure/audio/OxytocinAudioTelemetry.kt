@@ -9,11 +9,14 @@ import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,6 +26,7 @@ import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.max
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -671,8 +675,10 @@ object OxytocinAudioTelemetry {
 }
 
 /**
- * Acquires [OxytocinAudioTelemetry] while composed and returns a smooth 0..1 glow pulse
- * synchronized to detected beats (with soft breathing falloff when quiet or paused).
+ * Acquires [OxytocinAudioTelemetry] while composed and returns a vivid 0..1 beat-reactive pulse:
+ * - Sharp attack + smooth exponential decay from real PCM beat hits (`0.06` valley -> `1.0` peak).
+ * - Synchronized BPM-phase clock fallback whenever Android Audio Offload bypasses the PCM tap
+ *   so the glow always breathes unmistakably on the beat while music is playing.
  */
 @Composable
 fun rememberBpmGlowPulse(isPlaying: Boolean): State<Float> {
@@ -686,11 +692,65 @@ fun rememberBpmGlowPulse(isPlaying: Boolean): State<Float> {
             }
         }
     }
-    val telemetry by OxytocinAudioTelemetry.state.collectAsState()
-    return remember(isPlaying) {
-        derivedStateOf {
-            if (!isPlaying) 0.18f
-            else (0.22f + telemetry.beatPulse * 0.60f + telemetry.overallEnergy * 0.18f).coerceIn(0f, 1f)
+    val pulseState = remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(isPlaying) {
+        if (!isPlaying) {
+            // Smooth decay to rest when paused
+            val start = pulseState.floatValue
+            if (start <= 0.01f) {
+                pulseState.floatValue = 0f
+                return@LaunchedEffect
+            }
+            val startNs = withFrameNanos { it }
+            while (true) {
+                val elapsed = (withFrameNanos { it } - startNs) / 1_000_000f
+                val t = (elapsed / 260f).coerceIn(0f, 1f)
+                pulseState.floatValue = start * (1f - t) * (1f - t)
+                if (t >= 1f) break
+            }
+            return@LaunchedEffect
+        }
+
+        var lastPcmActiveNs = withFrameNanos { it }
+        var phase = 0.0
+        var lastFrameNs = lastPcmActiveNs
+        var smoothed = pulseState.floatValue
+
+        while (true) {
+            val nowNs = withFrameNanos { it }
+            val dtSec = ((nowNs - lastFrameNs) / 1_000_000_000.0).coerceIn(0.0, 0.08)
+            lastFrameNs = nowNs
+
+            val snap = OxytocinAudioTelemetry.state.value
+            val pcmLive = snap.overallEnergy > 0.025f || snap.beatPulse > 0.05f
+            if (pcmLive) {
+                lastPcmActiveNs = nowNs
+            }
+            val useClockFallback = (nowNs - lastPcmActiveNs) > 350_000_000L
+
+            val target = if (!useClockFallback) {
+                val transient = snap.beatPulse.coerceIn(0f, 1f).toDouble().pow(0.68).toFloat()
+                val energyLift = (snap.overallEnergy * 0.20f).coerceIn(0f, 0.16f)
+                (0.06f + transient * 0.86f + energyLift).coerceIn(0.06f, 1f)
+            } else {
+                val bpm = snap.estimatedBpm.takeIf { it in 68f..176f } ?: 118f
+                phase = (phase + dtSec * (bpm / 60.0)) % 1.0
+                // Sharp beat attack in the first 7% of the beat, graceful exponential decay afterwards
+                val wave = if (phase < 0.07) {
+                    (phase / 0.07).toFloat()
+                } else {
+                    exp(-(phase - 0.07) * 5.2).toFloat()
+                }
+                (0.06f + wave * 0.88f).coerceIn(0.06f, 1f)
+            }
+
+            // Crisp fast rise on kick/attack, silky organic release on fall
+            val lerpRate = if (target > smoothed) 0.55f else 0.18f
+            smoothed += (target - smoothed) * lerpRate
+            pulseState.floatValue = smoothed.coerceIn(0f, 1f)
         }
     }
+
+    return pulseState
 }

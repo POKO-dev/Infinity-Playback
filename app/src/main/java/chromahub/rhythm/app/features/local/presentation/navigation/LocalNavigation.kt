@@ -15,6 +15,7 @@ import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.presentation.infinity.LocalInfinityBlurEnabled
 import chromahub.rhythm.app.shared.presentation.infinity.LocalInfinityHazeState
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinIcons
 import chromahub.rhythm.app.shared.presentation.infinity.infinityPress
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -1653,14 +1654,16 @@ private fun LocalNavigationContent(
                             InfinityDockItem(
                                 id = Screen.Home.route,
                                 label = context.getString(R.string.common_home),
-                                icon = RhythmIcons.Home,
-                                selectedIcon = RhythmIcons.HomeFilled,
+                                customIcon = { selected, tint, mod ->
+                                    OxytocinIcons.DockHome(filled = selected, modifier = mod, tint = tint)
+                                },
                             ),
                             InfinityDockItem(
                                 id = libraryRoute,
                                 label = context.getString(R.string.common_library),
-                                icon = RhythmIcons.Navigation.LibraryOutlined,
-                                selectedIcon = RhythmIcons.Navigation.Library,
+                                customIcon = { selected, tint, mod ->
+                                    OxytocinIcons.DockLibrary(filled = selected, modifier = mod, tint = tint)
+                                },
                             ),
                         )
                         InfinityFloatingDock(
@@ -1676,16 +1679,13 @@ private fun LocalNavigationContent(
                                     restoreState = true
                                 }
                             },
-                            onReselect = { route ->
-                                if (route == libraryRoute) {
-                                    libraryLocateTrigger++
-                                }
-                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 6.dp),
                             compact = bottomNavIconOnly,
-                            moreIcon = if (isSearchSelected) RhythmIcons.SearchFilled else RhythmIcons.Search,
+                            customMoreIcon = { selected, tint, mod ->
+                                OxytocinIcons.DockSearch(filled = selected, modifier = mod, tint = tint)
+                            },
                             moreLabel = stringResource(R.string.cd_search),
                             moreSelected = isSearchSelected,
                             moreOnLeft = floatingNavSearchLeft,

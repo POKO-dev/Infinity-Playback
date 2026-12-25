@@ -703,7 +703,7 @@ private fun FilterSection(
                     label = "chipCornerRadius"
                 )
 
-                FilterChip(
+                chromahub.rhythm.app.shared.presentation.components.common.ExpressiveFilterChip(
                     selected = isSelected,
                     onClick = {
                         HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
@@ -732,8 +732,7 @@ private fun FilterSection(
                         labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         iconColor = MaterialTheme.colorScheme.onSurfaceVariant
                     ),
-                    shape = RoundedCornerShape(cornerRadius),
-                    border = null
+                    shape = RoundedCornerShape(cornerRadius)
                 )
             }
         }

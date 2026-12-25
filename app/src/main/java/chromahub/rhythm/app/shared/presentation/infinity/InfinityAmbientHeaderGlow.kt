@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
@@ -32,17 +33,19 @@ private const val GLOW_STOP_COUNT = 10
 private val GLOW_STOP_POSITIONS = FloatArray(GLOW_STOP_COUNT + 1) { it / GLOW_STOP_COUNT.toFloat() }
 
 /**
- * Subtle ambient corner-bloom wash anchored behind screen headers
- * (inspired by Mochy Music's `HomeTopGlow.kt`, calibrated for Infinity Obsidian).
- * Fades smoothly to transparent with zero hard seam and never redraws on scroll alpha changes.
+ * Ambient corner-bloom wash anchored behind screen headers.
+ * Shaders are cached once at full strength (`1.0f`); live beat pulse and scroll visibility
+ * animate cleanly inside [graphicsLayer] (alpha `0.10 -> 0.62` + subtle radial scale bloom
+ * `1.0x -> 1.24x`) without reallocating shaders on every beat frame.
  */
 @Composable
 fun InfinityAmbientHeaderGlow(
     modifier: Modifier = Modifier,
     leftColor: Color? = null,
     rightColor: Color? = null,
-    depth: Dp = 260.dp,
+    depth: Dp = 280.dp,
     peakAlpha: Float = 0.24f,
+    pulse: (() -> Float)? = null,
     visibility: () -> Float = { 1f },
 ) {
     val palette = InfinityTokens.palette()
@@ -66,7 +69,17 @@ fun InfinityAmbientHeaderGlow(
     Spacer(
         modifier = modifier
             .graphicsLayer {
-                alpha = visibility().coerceIn(0f, 1f)
+                val vis = visibility().coerceIn(0f, 1f)
+                if (pulse != null) {
+                    val p = pulse().coerceIn(0f, 1f)
+                    alpha = (vis * (0.10f + p * 0.52f)).coerceIn(0f, 0.72f)
+                    val s = 1f + p * 0.24f
+                    scaleX = s
+                    scaleY = s
+                    transformOrigin = TransformOrigin(0.5f, 0f)
+                } else {
+                    alpha = (vis * peakAlpha).coerceIn(0f, 1f)
+                }
                 compositingStrategy = CompositingStrategy.ModulateAlpha
             }
             .drawWithCache {
@@ -75,8 +88,9 @@ fun InfinityAmbientHeaderGlow(
                 if (width <= 0f || height <= 0f) {
                     return@drawWithCache onDrawBehind {}
                 }
-                leftPaint.shader = buildCornerShader(animLeft, width * 0.14f, width, height, peakAlpha)
-                rightPaint.shader = buildCornerShader(animRight, width * 0.88f, width, height, peakAlpha * 0.82f)
+                // Cache full-strength shaders once; live alpha/bloom is applied in graphicsLayer.
+                leftPaint.shader = buildCornerShader(animLeft, width * 0.14f, width, height, 1.0f)
+                rightPaint.shader = buildCornerShader(animRight, width * 0.88f, width, height, 0.86f)
                 onDrawBehind {
                     drawIntoCanvas { canvas ->
                         canvas.nativeCanvas.drawRect(0f, 0f, width, height, leftPaint)

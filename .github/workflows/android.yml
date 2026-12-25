@@ -101,11 +101,11 @@ jobs:
         - **Universal installer:** `Oxytocin-*-githubRelease.apk`
 
         ### What's New in {tag}
-        - **Reorganized Settings Into 5 Clear Pillars:** Everything now lives where you expect it — **Look & Feel**, **Audio & Lyrics**, **Library & Offline**, **Controls & System**, and **Updates & About** — with zero duplicate entries and borderless surfaces across every sub-settings page
-        - **Cleaned Out Dead Controls:** Removed unused legacy player/mini-player theme toggles and old progress-bar options, and moved **Bottom Navigation** settings into **Mini-Player & Navigation**
-        - **Smarter Settings Search:** Added instant search entries for **Sakura Pink**, **Inter Font**, **Cute Cats**, **Offline & Downloads**, **System & HyperOS**, **HDR Display**, and **Library Tab Order**
-        - **Theme & Visual Polish:** Fixed **Speed, Pitch & Reverb** sheet colors under **Sakura Pink**, unified asymmetric corners across 5 bottom sheets, fixed Home artwork cutouts and circular artist placeholders in Search, and removed the last stray old branding text on shared lyric cards and export folders
-        - **Crash-Safety Hardening:** Replaced 17 unsafe force-unwraps across the player, Home, Library, Search, and Software Update screens with null-safe checks
+        - **Refined Bottom Bar:** Replaced the generic navigation icons with custom softly-rounded **Home**, **Library**, and **Search** icons, unified labels with the app font, tightened proportions, and stopped bottom-bar taps from unexpectedly scrolling your Library
+        - **Rebuilt Home Screen:** Eliminated duplicate tracks across **Jump Back In** and **Recently Played**, added a taste-ranked **Picked For You** shelf, ranked **Top Artists** by your actual listening history instead of alphabetically, switched the hero **Play** button to a subtle frosted pill, stripped repetitive row controls and card outlines, and smoothed the **Listening Pulse** summary and **Customize Home** footer
+        - **Truly Borderless Design:** Removed outline borders globally across Settings, Home, Library, Search, About, Software Update, Quick Setup, dialogs, and segmented controls — plus upgraded segmented selectors, switches, sliders, chips, and artist header pills to cohesive borderless frosted controls
+        - **Vivid Beat-Reactive Glow:** Rebuilt the ambient header and mini-player glow engine so light genuinely pulses and blooms on every beat (with a synchronized tempo pulse fallback during hardware audio offload)
+        - **Upgraded Pull-to-Refresh & 4 New Cute Cats:** Added elastic spring bounce, squash-and-stretch physics, floating music notes, and a frosted **Scanning...** pill on pull-to-refresh — plus 4 brand-new hand-drawn cat illustrations for Search, Empty Playlists & Queue, Software Update, and Sleep Timer / Offline Downloads (still off by default under **Cute Cats**)
         - **Clean, Seamless In-Place Updates:** Signed with the permanent release key so updates install cleanly in-place from **Settings → Updates & About → Software Update**
         """
         open("release_notes.md", "w").write("\n".join(line[8:] if line.startswith("        ") else line for line in notes.splitlines()) + "\n")
