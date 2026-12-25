@@ -183,7 +183,7 @@ fun MiniPlayerCustomizationSettingsScreen(onBackClick: () -> Unit) {
     val floatingNavSearchLeft by appSettings.floatingNavSearchLeft.collectAsState()
 
     CollapsibleHeaderScreen(
-        title = "Mini-Player & Navigation",
+        title = "Mini-Player & Dock",
         showBackButton = true,
         onBackClick = onBackClick
     ) { modifier ->
@@ -221,7 +221,7 @@ fun MiniPlayerCustomizationSettingsScreen(onBackClick: () -> Unit) {
                             )
                         ),
                     ),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard
                 )
             }
 
@@ -266,7 +266,7 @@ fun MiniPlayerCustomizationSettingsScreen(onBackClick: () -> Unit) {
                             )
                         ),
                     ),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard
                 )
             }
 
@@ -310,7 +310,7 @@ fun MiniPlayerCustomizationSettingsScreen(onBackClick: () -> Unit) {
                             )
                         ),
                     ),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard
                 )
             }
 

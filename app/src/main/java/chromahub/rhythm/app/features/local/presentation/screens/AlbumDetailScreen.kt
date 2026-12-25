@@ -19,6 +19,7 @@ import chromahub.rhythm.app.shared.presentation.infinity.infinityPress
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.ui.theme.ActiveItemShape
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
+import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import androidx.activity.compose.BackHandler
 import android.net.Uri
 import android.widget.Toast
@@ -1154,9 +1155,7 @@ fun AlbumDetailScreen(
                 }
             ) { paddingValues ->
                 val density = LocalDensity.current
-                OxytocinFrostedPopover(
-                    expanded = showSortMenu,
-                    onDismissRequest = { showSortMenu = false },
+,
                     hazeState = detailHaze,
                     topPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 58.dp,
                     endPadding = 16.dp,
@@ -1444,6 +1443,10 @@ fun AlbumDetailScreen(
         }
     }
 
+                OxytocinFrostedPopover(
+                    expanded = showSortMenu,
+                    onDismissRequest = { showSortMenu = false }
+
     // Multi-artist picker
     if (showArtistPicker && artistPickerCandidates.isNotEmpty()) {
         ArtistChooserBottomSheet(
@@ -1656,9 +1659,9 @@ private fun AlbumListControls(
             DropdownMenu(
                 expanded = showSortMenu,
                 onDismissRequest = onDismissSortMenu,
-                shape = RhythmSortMenuShape,
-                containerColor = ctrlPalette.fillCard,
-                shadowElevation = RhythmSortMenuElevation,
+                shape = RoundedCornerShape(24.dp),
+                containerColor = ctrlPalette.fallbackSheet,
+                shadowElevation = 0.dp,
                 modifier = Modifier
                     .widthIn(min = 250.dp)
                     .padding(8.dp)

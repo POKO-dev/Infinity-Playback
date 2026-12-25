@@ -6,6 +6,8 @@
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 package chromahub.rhythm.app.features.local.presentation.screens
 
+import chromahub.rhythm.app.shared.presentation.infinity.ApplyOxytocinDialogWindowBlur
+
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.RhythmAdaptiveModalSheet
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.SheetAdaptiveType
 import chromahub.rhythm.app.shared.presentation.components.common.dragToSelect
@@ -2489,7 +2491,9 @@ fun LibraryScreen(
                     modifier = Modifier.size(24.dp)
                 )
             },
-            title = { Text(stringResource(R.string.updates_status_error)) },
+            title = {
+            ApplyOxytocinDialogWindowBlur()
+ Text(stringResource(R.string.updates_status_error)) },
             text = { Text(operationError ?: "") },
             confirmButton = {
                 Button(onClick = { operationError = null }) {
@@ -2502,8 +2506,9 @@ fun LibraryScreen(
                     Text(stringResource(R.string.ui_ok))
                 }
             },
-            shape = RoundedCornerShape(24.dp)
-        )
+            shape = RoundedCornerShape(28.dp),
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f)
+    )
     }
 
     if (showImportResultDialog && importResult != null) {
@@ -2517,7 +2522,9 @@ fun LibraryScreen(
                     modifier = Modifier.size(24.dp)
                 )
             },
-            title = { Text(stringResource(R.string.import_complete_title)) },
+            title = {
+            ApplyOxytocinDialogWindowBlur()
+ Text(stringResource(R.string.import_complete_title)) },
             text = {
                 importResult?.let { (count, message) ->
                     Text(pluralStringResource(R.plurals.playlist_import_success, count, count, message))
@@ -2554,8 +2561,9 @@ fun LibraryScreen(
                     Text(stringResource(R.string.bottomsheet_lyrics_later))
                 }
             },
-            shape = RoundedCornerShape(24.dp)
-        )
+            shape = RoundedCornerShape(28.dp),
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f)
+    )
     }
 
     // In-window live-blurred frosted options popover (replaces unblurred Android DropdownMenu!)
@@ -2826,7 +2834,7 @@ fun LibraryScreen(
                                     )
                                 }
                                 Icon(
-                                    imageVector = RhythmIcons.ChevronRight,
+                                    imageVector = MaterialSymbolIcon("chevron_right"),
                                     contentDescription = null,
                                     tint = libPalette.mutedForeground,
                                     modifier = Modifier.size(18.dp),
@@ -2877,7 +2885,7 @@ fun LibraryScreen(
                                     )
                                 }
                                 Icon(
-                                    imageVector = RhythmIcons.ChevronRight,
+                                    imageVector = MaterialSymbolIcon("chevron_right"),
                                     contentDescription = null,
                                     tint = libPalette.mutedForeground,
                                     modifier = Modifier.size(18.dp),

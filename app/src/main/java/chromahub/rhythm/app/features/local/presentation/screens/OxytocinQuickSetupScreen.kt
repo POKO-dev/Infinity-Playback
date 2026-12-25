@@ -151,7 +151,7 @@ fun OxytocinQuickSetupScreen(
         if (audioGranted) {
             if (finishAfterPermission) {
                 finishAfterPermission = false
-                appSettings.requestFullMediaRescan()
+                appSettings.requestFullMediaRescanOnNextLaunch(reason = "quick_setup_permission_granted")
                 musicViewModel.refreshLibrary(showMediaScanLoader = false)
                 onFinish()
             }
@@ -180,6 +180,7 @@ fun OxytocinQuickSetupScreen(
             if (!resolvedPath.isNullOrBlank()) {
                 appSettings.addFolderToWhitelist(resolvedPath)
                 appSettings.setMediaScanMode(MediaScanMode.WHITELIST)
+                appSettings.requestFullMediaRescanOnNextLaunch(reason = "quick_setup_folder_added")
                 scope.launch(Dispatchers.IO) {
                     runCatching {
                         val dir = File(resolvedPath)
@@ -473,7 +474,7 @@ fun OxytocinQuickSetupScreen(
                     performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
                     if (hasAudioPermissionNow()) {
                         localAudioGranted = true
-                        appSettings.requestFullMediaRescan()
+                        appSettings.requestFullMediaRescanOnNextLaunch(reason = "quick_setup_start_listening")
                         musicViewModel.refreshLibrary(showMediaScanLoader = false)
                         onFinish()
                     } else {

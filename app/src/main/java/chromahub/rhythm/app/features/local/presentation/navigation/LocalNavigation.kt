@@ -5,6 +5,8 @@
 
 package chromahub.rhythm.app.features.local.presentation.navigation
 
+import chromahub.rhythm.app.shared.presentation.infinity.ApplyOxytocinDialogWindowBlur
+
 import chromahub.rhythm.app.core.domain.library.LibraryTabPolicy
 import chromahub.rhythm.app.core.domain.library.UnifiedLibraryMerger
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityDockItem
@@ -1810,10 +1812,16 @@ private fun LocalNavigationContent(
     }
     ) { paddingValues ->
         val localHaze = LocalInfinityHazeState.current
+        var lastNonPlayerRouteLocal by remember { mutableStateOf(startDestination) }
+        LaunchedEffect(currentRoute) {
+            if (currentRoute != Screen.Player.route) {
+                lastNonPlayerRouteLocal = currentRoute
+            }
+        }
         val isMainTabVisible = (
             currentRoute == Screen.Home.route ||
                 currentRoute.startsWith("library") ||
-                (currentRoute == Screen.Player.route && (lastNonPlayerRoute == Screen.Home.route || lastNonPlayerRoute.startsWith("library")))
+                (currentRoute == Screen.Player.route && (lastNonPlayerRouteLocal == Screen.Home.route || lastNonPlayerRouteLocal.startsWith("library")))
             )
         var persistentLibraryTab by remember { mutableStateOf(firstVisibleLibraryTab) }
         LaunchedEffect(navController) {
@@ -1828,7 +1836,7 @@ private fun LocalNavigationContent(
             }
         }
         val activeMainTab = if (currentRoute == Screen.Player.route) {
-            if (lastNonPlayerRoute.startsWith("library")) 1 else 0
+            if (lastNonPlayerRouteLocal.startsWith("library")) 1 else 0
         } else if (currentRoute.startsWith("library")) {
             1
         } else {
@@ -4651,7 +4659,9 @@ private fun LocalNavigationContent(
                                             modifier = Modifier.size(28.dp)
                                         )
                                     },
-                                    title = { Text(stringResource(R.string.playlist_no_songs_available)) },
+                                    title = {
+            ApplyOxytocinDialogWindowBlur()
+ Text(stringResource(R.string.playlist_no_songs_available)) },
                                     text = { Text(stringResource(R.string.playlist_all_in_playlist)) },
                                     confirmButton = {
                                         Button(onClick = {
@@ -4667,8 +4677,9 @@ private fun LocalNavigationContent(
                                             Text(stringResource(R.string.ui_ok))
                                         }
                                     },
-                                    shape = RoundedCornerShape(24.dp)
-                                )
+                                    shape = RoundedCornerShape(28.dp),
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f)
+    )
                             } else {
                                 AddToPlaylistScreen(
                                     targetPlaylist = targetPlaylist,

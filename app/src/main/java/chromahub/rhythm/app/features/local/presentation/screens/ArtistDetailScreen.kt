@@ -999,9 +999,7 @@ fun ArtistDetailScreen(
                     }
                 }
             ) { paddingValues ->
-                OxytocinFrostedPopover(
-                    expanded = showSortMenu,
-                    onDismissRequest = { showSortMenu = false },
+,
                     hazeState = detailHaze,
                     topPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 58.dp,
                     endPadding = 16.dp,
@@ -1204,6 +1202,10 @@ fun ArtistDetailScreen(
                     )
                 }
             }
+                OxytocinFrostedPopover(
+                    expanded = showSortMenu,
+                    onDismissRequest = { showSortMenu = false }
+
         }
     }
 }
@@ -1784,9 +1786,10 @@ private fun ArtistSongItem(
                         },
                         modifier = Modifier
                             .widthIn(min = 220.dp)
-                            .background(palette.fillCard)
                             .padding(4.dp),
-                        shape = RoundedCornerShape(20.dp)
+                        containerColor = palette.fallbackSheet,
+                        shadowElevation = 0.dp,
+                        shape = RoundedCornerShape(24.dp)
                     ) {
                         RhythmSongMenuContent(
                             song = song,

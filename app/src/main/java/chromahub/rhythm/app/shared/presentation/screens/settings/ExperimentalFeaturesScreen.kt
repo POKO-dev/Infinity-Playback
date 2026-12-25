@@ -667,16 +667,16 @@ fun LabsSettingsScreen(
                                 Column {
                                     Text(
                                         text = if (hdrScope == "UI_ONLY") {
-                                            "Reference SDR backdrops; HDR lifts Enhanced Textures glow, lyrics, and badges only"
+                                            "Keep artwork and backgrounds normal while brightening glows, lyrics, and badges"
                                         } else {
-                                            "Full HDR across living ambient backdrops, corner bloom, Enhanced Textures glow, and UI"
+                                            "Full HDR across backgrounds, glows, lyrics, and UI highlights"
                                         },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                     Spacer(modifier = Modifier.height(10.dp))
                                     ExpressiveButtonGroup(
-                                        items = listOf("UI Elements Only", "Everything"),
+                                        items = listOf("UI Only", "Everything"),
                                         selectedIndex = if (hdrScope == "UI_ONLY") 0 else 1,
                                         onItemClick = { index ->
                                             HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)

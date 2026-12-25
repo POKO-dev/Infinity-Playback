@@ -344,6 +344,7 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
                                         message = "",
                                         mood = mood,
                                         size = 122.dp,
+                                        alwaysShow = true,
                                     )
                                 }
                             }

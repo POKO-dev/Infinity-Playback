@@ -50,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
@@ -488,13 +489,13 @@ fun InfinityMiniPlayer(
                                 val t = i / 20f
                                 val rem = 1f - t
                                 val falloff = rem * rem * (3f - 2f * rem)
-                                t to glowColor.copy(alpha = (glowIntensity * 0.58f * falloff).coerceIn(0f, 1f))
+                                t to glowColor.copy(alpha = (glowIntensity * 0.64f * falloff).coerceIn(0f, 1f))
                             }
                             val stopsR = Array(21) { i ->
                                 val t = i / 20f
                                 val rem = 1f - t
                                 val falloff = rem * rem * (3f - 2f * rem)
-                                t to glowSeam.copy(alpha = (glowIntensity * 0.50f * falloff).coerceIn(0f, 1f))
+                                t to glowSeam.copy(alpha = (glowIntensity * 0.56f * falloff).coerceIn(0f, 1f))
                             }
                             val shift = w * 0.14f
                             androidx.compose.ui.graphics.drawscope.scale(

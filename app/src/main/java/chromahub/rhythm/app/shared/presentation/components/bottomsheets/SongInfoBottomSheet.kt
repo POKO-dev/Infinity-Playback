@@ -4,6 +4,9 @@
  */
 
 package chromahub.rhythm.app.shared.presentation.components.bottomsheets
+
+import chromahub.rhythm.app.shared.presentation.infinity.ApplyOxytocinDialogWindowBlur
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.SheetAdaptiveType
 
 
@@ -338,6 +341,8 @@ fun SongInfoBottomSheet(
         AlertDialog(
             onDismissRequest = { showBlacklistTrackConfirm = false },
             title = {
+            ApplyOxytocinDialogWindowBlur()
+
                 Row(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -407,14 +412,17 @@ fun SongInfoBottomSheet(
                     Text(stringResource(R.string.ui_cancel))
                 }
             },
-            shape = RoundedCornerShape(24.dp)
-        )
+            shape = RoundedCornerShape(28.dp),
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f)
+    )
     }
     
     if (showBlacklistFolderConfirm) {
         AlertDialog(
             onDismissRequest = { showBlacklistFolderConfirm = false },
             title = {
+            ApplyOxytocinDialogWindowBlur()
+
                 Row(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -502,8 +510,9 @@ fun SongInfoBottomSheet(
                     Text(stringResource(R.string.ui_cancel))
                 }
             },
-            shape = RoundedCornerShape(24.dp)
-        )
+            shape = RoundedCornerShape(28.dp),
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f)
+    )
     }
 
     val renderEditSheet: @Composable () -> Unit = {
@@ -2079,6 +2088,8 @@ private fun EditSongSheet(
             AlertDialog(
                 onDismissRequest = { showWarningDialog = false },
                 title = {
+            ApplyOxytocinDialogWindowBlur()
+
                     Row(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -2141,8 +2152,9 @@ private fun EditSongSheet(
                         Text(stringResource(R.string.ui_cancel))
                     }
                 },
-                shape = RoundedCornerShape(24.dp)
-            )
+                shape = RoundedCornerShape(28.dp),
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f)
+    )
         }
     } else {
         RhythmAdaptiveModalSheet(
@@ -2397,6 +2409,8 @@ private fun EditSongSheet(
         AlertDialog(
             onDismissRequest = { showWarningDialog = false },
             title = {
+            ApplyOxytocinDialogWindowBlur()
+
                 Row(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -2459,8 +2473,9 @@ private fun EditSongSheet(
                     Text(stringResource(R.string.ui_cancel))
                 }
             },
-            shape = RoundedCornerShape(24.dp)
-        )
+            shape = RoundedCornerShape(28.dp),
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f)
+    )
     }
     }
 }

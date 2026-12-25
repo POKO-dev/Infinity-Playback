@@ -7,6 +7,9 @@
 
 package chromahub.rhythm.app.shared.presentation.components.bottomsheets
 
+import chromahub.rhythm.app.shared.presentation.infinity.ApplyOxytocinDialogWindowBlur
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+
 import androidx.compose.foundation.lazy.rememberLazyListState
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.AdaptiveSheetScrollContainer
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.RhythmAdaptiveModalSheet
@@ -517,7 +520,9 @@ fun DeviceConfigurationBottomSheet(
                     modifier = Modifier.size(28.dp)
                 )
             },
-            title = { Text(stringResource(R.string.autoeq_delete_device_title)) },
+            title = {
+            ApplyOxytocinDialogWindowBlur()
+ Text(stringResource(R.string.autoeq_delete_device_title)) },
             text = { Text(stringResource(R.string.deviceconfiguration_delete_confirm, device.name)) },
             confirmButton = {
                 Button(
@@ -549,8 +554,9 @@ fun DeviceConfigurationBottomSheet(
                     Text(stringResource(R.string.ui_cancel))
                 }
             },
-            shape = RoundedCornerShape(24.dp)
-        )
+            shape = RoundedCornerShape(28.dp),
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f)
+    )
     }
     
     // AutoEQ Profile Selector for Device
@@ -1190,6 +1196,8 @@ internal fun AddEditDeviceDialog(
             )
         },
         title = {
+            ApplyOxytocinDialogWindowBlur()
+
             Text(if (isEditing) stringResource(R.string.device_configuration_edit_device) else stringResource(R.string.device_configuration_add_device))
         },
         text = {
@@ -1342,6 +1350,7 @@ internal fun AddEditDeviceDialog(
                 Text(stringResource(R.string.ui_cancel))
             }
         },
-        shape = RoundedCornerShape(24.dp)
+        shape = RoundedCornerShape(28.dp),
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f)
     )
 }

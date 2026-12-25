@@ -223,16 +223,17 @@ fun OxytocinPullToRefreshIndicator(
  */
 @Composable
 fun OxytocinCatEmptyBadge(
-    message: String,
+    message: String = "",
     modifier: Modifier = Modifier,
     mood: OxytocinCatMood = OxytocinCatMood.SLEEP,
     size: Dp = 112.dp,
+    alwaysShow: Boolean = false,
 ) {
     val context = LocalContext.current
     val appSettings = remember(context) { AppSettings.getInstance(context) }
     val catsEnabled by appSettings.cuteCatsEnabled.collectAsState()
     val palette = InfinityTokens.palette()
-    if (!catsEnabled) return
+    if (!alwaysShow && !catsEnabled) return
 
     Column(
         modifier = modifier,

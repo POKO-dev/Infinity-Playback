@@ -7,6 +7,9 @@
 
 package chromahub.rhythm.app.shared.presentation.screens.settings
 
+import chromahub.rhythm.app.shared.presentation.infinity.ApplyOxytocinDialogWindowBlur
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -1636,6 +1639,8 @@ fun ViperSettingsScreen(
                 )
             },
             title = {
+            ApplyOxytocinDialogWindowBlur()
+
                 Text(
                     text = stringResource(R.string.bottomsheet_reset),
                     style = MaterialTheme.typography.headlineSmall,
@@ -1691,8 +1696,9 @@ fun ViperSettingsScreen(
                     Text(stringResource(R.string.dialog_cancel))
                 }
             },
-            shape = RoundedCornerShape(28.dp)
-        )
+            shape = RoundedCornerShape(28.dp),
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f)
+    )
     }
 }
 

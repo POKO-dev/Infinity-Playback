@@ -120,10 +120,15 @@ private sealed class MochyLyricEntry {
     data class WordLine(
         val enhanced: EnhancedLyricLine,
         val plainText: String,
+        val backgroundLines: List<Pair<EnhancedLyricLine, String>> = emptyList(),
         override val key: String,
     ) : MochyLyricEntry() {
         override val timestampMs: Long get() = enhanced.lineTimestamp
-        override val endTimeMs: Long get() = enhanced.lineEndtime
+        override val endTimeMs: Long
+            get() = maxOf(
+                enhanced.lineEndtime,
+                backgroundLines.maxOfOrNull { it.first.lineEndtime } ?: 0L,
+            )
     }
 
     data class SyncedLine(
@@ -164,20 +169,49 @@ private fun cachedDecalBlur(radiusPx: Float): RenderEffect? {
         .also { BlurEffectCache[step] = it }
 }
 
-private fun needsSpaceAfter(word: EnhancedWord, nextWord: EnhancedWord?): Boolean {
-    if (nextWord == null || word.isPart) return false
-    if (word.text.endsWith(' ') || nextWord.text.startsWith(' ')) return false
-    val nextText = nextWord.text
+internal fun oxytocinNeedsSpaceAfter(wordText: String, nextText: String, isPart: Boolean): Boolean {
+    if (isPart) return false
+    if (wordText.endsWith(' ') || nextText.startsWith(' ')) return false
     val firstNext = nextText.firstOrNull() ?: return false
     if (firstNext in ",.!?;:)]}…") return false
-    if ((firstNext == '"' || firstNext == '\'') && nextText.length == 1) return false
+    if (firstNext == '\'' || firstNext == '’') {
+        val tail = nextText.lowercase()
+        if (tail.startsWith("'t") || tail.startsWith("’t") ||
+            tail.startsWith("'s") || tail.startsWith("’s") ||
+            tail.startsWith("'m") || tail.startsWith("’m") ||
+            tail.startsWith("'re") || tail.startsWith("’re") ||
+            tail.startsWith("'ve") || tail.startsWith("’ve") ||
+            tail.startsWith("'ll") || tail.startsWith("’ll") ||
+            tail.startsWith("'d") || tail.startsWith("’d") ||
+            tail.startsWith("'n") || tail.startsWith("’n") ||
+            nextText.length == 1
+        ) return false
+    }
+    if (firstNext == '"' && nextText.length == 1) return false
+    val lowerWord = wordText.lowercase()
+    val lowerNext = nextText.lowercase()
+    if (lowerWord.endsWith("n") && (lowerNext == "'t" || lowerNext == "’t")) return false
     return true
 }
+
+private fun needsSpaceAfter(word: EnhancedWord, nextWord: EnhancedWord?): Boolean {
+    if (nextWord == null) return false
+    return oxytocinNeedsSpaceAfter(word.text, nextWord.text, word.isPart)
+}
+
+private fun formatEnhancedPlainText(line: EnhancedLyricLine): String = buildString {
+    line.words.forEachIndexed { wIdx, w ->
+        append(w.text)
+        if (needsSpaceAfter(w, line.words.getOrNull(wIdx + 1))) {
+            append(' ')
+        }
+    }
+}.trim()
 
 /**
  * Normalizes enhanced word timestamps monotonically within a line so words always
  * illuminate strictly left-to-right even when upstream LRC files contain out-of-order,
- * missing, or slightly drifted word start times.
+ * missing, or slightly drifted word start times — and caps spans across long breaks.
  */
 private fun normalizeWordTimings(
     line: EnhancedLyricLine,
@@ -185,10 +219,12 @@ private fun normalizeWordTimings(
 ): EnhancedLyricLine {
     if (line.words.isEmpty()) return line
     val lineStart = line.lineTimestamp.coerceAtLeast(0L)
+    val maxNaturalSpan = (line.words.size * 620L).coerceIn(2_000L, 8_500L)
     val fallbackEnd = lineStart + (line.words.size * 380L).coerceAtLeast(1_600L)
     val lineEnd = when {
-        line.lineEndtime > lineStart -> line.lineEndtime
-        nextLineStart != null && nextLineStart > lineStart -> nextLineStart
+        line.lineEndtime > lineStart && line.lineEndtime - lineStart <= maxNaturalSpan + 3_000L -> line.lineEndtime
+        nextLineStart != null && nextLineStart > lineStart -> minOf(nextLineStart, lineStart + maxNaturalSpan)
+        line.lineEndtime > lineStart -> lineStart + maxNaturalSpan
         else -> fallbackEnd
     }
     val count = line.words.size
@@ -196,7 +232,8 @@ private fun normalizeWordTimings(
     var lastValid = -1L
     for (i in 0 until count) {
         val rawTs = line.words[i].timestamp
-        if (rawTs >= lineStart - 150L && rawTs <= lineEnd + 500L && (lastValid < 0L || rawTs >= lastValid)) {
+        val earlyTolerance = if (i == 0) 350L else 150L
+        if (rawTs >= lineStart - earlyTolerance && rawTs <= lineEnd + 500L && (lastValid < 0L || rawTs >= lastValid)) {
             val clamped = rawTs.coerceAtLeast(lineStart)
             starts[i] = clamped
             lastValid = clamped
@@ -324,28 +361,29 @@ fun MochyInfinityLyricsView(
                     }.getOrDefault(emptyList())
                 }
                 if (enhancedLines.isNotEmpty()) {
+                    val sortedEnhanced = enhancedLines.sortedBy { it.lineTimestamp }
                     val entries = buildList<MochyLyricEntry> {
-                        val firstStart = enhancedLines.first().lineTimestamp
+                        val firstStart = sortedEnhanced.first().lineTimestamp
                         if (firstStart >= MIN_INTERLUDE_GAP_MS) {
                             add(MochyLyricEntry.Interlude(0L, firstStart, "gap_intro"))
                         }
-                        enhancedLines.forEachIndexed { idx, rawLine ->
-                            val line = normalizeWordTimings(rawLine, enhancedLines.getOrNull(idx + 1)?.lineTimestamp)
-                            val plain = buildString {
-                                line.words.forEachIndexed { wIdx, w ->
-                                    append(w.text)
-                                    if (needsSpaceAfter(w, line.words.getOrNull(wIdx + 1))) {
-                                        append(' ')
-                                    }
-                                }
-                            }.trim()
-                            if (plain.isNotEmpty()) {
-                                add(MochyLyricEntry.WordLine(line, plain, "w_${idx}_${line.lineTimestamp}"))
+                        sortedEnhanced.forEachIndexed { idx, rawLine ->
+                            val nextStart = sortedEnhanced.getOrNull(idx + 1)?.lineTimestamp
+                            val line = normalizeWordTimings(rawLine, nextStart)
+                            val plain = formatEnhancedPlainText(line)
+                            if (plain.isEmpty()) return@forEachIndexed
+                            if (line.background && isNotEmpty() && last() is MochyLyricEntry.WordLine) {
+                                val prev = removeAt(lastIndex) as MochyLyricEntry.WordLine
+                                val updatedBg = prev.backgroundLines + (line to plain)
+                                add(prev.copy(backgroundLines = updatedBg))
+                            } else {
+                                add(MochyLyricEntry.WordLine(line, plain, emptyList(), "w_${idx}_${line.lineTimestamp}"))
                             }
-                            val next = enhancedLines.getOrNull(idx + 1)
-                            val end = line.lineEndtime.takeIf { it > line.lineTimestamp }
-                            if (next != null && end != null && next.lineTimestamp - end >= MIN_INTERLUDE_GAP_MS) {
-                                add(MochyLyricEntry.Interlude(end, next.lineTimestamp, "gap_${idx}_$end"))
+                            val nextMain = sortedEnhanced.drop(idx + 1).firstOrNull { !it.background }
+                            val curEntryEnd = (lastOrNull() as? MochyLyricEntry.WordLine)?.endTimeMs
+                                ?: line.lineEndtime.takeIf { it > line.lineTimestamp }
+                            if (!line.background && nextMain != null && curEntryEnd != null && nextMain.lineTimestamp - curEntryEnd >= MIN_INTERLUDE_GAP_MS) {
+                                add(MochyLyricEntry.Interlude(curEntryEnd, nextMain.lineTimestamp, "gap_${idx}_$curEntryEnd"))
                             }
                         }
                     }
@@ -355,6 +393,7 @@ fun MochyInfinityLyricsView(
 
             if (rawSynced != null) {
                 val lines = runCatching { LyricsParser.parseLyrics(rawSynced) }.getOrDefault(emptyList())
+                    .sortedBy { it.timestamp }
                 if (lines.isNotEmpty()) {
                     val entries = buildList<MochyLyricEntry> {
                         val firstStart = lines.first().timestamp
@@ -429,16 +468,21 @@ fun MochyInfinityLyricsView(
         derivedStateOf {
             if (!isSynced || entries.isEmpty()) return@derivedStateOf -1
             val pos = livePositionMs.longValue
-            var found = -1
+            var lastStarted = -1
+            var bestOngoing = -1
             for (i in entries.indices) {
                 val entry = entries[i]
                 if (pos >= entry.timestampMs) {
-                    found = i
+                    lastStarted = i
+                    val endMs = entry.endTimeMs
+                    if (endMs == null || pos <= endMs + 150L) {
+                        bestOngoing = i
+                    }
                 } else {
                     break
                 }
             }
-            found
+            if (bestOngoing >= 0) bestOngoing else lastStarted
         }
     }
 
@@ -676,12 +720,31 @@ fun MochyInfinityLyricsView(
                                                 fontSize = baseFontSize,
                                                 lineHeight = baseLineHeight,
                                                 letterSpacing = (-0.4).sp,
-                                                fontWeight = if (state == MochyLineState.PAST) FontWeight.Medium else FontWeight.SemiBold,
+                                                fontWeight = FontWeight.Bold,
                                             ),
                                             color = Color.White,
                                             textAlign = textAlignment,
                                             modifier = Modifier.fillMaxWidth(),
                                         )
+                                    }
+
+                                    if (entry.backgroundLines.isNotEmpty()) {
+                                        entry.backgroundLines.forEach { (bgLine, bgPlain) ->
+                                            Spacer(modifier = Modifier.height(3.dp))
+                                            Text(
+                                                text = bgPlain,
+                                                style = MaterialTheme.typography.bodyLarge.copy(
+                                                    fontSize = (baseFontSize.value * 0.72f).sp,
+                                                    lineHeight = (baseLineHeight.value * 0.72f).sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                ),
+                                                color = Color.White.copy(
+                                                    alpha = if (state == MochyLineState.ACTIVE && quantizedWordPosMs >= bgLine.lineTimestamp) 0.74f else 0.44f,
+                                                ),
+                                                textAlign = textAlignment,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                        }
                                     }
 
                                     if (subRoman != null) {
@@ -754,7 +817,7 @@ fun MochyInfinityLyricsView(
                                             fontSize = baseFontSize,
                                             lineHeight = baseLineHeight,
                                             letterSpacing = (-0.4).sp,
-                                            fontWeight = if (state == MochyLineState.ACTIVE) FontWeight.Bold else FontWeight.SemiBold,
+                                            fontWeight = FontWeight.Bold,
                                             shadow = if (state == MochyLineState.ACTIVE) {
                                                 Shadow(
                                                     color = Color.White.copy(alpha = 0.34f),

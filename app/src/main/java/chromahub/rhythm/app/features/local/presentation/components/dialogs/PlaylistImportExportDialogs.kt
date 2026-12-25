@@ -671,8 +671,7 @@ fun PlaylistOperationResultDialog(
     isError: Boolean,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f),
-        
+    AlertDialog(
         onDismissRequest = onDismiss,
         icon = {
             Icon(

@@ -126,7 +126,6 @@ import chromahub.rhythm.app.shared.presentation.components.common.RhythmGroupedB
 import chromahub.rhythm.app.shared.presentation.components.common.RhythmButtonWeighted
 import chromahub.rhythm.app.shared.presentation.components.common.RhythmButtonSize
 import chromahub.rhythm.app.shared.presentation.components.common.RhythmButtonType
-import chromahub.rhythm.app.shared.presentation.components.bottomsheets.StandardBottomSheetHeader
 import chromahub.rhythm.app.shared.presentation.components.common.StyledProgressBar
 import chromahub.rhythm.app.shared.presentation.components.common.ProgressStyle
 import chromahub.rhythm.app.shared.presentation.components.common.ThumbStyle
@@ -237,7 +236,7 @@ fun MediaScanSettingsScreen(onBackClick: () -> Unit) {
                         val folderName = File(fullPath).name.ifEmpty { fullPath }
                         if (currentMode == MediaScanMode.BLACKLIST) {
                             appSettings.addFolderToBlacklist(fullPath)
-                            appSettings.requestFullMediaRescan()
+                            appSettings.requestFullMediaRescanOnNextLaunch(reason = "media_scan_blacklist_added")
                             musicViewModel.refreshLibrary(showMediaScanLoader = false)
                             Toast.makeText(
                                 context,
@@ -246,7 +245,7 @@ fun MediaScanSettingsScreen(onBackClick: () -> Unit) {
                             ).show()
                         } else {
                             appSettings.addFolderToWhitelist(fullPath)
-                            appSettings.requestFullMediaRescan()
+                            appSettings.requestFullMediaRescanOnNextLaunch(reason = "media_scan_whitelist_added")
                             musicViewModel.refreshLibrary(showMediaScanLoader = false)
                             Toast.makeText(
                                 context,
@@ -324,7 +323,7 @@ fun MediaScanSettingsScreen(onBackClick: () -> Unit) {
                     onToggleChange = { enabled ->
                         HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
                         appSettings.setFilterNonMusicAudio(enabled)
-                        appSettings.requestFullMediaRescan()
+                        appSettings.requestFullMediaRescanOnNextLaunch(reason = "filter_non_music_changed")
                         musicViewModel.refreshLibrary(showMediaScanLoader = false)
                     }
                 ),
@@ -336,7 +335,7 @@ fun MediaScanSettingsScreen(onBackClick: () -> Unit) {
                     onToggleChange = { enabled ->
                         HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
                         appSettings.setFilterLossyAudio(enabled)
-                        appSettings.requestFullMediaRescan()
+                        appSettings.requestFullMediaRescanOnNextLaunch(reason = "filter_lossy_changed")
                         musicViewModel.refreshLibrary(showMediaScanLoader = false)
                     }
                 )
@@ -874,8 +873,7 @@ fun MediaScanSettingsScreen(onBackClick: () -> Unit) {
                                 }
                                 showSongsBottomSheet = false
                             },
-                            border = BorderStroke(2.dp, if (currentMode == MediaScanMode.BLACKLIST)
-                                MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary),
+                            border = null,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Icon(
@@ -939,7 +937,7 @@ fun MediaScanSettingsScreen(onBackClick: () -> Unit) {
                             } else {
                                 appSettings.removeFolderFromWhitelist(folder)
                             }
-                            appSettings.requestFullMediaRescan()
+                            appSettings.requestFullMediaRescanOnNextLaunch(reason = "media_scan_folder_removed")
                             musicViewModel.refreshLibrary(showMediaScanLoader = false)
                         }
 
@@ -953,7 +951,7 @@ fun MediaScanSettingsScreen(onBackClick: () -> Unit) {
                                 appSettings.addFolderToWhitelist(folder)
                                 Toast.makeText(context, context.getString(R.string.folder_whitelisted_success, folderName), Toast.LENGTH_SHORT).show()
                             }
-                            appSettings.requestFullMediaRescan()
+                            appSettings.requestFullMediaRescanOnNextLaunch(reason = "media_scan_folder_added")
                             musicViewModel.refreshLibrary(showMediaScanLoader = false)
                         }
 

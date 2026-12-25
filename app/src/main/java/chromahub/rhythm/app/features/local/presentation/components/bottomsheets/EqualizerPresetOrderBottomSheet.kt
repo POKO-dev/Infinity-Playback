@@ -8,7 +8,6 @@
 package chromahub.rhythm.app.features.local.presentation.components.bottomsheets
 
 import chromahub.rhythm.app.shared.presentation.infinity.ApplyOxytocinDialogWindowBlur
-import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonSize
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonTone

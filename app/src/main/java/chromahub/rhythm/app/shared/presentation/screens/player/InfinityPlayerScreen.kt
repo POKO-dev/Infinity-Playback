@@ -115,6 +115,7 @@ import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolI
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.components.lyrics.MochyInfinityLyricsView
 import chromahub.rhythm.app.shared.presentation.components.lyrics.MochyMiniLyricsTicker
+import chromahub.rhythm.app.shared.presentation.components.lyrics.oxytocinNeedsSpaceAfter
 import chromahub.rhythm.app.shared.presentation.components.player.CanvasArtworkPlayer
 import chromahub.rhythm.app.shared.presentation.components.player.OxytocinSpatialStageSheet
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityHapticKind
@@ -380,9 +381,8 @@ fun InfinityPlayerScreen(
                             wLine.words.forEachIndexed { idx, w ->
                                 append(w.text)
                                 val next = wLine.words.getOrNull(idx + 1)
-                                if (next != null && !w.isPart && !w.text.endsWith(' ') && !next.text.startsWith(' ')) {
-                                    val c = next.text.firstOrNull()
-                                    if (c != null && c !in ",.!?;:)]}'\"…") append(' ')
+                                if (next != null && oxytocinNeedsSpaceAfter(w.text, next.text, w.isPart)) {
+                                    append(' ')
                                 }
                             }
                         }.trim()
@@ -406,9 +406,8 @@ fun InfinityPlayerScreen(
                                 line.words.forEachIndexed { idx, w ->
                                     append(w.text)
                                     val next = line.words.getOrNull(idx + 1)
-                                    if (next != null && !w.isPart && !w.text.endsWith(' ') && !next.text.startsWith(' ')) {
-                                        val c = next.text.firstOrNull()
-                                        if (c != null && c !in ",.!?;:)]}'\"…") append(' ')
+                                    if (next != null && oxytocinNeedsSpaceAfter(w.text, next.text, w.isPart)) {
+                                        append(' ')
                                     }
                                 }
                             }.trim()
@@ -899,7 +898,9 @@ fun InfinityPlayerScreen(
                         InfinitySurface(
                             variant = InfinitySurfaceVariant.CARD,
                             shape = RoundedCornerShape(24.dp),
-                            customTint = animatedChromeTint.copy(alpha = 0.50f),
+                            hazeState = playerHazeState,
+                            blurEnabled = true,
+                            customTint = animatedChromeTint.copy(alpha = 0.42f),
                             borderWidth = 0.dp,
                             modifier = Modifier
                                 .fillMaxWidth()

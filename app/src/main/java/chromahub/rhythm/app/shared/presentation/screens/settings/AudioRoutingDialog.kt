@@ -109,10 +109,7 @@ fun AudioRoutingDialog(
                             else
                                 palette.fillCard
                         ),
-                        border = BorderStroke(
-                            width = if (isSelected) 1.dp else 0.5.dp,
-                            color = if (isSelected) palette.accent.copy(alpha = 0.45f) else palette.borderSubtle
-                        ),
+                        border = null,
                         shape = RoundedCornerShape(22.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {

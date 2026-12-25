@@ -886,14 +886,11 @@ fun CarouselStyleSelector(
                         shape = RoundedCornerShape(12.dp),
                         colors = CardDefaults.cardColors(
                             containerColor = if (isSelected)
-                                MaterialTheme.colorScheme.primaryContainer
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
                             else
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
                         ),
-                        border = if (isSelected)
-                            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-                        else
-                            null
+                        border = null
                     ) {
                         Column(
                             modifier = Modifier.padding(12.dp),

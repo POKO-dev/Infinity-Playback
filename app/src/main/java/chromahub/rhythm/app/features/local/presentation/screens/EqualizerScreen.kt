@@ -693,9 +693,10 @@ fun EqualizerScreen(
                 onDismissRequest = { showMenu = false },
                 modifier = Modifier
                     .widthIn(min = 220.dp)
-                    .background(MaterialTheme.colorScheme.surface)
                     .padding(4.dp),
-                shape = RoundedCornerShape(20.dp)
+                containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fallbackSheet,
+                shadowElevation = 0.dp,
+                shape = RoundedCornerShape(24.dp)
             ) {
                 RhythmGroupedMenuContent(
                     items = listOf(

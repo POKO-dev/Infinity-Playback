@@ -531,28 +531,28 @@ object OxytocinAudioTelemetry {
                     sorted.sort()
                     medianFlux = sorted[sampleN / 2]
                 }
-                val adaptiveThresh = max(0.015f, max(fluxAvg.toFloat() * 1.24f, medianFlux * 1.55f))
+                val adaptiveThresh = max(0.010f, max(fluxAvg.toFloat() * 1.12f, medianFlux * 1.30f))
                 val sinceBeat = nowMs - lastBeatMs
-                if (frameFlux > adaptiveThresh && sinceBeat >= 240L) {
-                    if (lastBeatMs > 0L && sinceBeat in 260L..1200L) {
+                if (frameFlux > adaptiveThresh && sinceBeat >= 210L) {
+                    if (lastBeatMs > 0L && sinceBeat in 220L..1200L) {
                         ioiRing[ioiIdx] = sinceBeat
                         ioiIdx = (ioiIdx + 1) % ioiRing.size
                         if (ioiCount < ioiRing.size) ioiCount++
-                        if (ioiCount >= 4 && !bpmSeeded && bpmConfidence < 0.22f) {
+                        if (ioiCount >= 3 && !bpmSeeded && bpmConfidence < 0.28f) {
                             var sumIoi = 0L
                             for (i in 0 until ioiCount) sumIoi += ioiRing[i]
                             val warmBpm = (60_000f / (sumIoi.toFloat() / ioiCount)).coerceIn(60f, 195f)
                             estimatedBpm = if (estimatedBpm <= 0f) warmBpm else estimatedBpm * 0.55f + warmBpm * 0.45f
-                            bpmConfidence = max(bpmConfidence, 0.24f)
+                            bpmConfidence = max(bpmConfidence, 0.30f)
                         }
                     }
                     lastBeatMs = nowMs
-                    beatPulse = (0.78f + (frameFlux / (adaptiveThresh + 0.006f) - 1.0f) * 0.22f).coerceIn(0.68f, 1f)
+                    beatPulse = (0.82f + (frameFlux / (adaptiveThresh + 0.005f) - 1.0f) * 0.28f).coerceIn(0.74f, 1f)
                 } else {
-                    beatPulse = (beatPulse * 0.85f).coerceAtLeast(0f)
+                    beatPulse = (beatPulse * 0.88f).coerceAtLeast(0f)
                 }
             } else {
-                beatPulse = (beatPulse * 0.93f).coerceAtLeast(0f)
+                beatPulse = (beatPulse * 0.945f).coerceAtLeast(0f)
             }
 
             if (onsetFilled >= MIN_FRAMES_FOR_BPM && nowMs - lastBpmEvalMs >= BPM_UPDATE_INTERVAL_MS) {
@@ -1131,9 +1131,11 @@ fun rememberBpmGlowPulse(isPlaying: Boolean): State<Float> {
             val useClockFallback = (nowNs - lastPcmActiveNs) > 350_000_000L
 
             val target = if (!useClockFallback) {
-                val transient = snap.beatPulse.coerceIn(0f, 1f).toDouble().pow(0.62).toFloat()
-                val energyLift = (snap.overallEnergy * 0.18f).coerceIn(0f, 0.16f)
-                (0.05f + transient * 0.89f + energyLift).coerceIn(0.05f, 1f)
+                val transient = snap.beatPulse.coerceIn(0f, 1f).toDouble().pow(0.56).toFloat()
+                val bassZone = snap.zoneEnergies.firstOrNull()?.coerceIn(0f, 1f) ?: 0f
+                val kickDrive = maxOf(snap.drumHits.kick.coerceIn(0f, 1f), bassZone * 0.82f)
+                val bassLift = (kickDrive * 0.30f + snap.overallEnergy * 0.16f).coerceIn(0f, 0.36f)
+                (0.10f + transient * 0.76f + bassLift).coerceIn(0.10f, 1f)
             } else {
                 val realBpm = snap.estimatedBpm.takeIf { it in 60f..195f }
                 if (realBpm != null) {
@@ -1141,18 +1143,22 @@ fun rememberBpmGlowPulse(isPlaying: Boolean): State<Float> {
                     val wave = if (phase < 0.065) {
                         (phase / 0.065).toFloat()
                     } else {
-                        exp(-(phase - 0.065) * 5.6).toFloat()
+                        exp(-(phase - 0.065) * 4.8).toFloat()
                     }
-                    (0.05f + wave * 0.86f).coerceIn(0.05f, 1f)
+                    (0.12f + wave * 0.82f).coerceIn(0.12f, 1f)
                 } else {
-                    // Calm breathing aura when audio offload bypasses PCM and track has no BPM yet
-                    phase = (phase + dtSec * 0.34) % 1.0
-                    val breathe = 0.5f + 0.5f * kotlin.math.sin(phase * 2.0 * PI).toFloat()
-                    0.08f + breathe * 0.20f
+                    // Lively gentle rhythmic thump (~112 BPM) when audio offload bypasses PCM
+                    phase = (phase + dtSec * (112.0 / 60.0)) % 1.0
+                    val wave = if (phase < 0.08) {
+                        (phase / 0.08).toFloat()
+                    } else {
+                        exp(-(phase - 0.08) * 4.2).toFloat()
+                    }
+                    (0.14f + wave * 0.38f).coerceIn(0.14f, 0.52f)
                 }
             }
 
-            val lerpRate = if (target > smoothed) 0.68f else 0.14f
+            val lerpRate = if (target > smoothed) 0.72f else 0.17f
             smoothed += (target - smoothed) * lerpRate
             pulseState.floatValue = smoothed.coerceIn(0f, 1f)
         }

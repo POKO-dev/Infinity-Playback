@@ -5,6 +5,9 @@
 
 package chromahub.rhythm.app.shared.presentation.navigation
 
+import chromahub.rhythm.app.shared.presentation.infinity.ApplyOxytocinDialogWindowBlur
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
@@ -983,6 +986,8 @@ private fun RhythmGuardWarningHost(
                 )
             },
             title = {
+            ApplyOxytocinDialogWindowBlur()
+
                 Text(
                     text = context.getString(R.string.settings_stop_playback_on_zero_volume),
                     style = MaterialTheme.typography.headlineSmall,
@@ -1022,8 +1027,10 @@ private fun RhythmGuardWarningHost(
                 ) {
                     Text(text = context.getString(R.string.action_ok))
                 }
-            }
-        )
+            },
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f),
+        shape = RoundedCornerShape(28.dp)
+    )
     }
 
 
@@ -1031,7 +1038,7 @@ private fun RhythmGuardWarningHost(
     if (volumeState != null) {
         AlertDialog(
             onDismissRequest = { volumeDialogState = null },
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f),
             iconContentColor = MaterialTheme.colorScheme.primary,
             titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             textContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -1044,6 +1051,8 @@ private fun RhythmGuardWarningHost(
                 )
             },
             title = {
+            ApplyOxytocinDialogWindowBlur()
+
                 Text(
                     text = context.getString(R.string.settings_rhythm_guard_warning_dialog_title),
                     style = MaterialTheme.typography.headlineSmall,
@@ -1111,8 +1120,9 @@ private fun RhythmGuardWarningHost(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(context.getString(R.string.settings_rhythm_guard_warning_dialog_dismiss))
                 }
-            }
-        )
+            },
+        shape = RoundedCornerShape(28.dp)
+    )
     }
 
     val firstBreakState = showFirstBreakDialogState
@@ -1129,6 +1139,8 @@ private fun RhythmGuardWarningHost(
                 )
             },
             title = {
+            ApplyOxytocinDialogWindowBlur()
+
                 Text(
                     text = context.getString(R.string.settings_rhythm_guard_first_break_dialog_title),
                     style = MaterialTheme.typography.headlineSmall,
@@ -1202,8 +1214,10 @@ private fun RhythmGuardWarningHost(
                     }
                 }
             },
-            dismissButton = {}
-        )
+            dismissButton = {},
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f),
+        shape = RoundedCornerShape(28.dp)
+    )
     }
 
     val breakState = breakDialogState
@@ -1227,6 +1241,8 @@ private fun RhythmGuardWarningHost(
                 )
             },
             title = {
+            ApplyOxytocinDialogWindowBlur()
+
                 Text(
                     text = context.getString(R.string.settings_rhythm_guard_break_dialog_title),
                     style = MaterialTheme.typography.headlineSmall,
@@ -1333,8 +1349,10 @@ private fun RhythmGuardWarningHost(
                     }
                 }
             },
-            dismissButton = {}
-        )
+            dismissButton = {},
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f),
+        shape = RoundedCornerShape(28.dp)
+    )
 
         if (showBreakDurationPicker) {
             RhythmGuardTimePickerDialog(
@@ -1857,6 +1875,8 @@ private fun RhythmGuardTimePickerDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
+            ApplyOxytocinDialogWindowBlur()
+
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
@@ -1881,7 +1901,9 @@ private fun RhythmGuardTimePickerDialog(
             OutlinedButton(onClick = onDismiss) {
                 Text(context.getString(R.string.bottomsheet_cancel))
             }
-        }
+        },
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f),
+        shape = RoundedCornerShape(28.dp)
     )
 }
 

@@ -314,7 +314,8 @@ fun RhythmPlayerSheet(
             } else {
                 baseHeightModifier
                     .graphicsLayer {
-                        clip = true
+                        val exp = expansionFractionProvider()
+                        clip = isExpanded || exp > 0.01f
                         shape = sheetShape
                     }
                     .drawBehind {

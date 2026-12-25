@@ -5,6 +5,9 @@
 
 package chromahub.rhythm.app.features.local.presentation.screens
 
+import chromahub.rhythm.app.shared.presentation.infinity.ApplyOxytocinDialogWindowBlur
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
@@ -393,7 +396,9 @@ fun PlaylistDetailScreen(
                     modifier = Modifier.size(28.dp)
                 )
             },
-            title = { Text(context.getString(R.string.playlist_rename_title)) },
+            title = {
+            ApplyOxytocinDialogWindowBlur()
+ Text(context.getString(R.string.playlist_rename_title)) },
             text = {
                 OutlinedTextField(
                     value = newPlaylistName,
@@ -434,8 +439,9 @@ fun PlaylistDetailScreen(
                     Text(stringResource(R.string.ui_cancel))
                 }
             },
-            shape = RoundedCornerShape(24.dp)
-        )
+            shape = RoundedCornerShape(28.dp),
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f)
+    )
     }
 
     if (showDeleteDialog) {
@@ -449,7 +455,9 @@ fun PlaylistDetailScreen(
                     modifier = Modifier.size(28.dp)
                 )
             },
-            title = { Text(context.getString(R.string.playlist_delete_title)) },
+            title = {
+            ApplyOxytocinDialogWindowBlur()
+ Text(context.getString(R.string.playlist_delete_title)) },
             text = { Text(context.getString(R.string.dialog_delete_playlist_message, playlist.name)) },
             confirmButton = {
                 Button(
@@ -485,8 +493,9 @@ fun PlaylistDetailScreen(
                     Text(stringResource(R.string.ui_cancel))
                 }
             },
-            shape = RoundedCornerShape(24.dp)
-        )
+            shape = RoundedCornerShape(28.dp),
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f)
+    )
     }
 
     // Bulk delete dialog
@@ -501,7 +510,9 @@ fun PlaylistDetailScreen(
                     modifier = Modifier.size(28.dp)
                 )
             },
-            title = { Text(pluralStringResource(R.plurals.playlist_remove_songs_count, selectedSongs.size, selectedSongs.size)) },
+            title = {
+            ApplyOxytocinDialogWindowBlur()
+ Text(pluralStringResource(R.plurals.playlist_remove_songs_count, selectedSongs.size, selectedSongs.size)) },
             text = { Text(pluralStringResource(R.plurals.playlist_remove_songs_confirm, selectedSongs.size, selectedSongs.size)) },
             confirmButton = {
                 Button(
@@ -547,8 +558,9 @@ fun PlaylistDetailScreen(
                     Text(stringResource(R.string.ui_cancel))
                 }
             },
-            shape = RoundedCornerShape(24.dp)
-        )
+            shape = RoundedCornerShape(28.dp),
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f)
+    )
     }
 
     // Export dialog
@@ -883,9 +895,10 @@ fun PlaylistDetailScreen(
                     onDismissRequest = { showMenu = false },
                     modifier = Modifier
                         .widthIn(min = 220.dp)
-                        .background(MaterialTheme.colorScheme.surface)
                         .padding(4.dp),
-                    shape = RoundedCornerShape(20.dp)
+                    containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fallbackSheet,
+                    shadowElevation = 0.dp,
+                    shape = RoundedCornerShape(24.dp)
                 ) {
                     val playlistMenuItems = buildList {
                     // Add songs option
@@ -1038,9 +1051,9 @@ fun PlaylistDetailScreen(
                 DropdownMenu(
                     expanded = showSortMenu,
                     onDismissRequest = { showSortMenu = false },
-                    shape = RhythmSortMenuShape,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    shadowElevation = RhythmSortMenuElevation,
+                    shape = RoundedCornerShape(24.dp),
+                    containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fallbackSheet,
+                    shadowElevation = 0.dp,
                     modifier = Modifier
                         .widthIn(min = 250.dp)
                         .padding(8.dp)
@@ -2810,7 +2823,9 @@ fun PlaylistSongItem(
                     modifier = Modifier.size(28.dp)
                 )
             },
-            title = { Text(stringResource(R.string.playlist_remove_song)) },
+            title = {
+            ApplyOxytocinDialogWindowBlur()
+ Text(stringResource(R.string.playlist_remove_song)) },
             text = { Text(stringResource(R.string.playlist_remove_song_confirm, song.title)) },
             confirmButton = {
                 Button(
@@ -2846,8 +2861,9 @@ fun PlaylistSongItem(
                     Text(stringResource(R.string.ui_cancel))
                 }
             },
-            shape = RoundedCornerShape(24.dp)
-        )
+            shape = RoundedCornerShape(28.dp),
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f)
+    )
     }
     
     // Update container color for selection

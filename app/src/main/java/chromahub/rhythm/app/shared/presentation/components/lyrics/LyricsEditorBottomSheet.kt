@@ -5,6 +5,9 @@
 
 package chromahub.rhythm.app.shared.presentation.components.lyrics
 
+import chromahub.rhythm.app.shared.presentation.infinity.ApplyOxytocinDialogWindowBlur
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.RhythmAdaptiveModalSheet
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.SheetAdaptiveType
 
@@ -1203,6 +1206,8 @@ fun LyricsEditorBottomSheet(
                     applyLoadedLyrics(pendingLyrics)
                 },
                 title = {
+            ApplyOxytocinDialogWindowBlur()
+
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1299,8 +1304,10 @@ fun LyricsEditorBottomSheet(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(stringResource(R.string.lyrics_tag_keep_custom))
                     }
-                }
-            )
+                },
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f),
+        shape = RoundedCornerShape(28.dp)
+    )
         }
     }
 }

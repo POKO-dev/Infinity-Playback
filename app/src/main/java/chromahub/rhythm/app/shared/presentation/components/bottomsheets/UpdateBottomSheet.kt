@@ -140,6 +140,7 @@ fun UpdateBottomSheet(
                         else -> OxytocinCatMood.SPARKLE
                     },
                     size = 96.dp,
+                    alwaysShow = true,
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))

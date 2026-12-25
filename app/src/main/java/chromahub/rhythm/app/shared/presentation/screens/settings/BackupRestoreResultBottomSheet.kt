@@ -216,14 +216,7 @@ fun BackupRestoreResultBottomSheet(
                                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
                             }
                         ),
-                        border = BorderStroke(
-                            1.dp,
-                            if (state.isError) {
-                                MaterialTheme.colorScheme.error.copy(alpha = 0.35f)
-                            } else {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
-                            }
-                        )
+                        border = null
                     ) {
                         Row(
                             modifier = Modifier

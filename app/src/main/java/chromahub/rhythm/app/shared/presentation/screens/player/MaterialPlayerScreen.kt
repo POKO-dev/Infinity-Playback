@@ -5,6 +5,9 @@
 
 package chromahub.rhythm.app.shared.presentation.screens.player
 
+import chromahub.rhythm.app.shared.presentation.infinity.ApplyOxytocinDialogWindowBlur
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+
 import android.app.Activity
 import android.content.Context
 import android.database.ContentObserver
@@ -1870,6 +1873,8 @@ private fun MaterialPlayerMetadataAndDeviceModals(
                 )
             },
             title = {
+            ApplyOxytocinDialogWindowBlur()
+
                 Text(
                     text = stringResource(R.string.expressiveplayerscreen_artwork_auto_fetched),
                     style = MaterialTheme.typography.headlineSmall,
@@ -1983,8 +1988,10 @@ private fun MaterialPlayerMetadataAndDeviceModals(
                     }
                 }
             },
-            dismissButton = {}
-        )
+            dismissButton = {},
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f),
+        shape = RoundedCornerShape(28.dp)
+    )
     }
 
     if (uiState.showPlaybackQualitySheet && song != null) {

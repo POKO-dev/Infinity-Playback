@@ -7,6 +7,9 @@
 
 package chromahub.rhythm.app.shared.presentation.screens.settings
 
+import chromahub.rhythm.app.shared.presentation.infinity.ApplyOxytocinDialogWindowBlur
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+
 
 
 import chromahub.rhythm.app.ui.LocalMiniPlayerPadding
@@ -791,7 +794,9 @@ fun BackupRestoreSettingsScreen(onBackClick: () -> Unit) {
         }
         AlertDialog(
             onDismissRequest = { showBackupPassphraseDialog = false },
-            title = { Text(stringResource(R.string.backup_encrypt_title)) },
+            title = {
+            ApplyOxytocinDialogWindowBlur()
+ Text(stringResource(R.string.backup_encrypt_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -815,8 +820,10 @@ fun BackupRestoreSettingsScreen(onBackClick: () -> Unit) {
                 TextButton(onClick = { launchCreateBackup(null) }) {
                     Text(stringResource(R.string.backup_skip_encryption))
                 }
-            }
-        )
+            },
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f),
+        shape = RoundedCornerShape(28.dp)
+    )
     }
 
     if (showRestoreSelectionSheet && pendingRestorePayload != null) {
@@ -859,7 +866,9 @@ fun BackupRestoreSettingsScreen(onBackClick: () -> Unit) {
                 showRestorePassphraseDialog = false
                 pendingEncryptedPayload = null
             },
-            title = { Text(stringResource(R.string.backup_encrypted_title)) },
+            title = {
+            ApplyOxytocinDialogWindowBlur()
+ Text(stringResource(R.string.backup_encrypted_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -897,8 +906,10 @@ fun BackupRestoreSettingsScreen(onBackClick: () -> Unit) {
                 ) {
                     Text(stringResource(R.string.ui_cancel))
                 }
-            }
-        )
+            },
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f),
+        shape = RoundedCornerShape(28.dp)
+    )
     }
 
     resultSheetState?.let { state ->

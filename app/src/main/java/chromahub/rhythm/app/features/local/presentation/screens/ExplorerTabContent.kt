@@ -6,6 +6,9 @@
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 package chromahub.rhythm.app.features.local.presentation.screens
 
+import chromahub.rhythm.app.shared.presentation.infinity.ApplyOxytocinDialogWindowBlur
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
@@ -947,6 +950,8 @@ fun SingleCardExplorerContent(
                 )
             },
             title = {
+            ApplyOxytocinDialogWindowBlur()
+
                 Text(
                     "Create Playlist from Folder",
                     style = MaterialTheme.typography.headlineSmall,
@@ -1059,8 +1064,9 @@ fun SingleCardExplorerContent(
                     }
                 }
             },
-            shape = RoundedCornerShape(24.dp)
-        )
+            shape = RoundedCornerShape(28.dp),
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f)
+    )
     }
 }
 
@@ -2434,9 +2440,10 @@ fun ExplorerItemCard(
                                     },
                                     modifier = Modifier
                                         .widthIn(min = 220.dp)
-                                        .background(MaterialTheme.colorScheme.surface)
                                         .padding(5.dp),
-                                    shape = RoundedCornerShape(18.dp)
+                                    containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fallbackSheet,
+                                    shadowElevation = 0.dp,
+                                    shape = RoundedCornerShape(24.dp)
                                 ) {
                                     if (onPlayFolder != null) {
                                         Surface(

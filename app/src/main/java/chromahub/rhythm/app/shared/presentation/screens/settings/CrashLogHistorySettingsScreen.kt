@@ -7,6 +7,9 @@
 
 package chromahub.rhythm.app.shared.presentation.screens.settings
 
+import chromahub.rhythm.app.shared.presentation.infinity.ApplyOxytocinDialogWindowBlur
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+
 
 
 
@@ -283,7 +286,9 @@ fun CrashLogHistorySettingsScreen(onBackClick: () -> Unit, appSettings: AppSetti
                     modifier = Modifier.size(28.dp)
                 )
             },
-            title = { Text(context.getString(R.string.settings_crash_log_details)) },
+            title = {
+            ApplyOxytocinDialogWindowBlur()
+ Text(context.getString(R.string.settings_crash_log_details)) },
             text = {
                 OutlinedTextField(
                     value = selectedLog ?: "No log details available.",
@@ -324,7 +329,8 @@ fun CrashLogHistorySettingsScreen(onBackClick: () -> Unit, appSettings: AppSetti
                     Text(stringResource(R.string.ui_close))
                 }
             },
-            shape = RoundedCornerShape(24.dp)
-        )
+            shape = RoundedCornerShape(28.dp),
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f)
+    )
     }
 }
