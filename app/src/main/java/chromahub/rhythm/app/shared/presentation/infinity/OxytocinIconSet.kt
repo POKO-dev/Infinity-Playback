@@ -235,7 +235,32 @@ fun renderOxytocinSymbol(
         val cx = w * 0.5f
         val cy = h * 0.5f
 
-        when (name) {
+        drawOxytocinNavAndChrome(name, filled, tint, w, h, m, sw, st, thin, bold, cx, cy) ||
+            drawOxytocinTransport(name, filled, tint, w, h, m, sw, st, thin, bold, cx, cy) ||
+            drawOxytocinLibrary(name, filled, tint, w, h, m, sw, st, thin, bold, cx, cy) ||
+            drawOxytocinEditing(name, filled, tint, w, h, m, sw, st, thin, bold, cx, cy) ||
+            drawOxytocinDevices(name, filled, tint, w, h, m, sw, st, thin, bold, cx, cy) ||
+            drawOxytocinVisualAndTime(name, filled, tint, w, h, m, sw, st, thin, bold, cx, cy) ||
+            drawOxytocinSystemMisc(name, filled, tint, w, h, m, sw, st, thin, bold, cx, cy)
+    }
+    return true
+}
+
+private fun DrawScope.drawOxytocinNavAndChrome(
+    name: String,
+    filled: Boolean,
+    tint: Color,
+    w: Float,
+    h: Float,
+    m: Float,
+    sw: Float,
+    st: Stroke,
+    thin: Stroke,
+    bold: Stroke,
+    cx: Float,
+    cy: Float,
+): Boolean {
+    when (name) {
             // === FLAGSHIP NAVIGATION / DOCK ===
             "home" -> {
                 val house = Path().apply {
@@ -509,6 +534,26 @@ fun renderOxytocinSymbol(
                 }
             }
 
+        else -> return false
+    }
+    return true
+}
+
+private fun DrawScope.drawOxytocinTransport(
+    name: String,
+    filled: Boolean,
+    tint: Color,
+    w: Float,
+    h: Float,
+    m: Float,
+    sw: Float,
+    st: Stroke,
+    thin: Stroke,
+    bold: Stroke,
+    cx: Float,
+    cy: Float,
+): Boolean {
+    when (name) {
             // === TRANSPORT / PLAYBACK ===
             "play_arrow" -> {
                 val tri = roundedPolygonPath(
@@ -707,6 +752,26 @@ fun renderOxytocinSymbol(
                 }
             }
 
+        else -> return false
+    }
+    return true
+}
+
+private fun DrawScope.drawOxytocinLibrary(
+    name: String,
+    filled: Boolean,
+    tint: Color,
+    w: Float,
+    h: Float,
+    m: Float,
+    sw: Float,
+    st: Stroke,
+    thin: Stroke,
+    bold: Stroke,
+    cx: Float,
+    cy: Float,
+): Boolean {
+    when (name) {
             // === LIBRARY / MEDIA ===
             "music_note", "audiotrack", "audio_file", "music_video" -> {
                 drawCircle(tint, m * 0.145f, Offset(w * 0.36f, h * 0.70f))
@@ -988,6 +1053,26 @@ fun renderOxytocinSymbol(
                 }
             }
 
+        else -> return false
+    }
+    return true
+}
+
+private fun DrawScope.drawOxytocinEditing(
+    name: String,
+    filled: Boolean,
+    tint: Color,
+    w: Float,
+    h: Float,
+    m: Float,
+    sw: Float,
+    st: Stroke,
+    thin: Stroke,
+    bold: Stroke,
+    cx: Float,
+    cy: Float,
+): Boolean {
+    when (name) {
             // === EDITING / ACTIONS / STATUS ===
             "edit", "edit_note", "drive_file_rename_outline" -> {
                 val body = Path().apply {
@@ -1159,6 +1244,26 @@ fun renderOxytocinSymbol(
                 }
             }
 
+        else -> return false
+    }
+    return true
+}
+
+private fun DrawScope.drawOxytocinDevices(
+    name: String,
+    filled: Boolean,
+    tint: Color,
+    w: Float,
+    h: Float,
+    m: Float,
+    sw: Float,
+    st: Stroke,
+    thin: Stroke,
+    bold: Stroke,
+    cx: Float,
+    cy: Float,
+): Boolean {
+    when (name) {
             // === AUDIO / DEVICES / CONNECTIVITY ===
             "headphones", "headset_mic" -> {
                 drawArc(tint, 180f, 180f, false, Offset(w * 0.18f, h * 0.18f), Size(w * 0.64f, h * 0.64f), style = st)
@@ -1353,6 +1458,26 @@ fun renderOxytocinSymbol(
                 drawRect(tint, Offset(w * 0.55f, h * 0.25f), Size(w * 0.13f, h * 0.31f))
             }
 
+        else -> return false
+    }
+    return true
+}
+
+private fun DrawScope.drawOxytocinVisualAndTime(
+    name: String,
+    filled: Boolean,
+    tint: Color,
+    w: Float,
+    h: Float,
+    m: Float,
+    sw: Float,
+    st: Stroke,
+    thin: Stroke,
+    bold: Stroke,
+    cx: Float,
+    cy: Float,
+): Boolean {
+    when (name) {
             // === HDR / VISUAL / THEME / COLOR ===
             "hdr_on" -> {
                 drawRoundRect(tint, Offset(w * 0.10f, h * 0.26f), Size(w * 0.80f, h * 0.48f), CornerRadius(w * 0.16f), style = thin)
@@ -1639,6 +1764,26 @@ fun renderOxytocinSymbol(
                 if (filled) drawPath(bolt, tint) else drawPath(bolt, tint, style = thin)
             }
 
+        else -> return false
+    }
+    return true
+}
+
+private fun DrawScope.drawOxytocinSystemMisc(
+    name: String,
+    filled: Boolean,
+    tint: Color,
+    w: Float,
+    h: Float,
+    m: Float,
+    sw: Float,
+    st: Stroke,
+    thin: Stroke,
+    bold: Stroke,
+    cx: Float,
+    cy: Float,
+): Boolean {
+    when (name) {
             // === SYSTEM / SECURITY / MISC ===
             "notifications", "notifications_off" -> {
                 val bell = Path().apply {
@@ -2085,10 +2230,7 @@ fun renderOxytocinSymbol(
                 }
             }
 
-            else -> {
-                // Intentionally unreachable — verified statically by CI coverage script
-            }
-        }
+        else -> return false
     }
     return true
 }
