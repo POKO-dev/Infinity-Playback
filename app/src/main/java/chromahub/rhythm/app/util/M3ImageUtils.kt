@@ -54,57 +54,62 @@ object M3ImageUtils {
         shape: Shape? = null,
         type: M3PlaceholderType = M3PlaceholderType.GENERAL,
         name: String? = null,
-        expressiveShape: Shape? = null
+        expressiveShape: Shape? = null,
+        thumbnailSizePx: Int? = null,
     ) {
         val context = LocalContext.current
-        
-        val imageRequest = remember(data, context) {
+
+        val imageRequest = remember(data, context, thumbnailSizePx) {
             ImageRequest.Builder(context)
                 .data(data)
+                .apply {
+                    if (thumbnailSizePx != null && thumbnailSizePx > 0) {
+                        size(thumbnailSizePx)
+                        memoryCacheKey("${data}_t$thumbnailSizePx")
+                    } else if (data != null) {
+                        memoryCacheKey("${data}_orig")
+                    }
+                }
                 .precision(Precision.INEXACT)
-                .crossfade(150)
+                .allowRgb565(true)
+                .crossfade(false)
                 .memoryCachePolicy(CachePolicy.ENABLED)
                 .diskCachePolicy(CachePolicy.ENABLED)
                 .build()
         }
-        
-        var showPlaceholder by remember(data) { mutableStateOf(data == null || data.toString().isBlank()) }
-        
+
+        var loadedSuccess by remember(data, thumbnailSizePx) { mutableStateOf(false) }
+        val hasSource = data != null && data.toString().isNotBlank()
+        val resolvedShape = shape ?: androidx.compose.ui.graphics.RectangleShape
+
         Box(modifier = modifier) {
-            if (data != null && data.toString().isNotBlank()) {
+            // Static lightweight placeholder underlayer — zero fade-in flicker during fast scrolling
+            if (!loadedSuccess || !hasSource) {
+                when (type) {
+                    M3PlaceholderType.ALBUM -> AlbumPlaceholder(name = name, modifier = Modifier.fillMaxSize(), shape = resolvedShape)
+                    M3PlaceholderType.ARTIST -> ArtistPlaceholder(name = name, modifier = Modifier.fillMaxSize(), shape = resolvedShape)
+                    M3PlaceholderType.TRACK -> TrackPlaceholder(name = name, modifier = Modifier.fillMaxSize(), shape = resolvedShape)
+                    M3PlaceholderType.PLAYLIST -> PlaylistPlaceholder(name = name, modifier = Modifier.fillMaxSize(), shape = resolvedShape)
+                    M3PlaceholderType.GENERAL -> AlbumPlaceholder(name = name, modifier = Modifier.fillMaxSize(), shape = resolvedShape)
+                }
+            }
+
+            if (hasSource) {
                 AsyncImage(
                     model = imageRequest,
                     contentDescription = contentDescription,
                     modifier = if (shape != null) Modifier.fillMaxSize().clip(shape) else Modifier.fillMaxSize(),
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     onState = { state ->
-                        showPlaceholder = state is AsyncImagePainter.State.Loading || 
-                                         state is AsyncImagePainter.State.Error ||
-                                         state is AsyncImagePainter.State.Empty
+                        if (state is AsyncImagePainter.State.Success) {
+                            loadedSuccess = true
+                        }
                     }
                 )
             }
-            
-            // Show appropriate placeholder based on loading state
-            AnimatedVisibility(
-                visible = showPlaceholder,
-                enter = fadeIn(),
-                exit = fadeOut()
-            ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    val resolvedShape = shape ?: androidx.compose.ui.graphics.RectangleShape
-                    when (type) {
-                        M3PlaceholderType.ALBUM -> AlbumPlaceholder(name = name, modifier = Modifier.fillMaxSize(), shape = resolvedShape)
-                        M3PlaceholderType.ARTIST -> ArtistPlaceholder(name = name, modifier = Modifier.fillMaxSize(), shape = resolvedShape)
-                        M3PlaceholderType.TRACK -> TrackPlaceholder(name = name, modifier = Modifier.fillMaxSize(), shape = resolvedShape)
-                        M3PlaceholderType.PLAYLIST -> PlaylistPlaceholder(name = name, modifier = Modifier.fillMaxSize(), shape = resolvedShape)
-                        M3PlaceholderType.GENERAL -> AlbumPlaceholder(name = name, modifier = Modifier.fillMaxSize(), shape = resolvedShape)
-                    }
-                }
-            }
         }
     }
-    
+
     /**
      * Album art with Material 3 placeholder and expressive shape support
      */
@@ -114,7 +119,8 @@ object M3ImageUtils {
         albumName: String?,
         modifier: Modifier = Modifier,
         shape: Shape? = null,
-        applyExpressiveShape: Boolean = true
+        applyExpressiveShape: Boolean = true,
+        thumbnailSizePx: Int? = 384,
     ) {
         val expressiveShape = if (applyExpressiveShape) {
             rememberExpressiveShapeFor(
@@ -125,7 +131,7 @@ object M3ImageUtils {
             null // Don't apply any shape when applyExpressiveShape is false
         }
         val finalShape = shape ?: expressiveShape
-        
+
         M3MediaImage(
             data = imageUrl,
             contentDescription = stringResource(R.string.album_artwork_description, albumName ?: ""),
@@ -133,10 +139,11 @@ object M3ImageUtils {
             shape = finalShape,
             type = M3PlaceholderType.ALBUM,
             name = albumName,
-            expressiveShape = if (applyExpressiveShape) expressiveShape else null
+            expressiveShape = if (applyExpressiveShape) expressiveShape else null,
+            thumbnailSizePx = thumbnailSizePx,
         )
     }
-    
+
     /**
      * Artist image with Material 3 placeholder and expressive shape support
      */
@@ -146,7 +153,8 @@ object M3ImageUtils {
         artistName: String?,
         modifier: Modifier = Modifier,
         shape: Shape? = null,
-        applyExpressiveShape: Boolean = true
+        applyExpressiveShape: Boolean = true,
+        thumbnailSizePx: Int? = 384,
     ) {
         val context = LocalContext.current
         val artistArtworkSource by remember { AppSettings.getInstance(context).artistArtworkSource }.collectAsState()
@@ -161,7 +169,7 @@ object M3ImageUtils {
             null // Don't apply any shape when applyExpressiveShape is false
         }
         val finalShape = shape ?: expressiveShape
-        
+
         M3MediaImage(
             data = data,
             contentDescription = stringResource(R.string.artist_artwork_description, artistName ?: ""),
@@ -169,10 +177,11 @@ object M3ImageUtils {
             shape = finalShape,
             type = M3PlaceholderType.ARTIST,
             name = artistName,
-            expressiveShape = if (applyExpressiveShape) expressiveShape else null
+            expressiveShape = if (applyExpressiveShape) expressiveShape else null,
+            thumbnailSizePx = thumbnailSizePx,
         )
     }
-    
+
     /**
      * Track image with Material 3 placeholder and expressive shape support
      */
@@ -182,7 +191,8 @@ object M3ImageUtils {
         trackName: String?,
         modifier: Modifier = Modifier,
         shape: Shape? = null,
-        applyExpressiveShape: Boolean = true
+        applyExpressiveShape: Boolean = true,
+        thumbnailSizePx: Int? = 192,
     ) {
         val expressiveShape = if (applyExpressiveShape) {
             rememberExpressiveShapeFor(
@@ -193,7 +203,7 @@ object M3ImageUtils {
             null // Don't apply any shape when applyExpressiveShape is false
         }
         val finalShape = shape ?: expressiveShape
-        
+
         M3MediaImage(
             data = imageUrl,
             contentDescription = stringResource(R.string.track_artwork_description, trackName ?: ""),
@@ -201,7 +211,8 @@ object M3ImageUtils {
             shape = finalShape,
             type = M3PlaceholderType.TRACK,
             name = trackName,
-            expressiveShape = if (applyExpressiveShape) expressiveShape else null
+            expressiveShape = if (applyExpressiveShape) expressiveShape else null,
+            thumbnailSizePx = thumbnailSizePx,
         )
     }
     

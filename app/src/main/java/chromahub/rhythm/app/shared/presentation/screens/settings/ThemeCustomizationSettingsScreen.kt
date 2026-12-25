@@ -255,6 +255,7 @@ fun ThemeCustomizationSettingsScreen(
     val infinityBlurEnabled by appSettings.infinityBlurEnabled.collectAsState()
     val enhancedTexturesEnabled by appSettings.enhancedTexturesEnabled.collectAsState()
     val enhancedTexturesScope by appSettings.enhancedTexturesScope.collectAsState()
+    val progressiveScrollBlur by appSettings.progressiveScrollBlur.collectAsState()
 
     val uiPrefs = remember(appSettings) { appSettings.uiPrefs }
     val rhythmThemesMode by uiPrefs.rhythmThemesMode.collectAsState()
@@ -506,18 +507,57 @@ fun ThemeCustomizationSettingsScreen(
                 onBackClick = onBackClick
             ) { modifier ->
         val settingGroups = listOf(
+            // 1. Enhanced Textures & Blur FIRST right at the top
+            SettingGroup(
+                title = "Textures & Blur",
+                items = listOf(
+                    SettingItem(
+                        MaterialSymbolIcon("auto_awesome", filled = enhancedTexturesEnabled),
+                        "Enhanced Textures",
+                        "Curved glass edges, richer colors & bouncy press feel",
+                        toggleState = enhancedTexturesEnabled,
+                        onToggleChange = { appSettings.setEnhancedTexturesEnabled(it) }
+                    ),
+                    SettingItem(
+                        MaterialSymbolIcon("blur_on"),
+                        "Live Backdrop Blur",
+                        "Frosted blur behind floating bars, dock & sheets",
+                        toggleState = infinityBlurEnabled,
+                        onToggleChange = { appSettings.setInfinityBlurEnabled(it) }
+                    ),
+                    SettingItem(
+                        MaterialSymbolIcon("gradient", filled = progressiveScrollBlur),
+                        "Progressive Scroll Blur",
+                        "Soft blur along the edges while scrolling Home, Library & Settings",
+                        toggleState = progressiveScrollBlur,
+                        onToggleChange = { appSettings.setProgressiveScrollBlur(it) }
+                    )
+                )
+            ),
+            // 2. Colors — removed color schemes picker, kept Sakura Pink toggle
+            SettingGroup(
+                title = "Colors",
+                items = listOf(
+                    SettingItem(
+                        MaterialSymbolIcon("favorite", filled = sakuraPinkTheme),
+                        "Sakura Pink",
+                        "Soft pink look across the app",
+                        toggleState = sakuraPinkTheme,
+                        onToggleChange = { appSettings.setSakuraPinkTheme(it) },
+                        settingKey = "sakura_pink_theme"
+                    )
+                )
+            ),
+            // 3. Appearance (Dark Mode & AMOLED)
             SettingGroup(
                 title = context.getString(R.string.settings_display_mode),
                 items = listOf(
-                    // Display Mode Button Group
                     SettingItem(
                         RhythmIcons.Settings,
                         context.getString(R.string.settings_theme_mode),
                         context.getString(R.string.settings_theme_mode_desc),
-                        onClick = {
-                        }
+                        onClick = {}
                     ),
-                    // AMOLED Theme - always in list, rendered conditionally via AnimatedVisibility
                     SettingItem(
                         RhythmIcons.DarkMode,
                         context.getString(R.string.settings_amoled_theme),
@@ -527,54 +567,9 @@ fun ThemeCustomizationSettingsScreen(
                     )
                 )
             ),
+            // 4. Font
             SettingGroup(
-                title = context.getString(R.string.settings_color_customization),
-                items = listOf(
-                    SettingItem(
-                        MaterialSymbolIcon("favorite", filled = sakuraPinkTheme),
-                        "Sakura Pink Theme",
-                        "Soft pastel pink and rose-plum glass across the app",
-                        toggleState = sakuraPinkTheme,
-                        onToggleChange = { appSettings.setSakuraPinkTheme(it) },
-                        settingKey = "sakura_pink_theme"
-                    ),
-                    SettingItem(
-                        MaterialSymbolIcon("colorize"),
-                        context.getString(R.string.settings_color_source),
-                        when (selectedColorSource) {
-                            ColorSource.ALBUM_ART -> context.getString(R.string.settings_color_source_album)
-                            ColorSource.MONET -> context.getString(R.string.settings_color_source_monet)
-                            ColorSource.CUSTOM -> context.getString(R.string.settings_color_source_custom, customColorScheme)
-                        },
-                        onClick = {
-                            HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                            showColorSourceDialog = true
-                        }
-                    ),
-                    SettingItem(
-                        MaterialSymbolIcon("tune"),
-                        context.getString(R.string.settings_theme_intensity),
-                        when (themeIntensity.uppercase()) {
-                            "VIVID" -> context.getString(R.string.theme_intensity_vivid)
-                            "MEDIUM" -> context.getString(R.string.theme_intensity_medium)
-                            else -> context.getString(R.string.theme_intensity_standard)
-                        },
-                        onClick = {
-                            HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                            showThemeIntensityDialog = true
-                        }
-                    ),
-                    SettingItem(
-                        MaterialSymbolIcon("layers"),
-                        context.getString(R.string.settings_expressive_colors),
-                        context.getString(R.string.settings_expressive_colors_desc),
-                        toggleState = expressiveColors,
-                        onToggleChange = { appSettings.setExpressiveColors(it) }
-                    )
-                )
-            ),
-            SettingGroup(
-                title = context.getString(R.string.settings_font_customization),
+                title = "Font",
                 items = listOf(
                     SettingItem(
                         MaterialSymbolIcon("text_fields"),
@@ -618,26 +613,6 @@ fun ThemeCustomizationSettingsScreen(
                             )
                             fontPickerLauncher.launch("font/*")
                         }
-                    )
-                )
-            ),
-
-            SettingGroup(
-                title = "Surfaces & Textures",
-                items = listOf(
-                    SettingItem(
-                        MaterialSymbolIcon("blur_on"),
-                        "Live backdrop blur",
-                        "Real-time translucent frost behind floating bars, dock, and sheets",
-                        toggleState = infinityBlurEnabled,
-                        onToggleChange = { appSettings.setInfinityBlurEnabled(it) }
-                    ),
-                    SettingItem(
-                        MaterialSymbolIcon("auto_awesome"),
-                        "Enhanced Textures",
-                        "Refractive glass highlights, richer vibrancy & elastic rubber physics",
-                        toggleState = enhancedTexturesEnabled,
-                        onToggleChange = { appSettings.setEnhancedTexturesEnabled(it) }
                     )
                 )
             )
@@ -722,7 +697,7 @@ fun ThemeCustomizationSettingsScreen(
                         }
                     }
 
-                    "Surfaces & Textures" -> {
+                    "Textures & Blur" -> {
                         buildList {
                             addAll(
                                 group.items.map { item ->
@@ -743,7 +718,7 @@ fun ThemeCustomizationSettingsScreen(
                                                 )
                                                 Spacer(modifier = Modifier.height(10.dp))
                                                 ExpressiveButtonGroup(
-                                                    items = listOf("Entire App", "Bottom Bar Only"),
+                                                    items = listOf("Whole App", "Bottom Bar"),
                                                     selectedIndex = if (enhancedTexturesScope == "BOTTOM_BAR") 1 else 0,
                                                     onItemClick = { index ->
                                                         HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
@@ -759,11 +734,11 @@ fun ThemeCustomizationSettingsScreen(
                             add(
                                 Material3SettingsItem(
                                     icon = MaterialSymbolIcon("opacity"),
-                                    title = { Text("Surface clarity") },
+                                    title = { Text("Glass transparency") },
                                     description = {
                                         Column {
                                             Text(
-                                                text = "Adjust translucent frost density (${(infinityClarity * 100).toInt()}%)",
+                                                text = "How clear frosted surfaces look (${(infinityClarity * 100).toInt()}%)",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -781,71 +756,13 @@ fun ThemeCustomizationSettingsScreen(
                         }
                     }
 
-                    context.getString(R.string.settings_color_customization) -> {
-                        buildList {
-                            // Sakura Pink toggle + Color Source
-                            add(
-                                toMaterial3SettingsItem(
-                                    context = context,
-                                    item = group.items[0],
-                                    hapticFeedback = haptic
-                                )
+                    "Colors" -> {
+                        group.items.map { item ->
+                            toMaterial3SettingsItem(
+                                context = context,
+                                item = item,
+                                hapticFeedback = haptic
                             )
-                            add(
-                                toMaterial3SettingsItem(
-                                    context = context,
-                                    item = group.items[1],
-                                    hapticFeedback = haptic
-                                )
-                            )
-                            // Inline color scheme picker
-                            add(
-                                Material3SettingsItem(
-                                    icon = MaterialSymbolIcon("palette"),
-                                    title = { Text(context.getString(R.string.settings_color_schemes)) },
-                                    description = {
-                                        Column {
-                                            if (selectedColorSource == ColorSource.CUSTOM && !sakuraPinkTheme) {
-                                                Text(
-                                                    text = context.getString(R.string.settings_color_schemes_desc),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.padding(bottom = 12.dp)
-                                                )
-                                                ColorSchemePaletteRow(
-                                                    schemes = colorSchemes,
-                                                    currentScheme = customColorScheme,
-                                                    onSchemeSelected = { scheme ->
-                                                        HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                                                        appSettings.setCustomColorScheme(scheme)
-                                                    }
-                                                )
-                                            } else if (sakuraPinkTheme) {
-                                                Text(
-                                                    text = "Sakura Pink Theme is active. Turn it off above to use another scheme.",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            } else {
-                                                Text(
-                                                    text = context.getString(R.string.settings_custom_only),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        }
-                                    }
-                                )
-                            )
-                            group.items.drop(2).forEach { item ->
-                                add(
-                                    toMaterial3SettingsItem(
-                                        context = context,
-                                        item = item,
-                                        hapticFeedback = haptic
-                                    )
-                                )
-                            }
                         }
                     }
 

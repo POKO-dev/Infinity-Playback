@@ -500,6 +500,14 @@ class AppUpdaterViewModel(
 
     private fun calculateVersionCode(versionString: String): Int {
         val cleaned = versionString.trim().removePrefix("v").removePrefix("V")
+        val letterMatch = Regex("""(\d+)\.(\d+)\.(\d+)([A-Za-z])(?=$|[\s_-])""").find(cleaned)
+        if (letterMatch != null) {
+            val major = letterMatch.groupValues[1].toIntOrNull() ?: 0
+            val minor = letterMatch.groupValues[2].toIntOrNull() ?: 0
+            val patch = letterMatch.groupValues[3].toIntOrNull() ?: 0
+            val rev = (letterMatch.groupValues[4].first().uppercaseChar() - 'A') + 1
+            return major * 10000 + minor * 100 + patch * 10 + rev
+        }
         val extracted = Regex("""(\d+\.\d+(?:\.\d+){0,2})""").find(cleaned)?.groupValues?.get(1)
         val versionBase = extracted ?: cleaned.split(" ")[0].split("-")[0].split("_")[0]
         val versionParts = versionBase.split(".")

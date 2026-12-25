@@ -224,17 +224,18 @@ object OxytocinNavMotion {
 
     fun horizontalEnter(fromLeft: Boolean): EnterTransition {
         val sign = if (fromLeft) -1 else 1
-        return fadeIn(tween(TAB_MS, easing = SmoothCurve)) +
-            slideInHorizontally(tween(TAB_MS, easing = SmoothCurve)) { w ->
-                (w * 0.05f * sign).toInt()
-            }
+        return fadeIn(tween(240, easing = SmoothCurve)) +
+            slideInHorizontally(tween(280, easing = SmoothCurve)) { w ->
+                (w * 0.045f * sign).toInt()
+            } +
+            scaleIn(initialScale = 0.992f, animationSpec = tween(280, easing = SmoothCurve))
     }
 
     fun horizontalExit(toRight: Boolean): ExitTransition {
         val sign = if (toRight) 1 else -1
-        return fadeOut(tween(TAB_MS, easing = SmoothCurve)) +
-            slideOutHorizontally(tween(TAB_MS, easing = SmoothCurve)) { w ->
-                (w * 0.05f * sign).toInt()
+        return fadeOut(tween(180, easing = InfinityMotion.EaseExit)) +
+            slideOutHorizontally(tween(240, easing = SmoothCurve)) { w ->
+                (w * 0.035f * sign).toInt()
             }
     }
 }

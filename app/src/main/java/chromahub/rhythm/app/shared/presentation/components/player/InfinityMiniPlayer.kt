@@ -455,33 +455,82 @@ fun InfinityMiniPlayer(
         } else {
             ambientColors.seamRight
         }
-        val glowAlpha = if (isPlaying) (0.10f + bpmPulse * 0.62f) else 0.04f
-        Box(modifier = cardModifier) {
-            // Soft feathered radial ambient aura behind the mini-player (ColorSpace-safe HDR fade)
-            androidx.compose.foundation.Canvas(
-                modifier = Modifier
-                    .matchParentSize()
-                    .graphicsLayer {
-                        alpha = glowAlpha
-                        clip = false
-                    },
-            ) {
-                val cx = size.width * 0.5f
-                val cy = size.height * 0.55f
-                val rx = size.width * (0.58f + bpmPulse * 0.14f)
-                val ry = size.height * (0.95f + bpmPulse * 0.28f)
-                drawOval(
-                    brush = androidx.compose.ui.graphics.Brush.radialGradient(
-                        0.0f to glowColor.copy(alpha = 0.85f),
-                        0.45f to glowSeam.copy(alpha = 0.36f),
-                        1.0f to glowColor.copy(alpha = 0f),
-                        center = androidx.compose.ui.geometry.Offset(cx, cy),
-                        radius = maxOf(rx, ry),
-                    ),
-                    topLeft = androidx.compose.ui.geometry.Offset(cx - rx, cy - ry),
-                    size = androidx.compose.ui.geometry.Size(rx * 2f, ry * 2f),
+        val glowIntensity = if (isPlaying) (0.20f + bpmPulse * 0.62f) else 0.04f
+        val glowHalfBleedY = 24.dp
+        val glowBleedX = 20.dp
+        val pillTargetHeight = if (useTabletLayout) 84.dp else InfinityTokens.MiniPlayerHeight
+        val pillTargetWidth = if (useTabletLayout && isLandscapeTablet) 388.dp else 356.dp
+        Box(contentAlignment = Alignment.Center) {
+            if (glowIntensity > 0.01f) {
+                Spacer(
+                    modifier = Modifier
+                        .widthIn(max = pillTargetWidth + glowBleedX * 2)
+                        .fillMaxWidth()
+                        .height(pillTargetHeight + glowHalfBleedY * 2)
+                        .graphicsLayer {
+                            translationX = carouselOffsetX.value
+                            translationY = when {
+                                isDismissingPlayer -> 500f
+                                carouselOffsetY.value > 0 -> carouselOffsetY.value.coerceAtMost(250f)
+                                else -> 0f
+                            }
+                            alpha = cardAlpha
+                        }
+                        .drawBehind {
+                            val w = size.width
+                            val h = size.height
+                            if (w <= 1f || h <= 1f) return@drawBehind
+                            val maxR = minOf(w, h) * 0.50f
+                            val scaleX = (w * 0.46f / maxR).coerceAtLeast(1f)
+                            val cx = w * 0.5f
+                            val cy = h * 0.5f
+                            val stopsL = Array(21) { i ->
+                                val t = i / 20f
+                                val rem = 1f - t
+                                val falloff = rem * rem * (3f - 2f * rem)
+                                t to glowColor.copy(alpha = (glowIntensity * 0.58f * falloff).coerceIn(0f, 1f))
+                            }
+                            val stopsR = Array(21) { i ->
+                                val t = i / 20f
+                                val rem = 1f - t
+                                val falloff = rem * rem * (3f - 2f * rem)
+                                t to glowSeam.copy(alpha = (glowIntensity * 0.50f * falloff).coerceIn(0f, 1f))
+                            }
+                            val shift = w * 0.14f
+                            androidx.compose.ui.graphics.drawscope.scale(
+                                scaleX = (scaleX * 0.78f).coerceAtLeast(1f),
+                                scaleY = 1f,
+                                pivot = androidx.compose.ui.geometry.Offset(cx - shift, cy),
+                            ) {
+                                drawCircle(
+                                    brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                                        colorStops = stopsL,
+                                        center = androidx.compose.ui.geometry.Offset(cx - shift, cy),
+                                        radius = maxR,
+                                    ),
+                                    radius = maxR,
+                                    center = androidx.compose.ui.geometry.Offset(cx - shift, cy),
+                                )
+                            }
+                            androidx.compose.ui.graphics.drawscope.scale(
+                                scaleX = (scaleX * 0.78f).coerceAtLeast(1f),
+                                scaleY = 1f,
+                                pivot = androidx.compose.ui.geometry.Offset(cx + shift, cy),
+                            ) {
+                                drawCircle(
+                                    brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                                        colorStops = stopsR,
+                                        center = androidx.compose.ui.geometry.Offset(cx + shift, cy),
+                                        radius = maxR,
+                                    ),
+                                    radius = maxR,
+                                    center = androidx.compose.ui.geometry.Offset(cx + shift, cy),
+                                )
+                            }
+                        },
                 )
             }
+        Box(modifier = cardModifier) {
         InfinitySurface(
             modifier = Modifier.fillMaxSize(),
             variant = InfinitySurfaceVariant.BAR,
@@ -629,6 +678,7 @@ fun InfinityMiniPlayer(
                     }
                 }
             }
+        }
         }
         }
 

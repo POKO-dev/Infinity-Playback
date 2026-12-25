@@ -508,6 +508,7 @@ class MediaPlaybackService : MediaLibraryService(), Player.Listener {
         const val ACTION_START_SLEEP_TIMER = "chromahub.rhythm.app.action.START_SLEEP_TIMER"
         const val ACTION_STOP_SLEEP_TIMER = "chromahub.rhythm.app.action.STOP_SLEEP_TIMER"
         const val ACTION_EXTEND_SLEEP_TIMER = "chromahub.rhythm.app.action.EXTEND_SLEEP_TIMER"
+        const val ACTION_CANCEL_OFFLINE_DOWNLOAD = "chromahub.rhythm.app.action.CANCEL_OFFLINE_DOWNLOAD"
         
         // Intent actions for equalizer
         const val ACTION_SET_EQUALIZER_ENABLED = "chromahub.rhythm.app.action.SET_EQUALIZER_ENABLED"
@@ -2311,6 +2312,12 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
             ACTION_EXTEND_SLEEP_TIMER -> {
                 extendSleepTimer()
             }
+            ACTION_CANCEL_OFFLINE_DOWNLOAD -> {
+                chromahub.rhythm.app.infrastructure.offline.OfflineMediaDownloadManager
+                    .getInstance(applicationContext)
+                    .cancel()
+                OxytocinLiveUpdateController.cancelOfflineDownloadLiveUpdate(applicationContext)
+            }
             ACTION_SET_EQUALIZER_ENABLED -> {
                 val enabled = intent.getBooleanExtra("enabled", false)
                 Log.d(TAG, "Received intent to set equalizer enabled: $enabled")
@@ -2887,6 +2894,8 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
         equalizerVolumeRestoreTarget = null
         activeVolumeGuardEnableTarget = null
         cancelSleepTimerProgressNotification()
+        statusBarLyricController?.clear()
+        OxytocinLiveUpdateController.cancelAllLiveUpdates(applicationContext)
         serviceScope.cancel()
         
         audioDeviceCallback?.let { callback ->
@@ -4901,6 +4910,9 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
                 clearMediaItems()
             }
             stopForeground(STOP_FOREGROUND_REMOVE)
+            statusBarLyricController?.clear()
+            OxytocinLiveUpdateController.cancelLyricLiveUpdate(applicationContext)
+            OxytocinLiveUpdateController.cancelSleepTimerLiveUpdate(applicationContext)
             stopSelf()
             super.onTaskRemoved(rootIntent)
             return

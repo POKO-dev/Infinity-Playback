@@ -16,6 +16,7 @@ import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinBlurAnimatedText
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinIcons
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinProgressiveScrollBlurEdge
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinPullToRefreshIndicator
 import chromahub.rhythm.app.shared.presentation.infinity.performInfinityHaptic
 import chromahub.rhythm.app.shared.presentation.infinity.rememberLivingAmbientPalette
@@ -1740,6 +1741,9 @@ private fun ModernScrollableContent(
                 .take(recentlyAddedCount)
         }
 
+        val homeProgBlurEnabled by appSettings.progressiveScrollBlur.collectAsState()
+        val homeProgHazeState = rememberHazeState()
+        Box(modifier = Modifier.fillMaxSize()) {
         PullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = onRefresh,
@@ -1756,7 +1760,9 @@ private fun ModernScrollableContent(
         ) {
         LazyColumn(
             state = lazyListState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (homeProgBlurEnabled) Modifier.hazeSource(state = homeProgHazeState) else Modifier),
             verticalArrangement = Arrangement.spacedBy(26.dp),
             contentPadding = PaddingValues(
                 top = 0.dp,
@@ -2093,6 +2099,15 @@ private fun ModernScrollableContent(
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
+        }
+        OxytocinProgressiveScrollBlurEdge(
+            hazeState = homeProgHazeState,
+            enabled = homeProgBlurEnabled,
+            visible = !isListAtTop,
+            fromTop = true,
+            height = 76.dp,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
         }
     }
 }
@@ -2709,68 +2724,70 @@ private fun ModernFeaturedSection(
                     peakAlpha = 0.28f,
                 )
 
-                // Layer 1 (live blur source): Seamless crossfaded full-bleed uncut artwork (Alignment.TopCenter, zero 1.04x zoom crop)
+                // Layer 1 (RAW live blur source — NO Offscreen DstIn, NO dark scrims inside hazeSource!)
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .hazeSource(state = heroHazeState),
                 ) {
-                AnimatedContent(
-                    targetState = activeAlbum,
-                    contentKey = { it.id },
-                    transitionSpec = {
-                        (fadeIn(tween(380, easing = chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion.EasePhysical)) +
-                            androidx.compose.animation.scaleIn(
-                                initialScale = 1.025f,
-                                animationSpec = tween(420, easing = chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion.EasePhysical),
-                            )) togetherWith
-                            fadeOut(tween(280))
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                    label = "oxytocin_home_hero_art",
-                ) { album ->
-                    val offsetFrac = pagerState.currentPageOffsetFraction
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                translationX = -offsetFrac * 18f
-                                compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
-                            }
-                            .drawWithContent {
-                                drawContent()
-                                drawRect(
-                                    brush = Brush.verticalGradient(
-                                        0.0f to Color.Black,
-                                        0.68f to Color.Black,
-                                        0.88f to Color.Black.copy(alpha = 0.42f),
-                                        1.0f to Color.Transparent,
-                                    ),
-                                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                    AnimatedContent(
+                        targetState = activeAlbum,
+                        contentKey = { it.id },
+                        transitionSpec = {
+                            (fadeIn(tween(380, easing = chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion.EasePhysical)) +
+                                androidx.compose.animation.scaleIn(
+                                    initialScale = 1.025f,
+                                    animationSpec = tween(420, easing = chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion.EasePhysical),
+                                )) togetherWith
+                                fadeOut(tween(280))
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                        label = "oxytocin_home_hero_art",
+                    ) { album ->
+                        val offsetFrac = pagerState.currentPageOffsetFraction
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    translationX = -offsetFrac * 18f
+                                },
+                        ) {
+                            if (album.artworkUri != null) {
+                                AsyncImage(
+                                    model = ImageRequest.Builder(context)
+                                        .data(album.artworkUri)
+                                        .crossfade(220)
+                                        .build(),
+                                    contentDescription = album.title,
+                                    contentScale = ContentScale.Crop,
+                                    alignment = Alignment.TopCenter,
+                                    modifier = Modifier.fillMaxSize(),
                                 )
-                            },
-                    ) {
-                        if (album.artworkUri != null) {
-                            AsyncImage(
-                                model = ImageRequest.Builder(context)
-                                    .data(album.artworkUri)
-                                    .crossfade(220)
-                                    .build(),
-                                contentDescription = album.title,
-                                contentScale = ContentScale.Crop,
-                                alignment = Alignment.TopCenter,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        } else {
-                            M3ImageUtils.AlbumArt(
-                                imageUrl = null,
-                                albumName = album.title,
-                                applyExpressiveShape = false,
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                            } else {
+                                M3ImageUtils.AlbumArt(
+                                    imageUrl = null,
+                                    albumName = album.title,
+                                    applyExpressiveShape = false,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                         }
                     }
                 }
+
+                // Bottom dissolve into Home background (sibling AFTER hazeSource so Play refracts real artwork colors!)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0.00f to palette.background.copy(alpha = 0f),
+                                0.66f to palette.background.copy(alpha = 0f),
+                                0.86f to palette.background.copy(alpha = 0.62f),
+                                1.00f to palette.background,
+                            )
+                        ),
+                )
 
                 // Dedicated protective scrim behind the white status bar clock
                 Box(
@@ -2778,8 +2795,8 @@ private fun ModernFeaturedSection(
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                0.0f to Color.Black.copy(alpha = 0.46f),
-                                0.24f to Color.Transparent,
+                                0.0f to Color.Black.copy(alpha = 0.44f),
+                                0.24f to Color.Black.copy(alpha = 0f),
                             )
                         ),
                 )
@@ -2790,15 +2807,14 @@ private fun ModernFeaturedSection(
                             .fillMaxSize()
                             .background(
                                 Brush.verticalGradient(
-                                    0.0f to Color.Black.copy(alpha = 0.12f),
-                                    0.42f to Color.Transparent,
-                                    0.72f to Color.Black.copy(alpha = 0.56f),
-                                    0.94f to Color.Black.copy(alpha = 0.26f),
-                                    1.0f to Color.Transparent,
+                                    0.0f to Color.Black.copy(alpha = 0.08f),
+                                    0.42f to Color.Black.copy(alpha = 0f),
+                                    0.72f to Color.Black.copy(alpha = 0.42f),
+                                    0.94f to Color.Black.copy(alpha = 0.14f),
+                                    1.0f to Color.Black.copy(alpha = 0f),
                                 )
                             ),
                     )
-                }
                 }
 
                 // Layer 2: Transparent swipe gesture pager (no side-by-side seam, full swipe feel)
@@ -2868,7 +2884,8 @@ private fun ModernFeaturedSection(
                             variant = InfinitySurfaceVariant.PILL,
                             shape = CircleShape,
                             hazeState = heroHazeState,
-                            customTint = Color.Black.copy(alpha = 0.34f),
+                            blurEnabled = true,
+                            customTint = Color.White.copy(alpha = 0.16f),
                             borderWidth = 0.dp,
                             modifier = Modifier
                                 .height(42.dp)

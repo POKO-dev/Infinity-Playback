@@ -5,6 +5,9 @@
 
 package chromahub.rhythm.app.shared.presentation.components.dialogs
 
+import chromahub.rhythm.app.shared.presentation.infinity.ApplyOxytocinDialogWindowBlur
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
 
@@ -69,7 +72,8 @@ fun CreatePlaylistDialog(
     var isError by remember { mutableStateOf(false) }
     var addSong by remember { mutableStateOf(song != null) }
 
-    AlertDialog(
+    AlertDialog(containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f),
+        
         onDismissRequest = onDismiss,
         icon = {
             Icon(
@@ -80,6 +84,7 @@ fun CreatePlaylistDialog(
             )
         },
         title = {
+            ApplyOxytocinDialogWindowBlur()
             Text(
                 text = context.getString(R.string.playlist_create),
                 style = MaterialTheme.typography.headlineSmall,
@@ -168,7 +173,7 @@ fun CreatePlaylistDialog(
                 Text(stringResource(R.string.ui_cancel))
             }
         },
-        shape = RoundedCornerShape(24.dp)
+        shape = RoundedCornerShape(28.dp)
     )
 }
 
@@ -255,6 +260,7 @@ private fun QueueOptionsAlertDialog(
             )
         },
         title = {
+            ApplyOxytocinDialogWindowBlur()
             Text(
                 text = title,
                 style = MaterialTheme.typography.headlineSmall,
@@ -297,8 +303,8 @@ private fun QueueOptionsAlertDialog(
                 Text(stringResource(R.string.ui_cancel))
             }
         },
-        shape = RoundedCornerShape(24.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer
+        shape = RoundedCornerShape(28.dp),
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f)
     )
 }
 
@@ -311,7 +317,7 @@ fun QueueActionDialog(
     onAddToQueue: () -> Unit
 ) {
     QueueOptionsAlertDialog(
-        title = stringResource(R.string.playlist_queue_not_empty),
+    title = stringResource(R.string.playlist_queue_not_empty),
         subtitle = pluralStringResource(R.plurals.dialog_songs_in_queue, queueSize, queueSize),
         detailText = stringResource(R.string.dialog_play_song_how, song.title),
         options = listOf(
@@ -345,7 +351,7 @@ fun QueueListActionDialog(
     onAddToEnd: () -> Unit
 ) {
     QueueOptionsAlertDialog(
-        title = stringResource(R.string.list_queue_action_dialog_title),
+    title = stringResource(R.string.list_queue_action_dialog_title),
         subtitle = pluralStringResource(
             R.plurals.list_queue_action_dialog_body,
             queueSize,

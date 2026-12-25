@@ -7,8 +7,12 @@ package chromahub.rhythm.app.features.local.presentation.screens
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.MediaScannerConnection
 import android.os.Build
 import android.widget.Toast
+import androidx.core.content.ContextCompat
+import java.io.File
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -40,7 +44,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -100,7 +109,24 @@ fun OxytocinQuickSetupScreen(
         (commonFolders + whitelistedFolders).distinct().sorted()
     }
 
-    val permissionsGranted = permissionScreenState == PermissionScreenState.PermissionsGranted
+    val scope = rememberCoroutineScope()
+
+    fun hasAudioPermissionNow(): Boolean {
+        val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        return ContextCompat.checkSelfPermission(context, perm) == PackageManager.PERMISSION_GRANTED
+    }
+
+    var localAudioGranted by remember(permissionScreenState) {
+        mutableStateOf(
+            permissionScreenState == PermissionScreenState.PermissionsGranted || hasAudioPermissionNow()
+        )
+    }
+    var finishAfterPermission by remember { mutableStateOf(false) }
+    val permissionsGranted = localAudioGranted
 
     val audioPermissions = remember {
         buildList {
@@ -120,11 +146,17 @@ fun OxytocinQuickSetupScreen(
             results[Manifest.permission.READ_MEDIA_AUDIO] == true
         } else {
             results[Manifest.permission.READ_EXTERNAL_STORAGE] == true
-        }
+        } || hasAudioPermissionNow()
+        localAudioGranted = audioGranted
         if (audioGranted) {
-            musicViewModel.refreshLibrary(showMediaScanLoader = false)
-            onFinish()
+            if (finishAfterPermission) {
+                finishAfterPermission = false
+                appSettings.requestFullMediaRescan()
+                musicViewModel.refreshLibrary(showMediaScanLoader = false)
+                onFinish()
+            }
         } else {
+            finishAfterPermission = false
             Toast.makeText(context, "Audio access is needed to find your music.", Toast.LENGTH_SHORT).show()
         }
     }
@@ -148,6 +180,22 @@ fun OxytocinQuickSetupScreen(
             if (!resolvedPath.isNullOrBlank()) {
                 appSettings.addFolderToWhitelist(resolvedPath)
                 appSettings.setMediaScanMode(MediaScanMode.WHITELIST)
+                scope.launch(Dispatchers.IO) {
+                    runCatching {
+                        val dir = File(resolvedPath)
+                        if (dir.exists() && dir.isDirectory) {
+                            val paths = dir.walkTopDown()
+                                .filter { it.isFile }
+                                .map { it.absolutePath }
+                                .take(250)
+                                .toList()
+                                .toTypedArray()
+                            if (paths.isNotEmpty()) {
+                                MediaScannerConnection.scanFile(context, paths, null, null)
+                            }
+                        }
+                    }
+                }
                 performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
             }
         }
@@ -238,6 +286,7 @@ fun OxytocinQuickSetupScreen(
                     InfinityPillButton(
                         onClick = {
                             performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
+                            finishAfterPermission = false
                             permissionLauncher.launch(audioPermissions)
                         },
                         tone = InfinityButtonTone.SURFACE,
@@ -422,10 +471,13 @@ fun OxytocinQuickSetupScreen(
             InfinityPillButton(
                 onClick = {
                     performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
-                    if (permissionsGranted) {
+                    if (hasAudioPermissionNow()) {
+                        localAudioGranted = true
+                        appSettings.requestFullMediaRescan()
                         musicViewModel.refreshLibrary(showMediaScanLoader = false)
                         onFinish()
                     } else {
+                        finishAfterPermission = true
                         permissionLauncher.launch(audioPermissions)
                     }
                 },

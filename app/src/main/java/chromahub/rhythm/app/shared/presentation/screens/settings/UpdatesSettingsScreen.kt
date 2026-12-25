@@ -18,6 +18,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -207,9 +208,9 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
         isDownloading -> "Downloading update · ${downloadProgress.toInt()}%"
         downloadedFile != null -> "Ready to install — tap below to update"
         isChecking -> "Checking for updates…"
-        !errorMessage.isNullOrBlank() -> "Couldn't reach update server — tap logo to retry"
+        !errorMessage.isNullOrBlank() -> "Couldn't reach the server — tap the cat to try again"
         updateAvailable && latestVersion != null -> "Oxytocin ${latestVersion?.versionName.orEmpty()} is available"
-        else -> "Up to date · Tap emblem to check again"
+        else -> "You're up to date · Tap the cat to check again"
     }
 
     val hasActionableUpdate = isDownloading || downloadedFile != null || (updateAvailable && latestVersion != null)
@@ -323,26 +324,27 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
                                     )
                                 }
 
-                                if (isUpToDate && cuteCatsEnabled) {
+                                val updateCatMood = when {
+                                    isDownloading -> OxytocinCatMood.VIBE
+                                    isChecking -> OxytocinCatMood.DETECTIVE
+                                    !errorMessage.isNullOrBlank() -> OxytocinCatMood.COZY
+                                    hasActionableUpdate -> OxytocinCatMood.BOX
+                                    else -> OxytocinCatMood.SPARKLE
+                                }
+                                androidx.compose.animation.AnimatedContent(
+                                    targetState = updateCatMood,
+                                    transitionSpec = {
+                                        (fadeIn(InfinityMotion.fastTween()) +
+                                            androidx.compose.animation.scaleIn(initialScale = 0.86f, animationSpec = InfinityMotion.tactileSpring())) togetherWith
+                                            fadeOut(InfinityMotion.fastTween())
+                                    },
+                                    label = "updater_cat_mood",
+                                ) { mood ->
                                     OxytocinCatEmptyBadge(
                                         message = "",
-                                        mood = OxytocinCatMood.SPARKLE,
-                                        size = 112.dp,
+                                        mood = mood,
+                                        size = 122.dp,
                                     )
-                                } else {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(96.dp)
-                                            .clip(RoundedCornerShape(28.dp))
-                                            .background(Color.White),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Image(
-                                            painter = painterResource(R.drawable.ic_launcher_foreground),
-                                            contentDescription = "Tap to check for updates",
-                                            modifier = Modifier.size(84.dp),
-                                        )
-                                    }
                                 }
                             }
 

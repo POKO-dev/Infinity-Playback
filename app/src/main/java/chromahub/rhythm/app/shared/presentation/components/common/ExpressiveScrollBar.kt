@@ -53,6 +53,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinBlurAnimatedText
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.abs
@@ -229,16 +236,16 @@ fun ExpressiveScrollBar(
     gridState: LazyGridState? = null,
     scrollState: ScrollState? = null,
     visible: Boolean = true,
-    minHeight: Dp = 44.dp,
-    thickness: Dp = 3.5.dp,
-    indicatorExpandedWidth: Dp = 14.dp,
-    indicatorExpandedWidthBoost: Dp = 2.dp,
-    indicatorRightCornerRadius: Dp = 8.dp,
-    paddingEnd: Dp = 4.dp,
-    trackGap: Dp = 8.dp,
+    minHeight: Dp = 46.dp,
+    thickness: Dp = 4.dp,
+    indicatorExpandedWidth: Dp = 7.dp,
+    indicatorExpandedWidthBoost: Dp = 1.dp,
+    indicatorRightCornerRadius: Dp = 999.dp,
+    paddingEnd: Dp = 5.dp,
+    trackGap: Dp = 10.dp,
     dragLabelProvider: ((Int) -> String?)? = null,
-    dragLabelSize: Dp = 38.dp,
-    dragLabelGap: Dp = 10.dp
+    dragLabelSize: Dp = 44.dp,
+    dragLabelGap: Dp = 12.dp
 ) {
     val canScrollForward by remember(listState, gridState, scrollState) {
         derivedStateOf {
@@ -275,13 +282,15 @@ fun ExpressiveScrollBar(
         val displayedProgress = remember(listState, gridState, scrollState) { Animatable(0f) }
         var hasSyncedDisplayedProgress by remember(listState, gridState, scrollState) { mutableStateOf(false) }
 
-        val palette = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette()
-        val primaryColor = palette.foreground.copy(alpha = 0.68f)
-        val surfaceVariantColor = palette.foreground.copy(alpha = 0.10f)
-        val innerIcon = MaterialSymbolIcon("unfold_more", filled = true)
-        val indicatorRightCornerRadiusPx = with(LocalDensity.current) { indicatorRightCornerRadius.toPx() }
-
+        val palette = InfinityTokens.palette()
         val isInteracting = isPressed || isDragging
+        val primaryColor by animateColorAsState(
+            targetValue = if (isInteracting) palette.accent else palette.foreground.copy(alpha = 0.56f),
+            animationSpec = InfinityMotion.fastTween(),
+            label = "ScrollThumbColor",
+        )
+        val surfaceVariantColor = palette.foreground.copy(alpha = 0.08f)
+        val indicatorRightCornerRadiusPx = with(LocalDensity.current) { indicatorRightCornerRadius.toPx() }
         val isScrolling = listState?.isScrollInProgress == true ||
             gridState?.isScrollInProgress == true ||
             scrollState?.isScrollInProgress == true
@@ -296,19 +305,19 @@ fun ExpressiveScrollBar(
         }
         val barAlpha by animateFloatAsState(
             targetValue = if (showBar || isInteracting) 1f else 0f,
-            animationSpec = tween(durationMillis = if (showBar || isInteracting) 120 else 320),
+            animationSpec = tween(durationMillis = if (showBar || isInteracting) 140 else 360),
             label = "ScrollBarAutoFade"
         )
-        
+
         val animatedWidth by animateDpAsState(
             targetValue = if (isInteracting) expandedIndicatorWidth else thickness,
-            animationSpec = tween(durationMillis = 200),
+            animationSpec = spring(dampingRatio = 0.68f, stiffness = 460f),
             label = "WidthAnimation"
         )
-        
+
         val iconAlpha by animateFloatAsState(
-            targetValue = if (isInteracting) 1f else 0f,
-            animationSpec = tween(durationMillis = 200),
+            targetValue = 0f,
+            animationSpec = tween(durationMillis = 120),
             label = "IconAlpha"
         )
         val density = LocalDensity.current
@@ -714,46 +723,13 @@ fun ExpressiveScrollBar(
                 )
             }
             
-            if (iconAlpha > 0f) {
-               Box(
-                   modifier = Modifier
-                       .offset {
-                           val stats = getScrollStats()
-                           val scrollableHeight = stats.scrollableHeight
-                           val visualProgress = displayedProgress.value
-                           val displayProgress = if (isDragging && dragProgress >= 0f) dragProgress else visualProgress
-                           val handleY = displayProgress * scrollableHeight
-                           val handleHeightPx = with(density) { minHeight.toPx() }
-                           
-                           val iconSizePx = with(density) { 24.dp.toPx() }
-                           val paddingEndPx = with(density) { paddingEnd.toPx() }
-                           val animatedWidthPx = with(density) { animatedWidth.toPx() }
-                           val trackWidthPx = with(density) { trackContainerWidth.toPx() }
-                           
-                           val x = trackWidthPx - paddingEndPx - (animatedWidthPx / 2) - (iconSizePx / 2)
-                           val y = handleY + (handleHeightPx / 2) - (iconSizePx / 2)
-                           
-                           androidx.compose.ui.unit.IntOffset(x.toInt(), y.toInt())
-                       }
-                       .size(24.dp)
-                       .graphicsLayer { 
-                           alpha = iconAlpha 
-                           scaleX = iconAlpha
-                           scaleY = iconAlpha
-                       }
-               ) {
-                   Icon(
-                       imageVector = innerIcon,
-                       contentDescription = stringResource(R.string.expressivescrollbar_scroll_indicator),
-                       modifier = Modifier.fillMaxSize(),
-                       tint = MaterialTheme.colorScheme.onPrimary
-                   )
-               }
-            }
-
             val displayedDragLabel = activeDragLabel ?: retainedDragLabel
             if (dragLabelAlpha > 0f && !displayedDragLabel.isNullOrBlank()) {
-                Surface(
+                InfinitySurface(
+                    variant = InfinitySurfaceVariant.PILL,
+                    shape = CircleShape,
+                    customTint = palette.fillSheet.copy(alpha = 0.88f),
+                    borderWidth = 0.dp,
                     modifier = Modifier
                         .offset {
                             val stats = getScrollStats()
@@ -781,20 +757,19 @@ fun ExpressiveScrollBar(
                             scaleX = dragLabelScale
                             scaleY = dragLabelScale
                         },
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    tonalElevation = 6.dp,
-                    shadowElevation = 2.dp
                 ) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = androidx.compose.ui.Alignment.Center
                     ) {
-                        Text(
+                        OxytocinBlurAnimatedText(
                             text = displayedDragLabel,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            color = palette.accent,
+                            maxLines = 1,
+                            durationMs = 140,
                         )
                     }
                 }

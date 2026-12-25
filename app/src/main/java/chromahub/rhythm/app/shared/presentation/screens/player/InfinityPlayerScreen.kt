@@ -219,6 +219,7 @@ fun InfinityPlayerScreen(
     val playerHazeState = rememberHazeState()
 
     val playerShowAudioQualityBadges by appSettings.playerShowAudioQualityBadges.collectAsState()
+    val playerQualityPillBlur by appSettings.playerQualityPillBlur.collectAsState()
     val playerLyricsTextSize by appSettings.playerLyricsTextSize.collectAsState()
     val showLyricsTranslation by appSettings.showLyricsTranslation.collectAsState()
     val showLyricsRomanization by appSettings.showLyricsRomanization.collectAsState()
@@ -240,6 +241,33 @@ fun InfinityPlayerScreen(
     var showFullMenuOptions by remember { mutableStateOf(false) }
     var showInlineLyricsPeek by remember { mutableStateOf(false) }
     var isCleanFullScreenMode by remember { mutableStateOf(false) }
+    // Smooth track-switch latch keeps Play/Pause rock-steady instead of flickering during Next/Prev handover
+    var displayIsPlaying by remember { mutableStateOf(isPlaying) }
+    var switchLatchActive by remember { mutableStateOf(false) }
+    var prevSongIdForLatch by remember { mutableStateOf(song?.id) }
+    var shufflePopTrigger by remember { mutableIntStateOf(0) }
+    var repeatSpinTarget by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(song?.id) {
+        if (prevSongIdForLatch != null && song?.id != prevSongIdForLatch && displayIsPlaying) {
+            switchLatchActive = true
+            kotlinx.coroutines.delay(420L)
+            switchLatchActive = false
+            displayIsPlaying = isPlaying
+        } else if (!switchLatchActive) {
+            displayIsPlaying = isPlaying
+        }
+        prevSongIdForLatch = song?.id
+    }
+    LaunchedEffect(isPlaying) {
+        if (isPlaying) {
+            displayIsPlaying = true
+            switchLatchActive = false
+        } else if (!switchLatchActive) {
+            displayIsPlaying = false
+        }
+    }
+
     var artLoadFailed by remember(song?.id) { mutableStateOf(false) }
     var swipeDismissDragY by remember { mutableFloatStateOf(0f) }
     var horizontalSwipeOffset by remember { mutableFloatStateOf(0f) }
@@ -977,6 +1005,8 @@ fun InfinityPlayerScreen(
                                     qualityInfo = currentPlaybackQuality,
                                     backdropTint = animatedBadgeTint,
                                     borderColor = Color.Transparent,
+                                    useLiveBlur = playerQualityPillBlur,
+                                    hazeState = playerHazeState,
                                     onClick = {
                                         performInfinityHaptic(view, InfinityHapticKind.TICK)
                                         showSpatialStageSheet = true
@@ -1117,16 +1147,54 @@ fun InfinityPlayerScreen(
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        val shuffleBounce by animateFloatAsState(
+                            targetValue = if (isShuffleEnabled) 1.08f else 1f,
+                            animationSpec = spring(dampingRatio = 0.45f, stiffness = 460f),
+                            label = "np_shuffle_bounce",
+                        )
+                        val shuffleTilt by animateFloatAsState(
+                            targetValue = if (shufflePopTrigger % 2 == 1) -12f else 0f,
+                            animationSpec = spring(dampingRatio = 0.42f, stiffness = 360f),
+                            label = "np_shuffle_tilt",
+                        )
+                        LaunchedEffect(shufflePopTrigger) {
+                            if (shufflePopTrigger % 2 == 1) {
+                                kotlinx.coroutines.delay(140L)
+                                shufflePopTrigger += 1
+                            }
+                        }
+                        val shuffleFill by androidx.compose.animation.animateColorAsState(
+                            targetValue = if (isShuffleEnabled) Color.White.copy(alpha = 0.24f) else lowerChromeFill.copy(alpha = 0.22f),
+                            animationSpec = InfinityMotion.fastTween(),
+                            label = "np_shuffle_fill",
+                        )
+                        val shuffleTint by androidx.compose.animation.animateColorAsState(
+                            targetValue = if (isShuffleEnabled) Color.White else Color.White.copy(alpha = 0.68f),
+                            animationSpec = InfinityMotion.fastTween(),
+                            label = "np_shuffle_tint",
+                        )
                         OxytocinGlassCircle(
-                            size = 44.dp,
-                            fillColor = if (isShuffleEnabled) Color.White.copy(alpha = 0.24f) else Color.Transparent,
-                            onClick = onToggleShuffle,
+                            size = 46.dp,
+                            fillColor = shuffleFill,
+                            borderColor = if (isShuffleEnabled) Color.White.copy(alpha = 0.26f) else Color.Transparent,
+                            useLiveBlur = true,
+                            onClick = {
+                                performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
+                                shufflePopTrigger = if (shufflePopTrigger % 2 == 0) shufflePopTrigger + 1 else shufflePopTrigger + 2
+                                onToggleShuffle()
+                            },
                         ) {
                             Icon(
                                 imageVector = RhythmIcons.Player.Shuffle,
                                 contentDescription = "Shuffle",
-                                tint = if (isShuffleEnabled) Color.White else Color.White.copy(alpha = 0.65f),
-                                modifier = Modifier.size(20.dp),
+                                tint = shuffleTint,
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .graphicsLayer {
+                                        scaleX = shuffleBounce
+                                        scaleY = shuffleBounce
+                                        rotationZ = shuffleTilt
+                                    },
                             )
                         }
 
@@ -1137,6 +1205,7 @@ fun InfinityPlayerScreen(
                             useLiveBlur = true,
                             onClick = {
                                 trackSwitchDirection = -1
+                                if (displayIsPlaying) switchLatchActive = true
                                 onSkipPrevious()
                             },
                         ) {
@@ -1147,7 +1216,7 @@ fun InfinityPlayerScreen(
                         }
 
                         val playCorner by animateDpAsState(
-                            targetValue = if (isPlaying) 26.dp else 38.dp,
+                            targetValue = if (displayIsPlaying) 26.dp else 38.dp,
                             animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
                             label = "np_play_corner",
                         )
@@ -1171,11 +1240,13 @@ fun InfinityPlayerScreen(
                                 .background(playFill, RoundedCornerShape(safePlayCorner))
                                 .clickable(interactionSource = playSrc, indication = null) {
                                     performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
+                                    switchLatchActive = false
+                                    displayIsPlaying = !displayIsPlaying
                                     onPlayPause()
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (isMediaLoading && !isSeeking) {
+                            if (isMediaLoading && !isSeeking && !switchLatchActive) {
                                 InfinitySpinner(
                                     modifier = Modifier.size(26.dp),
                                     color = Color(0xFF101218),
@@ -1183,7 +1254,7 @@ fun InfinityPlayerScreen(
                                 )
                             } else {
                                 OxytocinIcons.PlayPauseMorph(
-                                    isPlaying = isPlaying,
+                                    isPlaying = displayIsPlaying,
                                     modifier = Modifier.size(32.dp),
                                     tint = Color(0xFF101218),
                                 )
@@ -1197,6 +1268,7 @@ fun InfinityPlayerScreen(
                             useLiveBlur = true,
                             onClick = {
                                 trackSwitchDirection = 1
+                                if (displayIsPlaying) switchLatchActive = true
                                 onSkipNext()
                             },
                         ) {
@@ -1206,21 +1278,49 @@ fun InfinityPlayerScreen(
                             )
                         }
 
+                        val repeatSpin by animateFloatAsState(
+                            targetValue = repeatSpinTarget,
+                            animationSpec = spring(dampingRatio = 0.62f, stiffness = 360f),
+                            label = "np_repeat_spin",
+                        )
+                        val repeatFill by androidx.compose.animation.animateColorAsState(
+                            targetValue = if (repeatMode != 0) Color.White.copy(alpha = 0.24f) else lowerChromeFill.copy(alpha = 0.22f),
+                            animationSpec = InfinityMotion.fastTween(),
+                            label = "np_repeat_fill",
+                        )
+                        val repeatTint by androidx.compose.animation.animateColorAsState(
+                            targetValue = if (repeatMode != 0) Color.White else Color.White.copy(alpha = 0.68f),
+                            animationSpec = InfinityMotion.fastTween(),
+                            label = "np_repeat_tint",
+                        )
                         OxytocinGlassCircle(
-                            size = 44.dp,
-                            fillColor = if (repeatMode != 0) Color.White.copy(alpha = 0.24f) else Color.Transparent,
-                            onClick = onToggleRepeat,
+                            size = 46.dp,
+                            fillColor = repeatFill,
+                            borderColor = if (repeatMode != 0) Color.White.copy(alpha = 0.26f) else Color.Transparent,
+                            useLiveBlur = true,
+                            onClick = {
+                                performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
+                                repeatSpinTarget += 180f
+                                onToggleRepeat()
+                            },
                         ) {
-                            Icon(
-                                imageVector = if (repeatMode == Player.REPEAT_MODE_ONE) {
-                                    RhythmIcons.Player.RepeatOne
-                                } else {
-                                    RhythmIcons.Player.Repeat
+                            AnimatedContent(
+                                targetState = repeatMode == Player.REPEAT_MODE_ONE,
+                                transitionSpec = {
+                                    (fadeIn(InfinityMotion.fastTween()) + scaleIn(initialScale = 0.65f, animationSpec = InfinityMotion.tactileSpring())) togetherWith
+                                        (fadeOut(InfinityMotion.fastTween()) + scaleOut(targetScale = 0.65f))
                                 },
-                                contentDescription = "Repeat",
-                                tint = if (repeatMode != 0) Color.White else Color.White.copy(alpha = 0.65f),
-                                modifier = Modifier.size(20.dp),
-                            )
+                                label = "np_repeat_morph",
+                            ) { isOne ->
+                                Icon(
+                                    imageVector = if (isOne) RhythmIcons.Player.RepeatOne else RhythmIcons.Player.Repeat,
+                                    contentDescription = "Repeat",
+                                    tint = repeatTint,
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .graphicsLayer { rotationZ = repeatSpin },
+                                )
+                            }
                         }
                     }
                 }

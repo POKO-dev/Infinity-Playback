@@ -128,12 +128,6 @@ fun CollapsibleHeaderScreen(
     )
 
     val palette = InfinityTokens.palette()
-    val headerBlendHeight = 16.dp
-    val headerBlendBaseColor = if (containerColor == Color.Transparent) {
-        palette.fillBar
-    } else {
-        containerColor
-    }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -142,8 +136,8 @@ fun CollapsibleHeaderScreen(
         topBar = {
             val collapsedFraction = scrollBehavior.state.collapsedFraction
             val fontSize = (24 + (32 - 24) * (1 - collapsedFraction)).sp // Interpolate between 24sp and 32sp
-            val barColor = if (containerColor == Color.Transparent && collapsedFraction > 0.05f) {
-                palette.fillBar
+            val barColor = if (containerColor == Color.Transparent && collapsedFraction > 0.08f) {
+                palette.background.copy(alpha = ((collapsedFraction - 0.08f) * 1.15f).coerceIn(0f, 0.78f))
             } else {
                 containerColor
             }
@@ -259,44 +253,13 @@ fun CollapsibleHeaderScreen(
                     Spacer(modifier = Modifier.height(headerContentSpacing))
                     headerContent()
                 }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(headerBlendHeight)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    headerBlendBaseColor,
-                                    headerBlendBaseColor.copy(alpha = 0.72f),
-                                    headerBlendBaseColor.copy(alpha = 0.32f),
-                                    Color.Transparent
-                                )
-                            )
-                        )
-                )
             }
         }
     ) { paddingValues ->
-        val dynamicBodyPadding = remember(paddingValues, headerBlendHeight) {
-            object : PaddingValues {
-                override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp =
-                    paddingValues.calculateLeftPadding(layoutDirection)
-
-                override fun calculateTopPadding(): Dp =
-                    (paddingValues.calculateTopPadding() - headerBlendHeight).coerceAtLeast(0.dp)
-
-                override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp =
-                    paddingValues.calculateRightPadding(layoutDirection)
-
-                override fun calculateBottomPadding(): Dp =
-                    paddingValues.calculateBottomPadding()
-            }
-        }
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(dynamicBodyPadding)
+                .padding(paddingValues)
                 .graphicsLayer {
                     alpha = contentAlpha
                     translationY = contentOffset

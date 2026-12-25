@@ -256,12 +256,13 @@ fun HyperOsSettingsScreen(onBackClick: () -> Unit) {
 
                         HyperOsToggleRow(
                             icon = MaterialSymbolIcon("subtitles", filled = statusBarTicker),
-                            title = "Live Synced Lyrics Pill",
-                            subtitle = "Show the active lyric line & artwork pill; tap to open Now Playing",
+                            title = "Live Synced Lyrics",
+                            subtitle = "Show the active lyric line in a status-bar pill; tap to open Now Playing",
                             checked = statusBarTicker,
                             onCheckedChange = { enabled ->
                                 performInfinityHaptic(view, InfinityHapticKind.TICK)
                                 appSettings.uiPrefs.setStatusBarTickerEnabled(enabled)
+                                if (!enabled) OxytocinLiveUpdateController.cancelLyricLiveUpdate(context)
                             },
                         )
 
@@ -269,12 +270,13 @@ fun HyperOsSettingsScreen(onBackClick: () -> Unit) {
 
                         HyperOsToggleRow(
                             icon = MaterialSymbolIcon("timer", filled = liveSleepTimer),
-                            title = "Live Sleep Timer Pill",
-                            subtitle = "Ticking countdown bar with quick +10 min and Cancel actions",
+                            title = "Live Sleep Timer",
+                            subtitle = "Countdown pill with quick +10 min and Cancel buttons",
                             checked = liveSleepTimer,
                             onCheckedChange = { enabled ->
                                 performInfinityHaptic(view, InfinityHapticKind.TICK)
                                 appSettings.setLiveUpdateSleepTimerEnabled(enabled)
+                                if (!enabled) OxytocinLiveUpdateController.cancelSleepTimerLiveUpdate(context)
                             },
                         )
 
@@ -282,12 +284,13 @@ fun HyperOsSettingsScreen(onBackClick: () -> Unit) {
 
                         HyperOsToggleRow(
                             icon = MaterialSymbolIcon("download", filled = liveOfflineDownload),
-                            title = "Offline Download Progress Pill",
-                            subtitle = "Live progress bar & X / Y count while caching covers and lyrics",
+                            title = "Offline Download Progress",
+                            subtitle = "Show progress percentage and a Stop button while saving covers and lyrics",
                             checked = liveOfflineDownload,
                             onCheckedChange = { enabled ->
                                 performInfinityHaptic(view, InfinityHapticKind.TICK)
                                 appSettings.setLiveUpdateOfflineDownloadEnabled(enabled)
+                                if (!enabled) OxytocinLiveUpdateController.cancelOfflineDownloadLiveUpdate(context)
                             },
                         )
 

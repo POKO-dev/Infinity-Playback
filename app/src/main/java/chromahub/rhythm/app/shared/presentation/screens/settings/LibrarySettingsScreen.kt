@@ -189,6 +189,9 @@ fun LibrarySettingsScreen(onBackClick: () -> Unit) {
     val libraryHideHeaderPlaytime by appSettings.libraryHideHeaderPlaytime.collectAsState()
     val libraryHideHeaderAll by appSettings.libraryHideHeaderAll.collectAsState()
     val libraryImmersiveArtworkEnabled by appSettings.libraryImmersiveArtworkEnabled.collectAsState()
+    val librarySmartBlurShift by appSettings.librarySmartBlurShift.collectAsState()
+    val showAlphabetBar by appSettings.showAlphabetBar.collectAsState()
+    val showScrollToTop by appSettings.showScrollToTop.collectAsState()
 
     var showLibraryTabOrderBottomSheet by remember { mutableStateOf(false) }
     var showDefaultLibraryTabBottomSheet by remember { mutableStateOf(false) }
@@ -217,58 +220,22 @@ fun LibrarySettingsScreen(onBackClick: () -> Unit) {
     ) { modifier ->
         val settingGroups = listOf(
             SettingGroup(
-                title = context.getString(R.string.settings_library_group_organization),
-                items = listOf(
-                    SettingItem(
-                        MaterialSymbolIcon("reorder"),
-                        context.getString(R.string.settings_library_tab_order),
-                        context.getString(R.string.settings_library_tab_order_desc),
-                        onClick = { showLibraryTabOrderBottomSheet = true }
-                    ),
-                    SettingItem(
-                        MaterialSymbolIcon("tab"),
-                        context.getString(R.string.settings_default_library_tab),
-                        context.getString(R.string.settings_default_library_tab_desc, defaultLibraryTabSubtitle),
-                        onClick = { showDefaultLibraryTabBottomSheet = true }
-                    ),
-                    SettingItem(
-                        RhythmIcons.Album,
-                        context.getString(R.string.settings_library_combine_discs),
-                        context.getString(R.string.settings_library_combine_discs_desc),
-                        toggleState = libraryCombineDiscs,
-                        onToggleChange = { appSettings.setLibraryCombineDiscs(it) }
-                    ),
-                    SettingItem(
-                        MaterialSymbolIcon("filter_list"),
-                        context.getString(R.string.settings_show_library_filter_chips),
-                        context.getString(R.string.settings_show_library_filter_chips_desc),
-                        toggleState = showLibraryFilterChips,
-                        onToggleChange = { appSettings.setShowLibraryFilterChips(it) }
-                    ),
-                    SettingItem(
-                        MaterialSymbolIcon("view_agenda"),
-                        context.getString(R.string.settings_show_library_bottom_bar_always),
-                        context.getString(R.string.settings_show_library_bottom_bar_always_desc),
-                        toggleState = showLibraryBottomBarAlways,
-                        onToggleChange = { appSettings.setShowLibraryBottomBarAlways(it) }
-                    ),
-                    SettingItem(
-                        MaterialSymbolIcon("label_off"),
-                        context.getString(R.string.settings_bottom_nav_icon_only),
-                        context.getString(R.string.settings_bottom_nav_icon_only_desc),
-                        toggleState = bottomNavIconOnly,
-                        onToggleChange = { appSettings.setBottomNavIconOnly(it) }
-                    )
-                )
-            ),
-            SettingGroup(
-                title = "Library Header & Immersion",
+                title = "Header & Immersion",
                 items = buildList {
                     add(
                         SettingItem(
+                            MaterialSymbolIcon("gradient", filled = librarySmartBlurShift),
+                            "Smooth Cover Blend",
+                            "Keep the top cover compact with a softer smart-blur fade underneath",
+                            toggleState = librarySmartBlurShift,
+                            onToggleChange = { appSettings.setLibrarySmartBlurShift(it) }
+                        )
+                    )
+                    add(
+                        SettingItem(
                             MaterialSymbolIcon("wallpaper", filled = libraryImmersiveArtworkEnabled),
-                            "Immersive Extended Artwork",
-                            "Pull header cover art deeper with smart artwork-matched colors instead of a dark cutoff",
+                            "Immersive Cover Bleed",
+                            "Bleed cover art behind the tabs and top rows without pushing content down",
                             toggleState = libraryImmersiveArtworkEnabled,
                             onToggleChange = { appSettings.setLibraryImmersiveArtworkEnabled(it) }
                         )
@@ -276,8 +243,8 @@ fun LibrarySettingsScreen(onBackClick: () -> Unit) {
                     add(
                         SettingItem(
                             MaterialSymbolIcon("visibility_off", filled = libraryHideHeaderAll),
-                            "Hide All Header Text",
-                            "Hide title, counts, and playtime for pure artwork immersion (off by default)",
+                            "Hide Top Text",
+                            "Hide the title, song count, and playtime so only the artwork shows",
                             toggleState = libraryHideHeaderAll,
                             onToggleChange = { appSettings.setLibraryHideHeaderAll(it) }
                         )
@@ -287,7 +254,7 @@ fun LibrarySettingsScreen(onBackClick: () -> Unit) {
                             SettingItem(
                                 MaterialSymbolIcon("text_fields", filled = libraryHideHeaderTitle),
                                 "Hide \"Library\" Title",
-                                "Hide the top header title while keeping counts or actions accessible",
+                                "Hide the big Library title while keeping counts or buttons",
                                 toggleState = libraryHideHeaderTitle,
                                 onToggleChange = { appSettings.setLibraryHideHeaderTitle(it) }
                             )
@@ -296,7 +263,7 @@ fun LibrarySettingsScreen(onBackClick: () -> Unit) {
                             SettingItem(
                                 MaterialSymbolIcon("format_list_numbered", filled = libraryHideHeaderCount),
                                 "Hide Item Count",
-                                "Hide track, album, artist, and playlist counts from the header",
+                                "Hide track, album, artist, and playlist counts at the top",
                                 toggleState = libraryHideHeaderCount,
                                 onToggleChange = { appSettings.setLibraryHideHeaderCount(it) }
                             )
@@ -304,14 +271,73 @@ fun LibrarySettingsScreen(onBackClick: () -> Unit) {
                         add(
                             SettingItem(
                                 MaterialSymbolIcon("schedule", filled = libraryHideHeaderPlaytime),
-                                "Hide Total Playtime",
-                                "Hide total library duration (e.g. 62h 27m) from the Songs header",
+                                "Hide Playtime",
+                                "Hide total listening time from the Songs header",
                                 toggleState = libraryHideHeaderPlaytime,
                                 onToggleChange = { appSettings.setLibraryHideHeaderPlaytime(it) }
                             )
                         )
                     }
                 }
+            ),
+            SettingGroup(
+                title = "Tabs & Scrolling",
+                items = listOf(
+                    SettingItem(
+                        MaterialSymbolIcon("reorder"),
+                        "Tab Order",
+                        "Choose which tabs show and drag to reorder them",
+                        onClick = { showLibraryTabOrderBottomSheet = true }
+                    ),
+                    SettingItem(
+                        MaterialSymbolIcon("tab"),
+                        "Default Tab",
+                        "Opens on: $defaultLibraryTabSubtitle",
+                        onClick = { showDefaultLibraryTabBottomSheet = true }
+                    ),
+                    SettingItem(
+                        MaterialSymbolIcon("swap_vert", filled = showAlphabetBar),
+                        "Fast Scrollbar",
+                        "Show the slim quick-jump bar on the right while scrolling",
+                        toggleState = showAlphabetBar,
+                        onToggleChange = { appSettings.setShowAlphabetBar(it) }
+                    ),
+                    SettingItem(
+                        MaterialSymbolIcon("vertical_align_top", filled = showScrollToTop),
+                        "Scroll-to-Top Button",
+                        "Show a quick button to jump back up long lists",
+                        toggleState = showScrollToTop,
+                        onToggleChange = { appSettings.setShowScrollToTop(it) }
+                    ),
+                    SettingItem(
+                        RhythmIcons.Album,
+                        "Combine Multi-Disc Albums",
+                        "Show Disc 1 and Disc 2 together as one clean track list",
+                        toggleState = libraryCombineDiscs,
+                        onToggleChange = { appSettings.setLibraryCombineDiscs(it) }
+                    ),
+                    SettingItem(
+                        MaterialSymbolIcon("filter_list"),
+                        "Filter Chips",
+                        "Show quick filter pills under the Library tabs",
+                        toggleState = showLibraryFilterChips,
+                        onToggleChange = { appSettings.setShowLibraryFilterChips(it) }
+                    ),
+                    SettingItem(
+                        MaterialSymbolIcon("view_agenda"),
+                        "Bottom Action Bar",
+                        "Keep the Library action bar visible while browsing",
+                        toggleState = showLibraryBottomBarAlways,
+                        onToggleChange = { appSettings.setShowLibraryBottomBarAlways(it) }
+                    ),
+                    SettingItem(
+                        MaterialSymbolIcon("label_off"),
+                        "Icon-Only Bottom Dock",
+                        "Hide text labels on the bottom navigation bar",
+                        toggleState = bottomNavIconOnly,
+                        onToggleChange = { appSettings.setBottomNavIconOnly(it) }
+                    )
+                )
             ),
             SettingGroup(
                 title = context.getString(R.string.settings_library_group_artwork),

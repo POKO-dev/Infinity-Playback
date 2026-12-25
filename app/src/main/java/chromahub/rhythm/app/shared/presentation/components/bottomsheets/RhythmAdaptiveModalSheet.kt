@@ -63,6 +63,7 @@ import chromahub.rhythm.app.R
 import chromahub.rhythm.app.shared.presentation.components.common.ExpressiveScrollBar
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
+import chromahub.rhythm.app.shared.presentation.infinity.ApplyOxytocinDialogWindowBlur
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
@@ -412,12 +413,17 @@ fun RhythmAdaptiveModalSheet(
     )
 
     val palette = InfinityTokens.palette()
+    val useWindowBlur = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
     val resolvedSheetColor = when (containerColor) {
         MaterialTheme.colorScheme.surfaceContainer,
         MaterialTheme.colorScheme.surfaceContainerLow,
         MaterialTheme.colorScheme.surfaceContainerHigh,
         MaterialTheme.colorScheme.surfaceContainerLowest,
-        MaterialTheme.colorScheme.surface -> palette.fallbackSheet
+        MaterialTheme.colorScheme.surface -> if (useWindowBlur) {
+            palette.fillSheet.copy(alpha = if (palette.isDark) 0.78f else 0.88f)
+        } else {
+            palette.fallbackSheet
+        }
         else -> containerColor
     }
     val resolvedShape = if (shape == RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
@@ -436,6 +442,7 @@ fun RhythmAdaptiveModalSheet(
                 usePlatformDefaultWidth = false
             )
         ) {
+            ApplyOxytocinDialogWindowBlur(blurBehindRadius = 28.dp, backgroundBlurRadius = 32.dp, dimAmount = 0.42f)
             // Fullscreen backdrop layer to reliably capture outer taps and dismiss
             Box(
                 modifier = Modifier
@@ -519,8 +526,9 @@ fun RhythmAdaptiveModalSheet(
             containerColor = resolvedSheetColor,
             contentColor = contentColor,
             tonalElevation = 0.dp,
-            scrimColor = scrimColor.copy(alpha = 0.56f),
+            scrimColor = scrimColor.copy(alpha = if (useWindowBlur) 0.36f else 0.56f),
             dragHandle = {
+                ApplyOxytocinDialogWindowBlur(blurBehindRadius = 28.dp, backgroundBlurRadius = 32.dp, dimAmount = 0.36f)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

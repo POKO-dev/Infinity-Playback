@@ -230,10 +230,12 @@ class MainActivity : AppCompatActivity() {
         
         setContent {
             val experimentalHdrEnabled by appSettings.experimentalHdrEnabled.collectAsState()
+            val hdrScope by appSettings.hdrScope.collectAsState()
             val hdrPeakHeadroom by appSettings.hdrPeakHeadroom.collectAsState()
             val twelveBitColorEnabled by appSettings.twelveBitColorEnabled.collectAsState()
-            LaunchedEffect(experimentalHdrEnabled, hdrPeakHeadroom, twelveBitColorEnabled) {
+            LaunchedEffect(experimentalHdrEnabled, hdrScope, hdrPeakHeadroom, twelveBitColorEnabled) {
                 runCatching {
+                    val isUiOnly = hdrScope == "UI_ONLY"
                     window.colorMode = when {
                         experimentalHdrEnabled && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE ->
                             android.content.pm.ActivityInfo.COLOR_MODE_HDR
@@ -243,7 +245,12 @@ class MainActivity : AppCompatActivity() {
                             android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT
                     }
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-                        val targetHeadroom = if (experimentalHdrEnabled) hdrPeakHeadroom.coerceIn(1.2f, 3.5f) else 1.0f
+                        // In UI_ONLY mode cap window headroom gently so HyperOS does not globally boost SDR backgrounds/art
+                        val targetHeadroom = when {
+                            !experimentalHdrEnabled -> 1.0f
+                            isUiOnly -> hdrPeakHeadroom.coerceIn(1.2f, 1.45f)
+                            else -> hdrPeakHeadroom.coerceIn(1.2f, 3.5f)
+                        }
                         val lp = window.attributes
                         lp.desiredHdrHeadroom = targetHeadroom
                         window.attributes = lp

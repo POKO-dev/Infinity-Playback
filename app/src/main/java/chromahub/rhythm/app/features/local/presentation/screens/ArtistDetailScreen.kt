@@ -7,7 +7,13 @@
 
 package chromahub.rhythm.app.features.local.presentation.screens
 
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinFrostedPopover
+import chromahub.rhythm.app.shared.presentation.infinity.LocalInfinityHazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinBlurAnimatedText
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinIcons
 import chromahub.rhythm.app.shared.presentation.infinity.infinityPress
@@ -709,15 +715,24 @@ fun ArtistDetailScreen(
             }
         }
     } else {
-        // Mobile layout with exitUntilCollapsedScrollBehavior
-        val topAppBarState = rememberTopAppBarState()
-        val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
-            topAppBarState,
-            canScroll = { true }
-        )
+        // Mobile layout with live Haze blur + smooth GPU-only parallax scroll (zero nestedScroll stutter)
+        val rootHaze = LocalInfinityHazeState.current
+        val detailHaze = rememberHazeState()
+        val artistListState = rememberLazyListState()
+        val heroHeightDp = 420.dp
+        val heroPx = with(LocalDensity.current) { heroHeightDp.toPx() }
+        val collapsedFraction by remember(heroPx) {
+            derivedStateOf {
+                if (artistListState.firstVisibleItemIndex > 0) 1f
+                else (artistListState.firstVisibleItemScrollOffset / (heroPx * 0.72f)).coerceIn(0f, 1f)
+            }
+        }
 
-        Box(modifier = Modifier.fillMaxSize()) {
-            val collapsedFraction = scrollBehavior.state.collapsedFraction
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (rootHaze != null) Modifier.hazeSource(state = rootHaze) else Modifier),
+        ) {
             val expandedAlpha = ((0.65f - collapsedFraction) / 0.4f).coerceIn(0f, 1f)
 
             if (expandedAlpha > 0.01f && !isArtistContentLoading) {
@@ -725,11 +740,13 @@ fun ArtistDetailScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(450.dp)
+                        .hazeSource(state = detailHaze)
                         .clipToBounds()
                         .graphicsLayer {
                             alpha = expandedAlpha
-                            scaleX = 1f + collapsedFraction * 0.15f
-                            scaleY = 1f + collapsedFraction * 0.15f
+                            translationY = -collapsedFraction * 96f
+                            scaleX = 1f + collapsedFraction * 0.06f
+                            scaleY = 1f + collapsedFraction * 0.06f
                         }
                 ) {
                     Box(
@@ -857,8 +874,7 @@ fun ArtistDetailScreen(
 
             Scaffold(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                    .fillMaxSize(),
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 topBar = {
@@ -894,22 +910,23 @@ fun ArtistDetailScreen(
                                     },
                                     modifier = Modifier.padding(start = 12.dp)
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (artistPalette.isDark || displayArtworkUri != null) Color.White.copy(alpha = 0.16f)
-                                                else artistPalette.fillCard,
-                                            ),
-                                        contentAlignment = Alignment.Center
+                                    InfinitySurface(
+                                        variant = InfinitySurfaceVariant.PILL,
+                                        shape = CircleShape,
+                                        hazeState = detailHaze,
+                                        blurEnabled = true,
+                                        customTint = if (displayArtworkUri != null && collapsedFraction < 0.72f) Color.Black.copy(alpha = 0.34f) else artistPalette.fillControl,
+                                        borderWidth = 0.dp,
+                                        modifier = Modifier.size(40.dp),
                                     ) {
-                                        Icon(
-                                            imageVector = RhythmIcons.Back,
-                                            contentDescription = stringResource(R.string.cd_back),
-                                            tint = if (displayArtworkUri != null) Color.White else artistPalette.foreground,
-                                            modifier = Modifier.size(22.dp)
-                                        )
+                                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = RhythmIcons.Back,
+                                                contentDescription = stringResource(R.string.cd_back),
+                                                tint = if (displayArtworkUri != null && collapsedFraction < 0.72f) Color.White else artistPalette.foreground,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
                                     }
                                 }
                             },
@@ -919,86 +936,61 @@ fun ArtistDetailScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     modifier = Modifier.padding(end = 14.dp)
                                 ) {
-                                    val pillTint = if (artistPalette.isDark || displayArtworkUri != null) Color.White.copy(alpha = 0.16f) else artistPalette.fillCard
-                                    val pillFg = if (displayArtworkUri != null) Color.White else artistPalette.foreground
-                                    Box(
+                                    val pillTint = if (displayArtworkUri != null && collapsedFraction < 0.72f) Color.Black.copy(alpha = 0.34f) else artistPalette.fillControl
+                                    val pillFg = if (displayArtworkUri != null && collapsedFraction < 0.72f) Color.White else artistPalette.foreground
+                                    InfinitySurface(
+                                        variant = InfinitySurfaceVariant.PILL,
+                                        shape = CircleShape,
+                                        hazeState = detailHaze,
+                                        blurEnabled = true,
+                                        customTint = pillTint,
+                                        borderWidth = 0.dp,
                                         modifier = Modifier
                                             .size(40.dp)
-                                            .clip(CircleShape)
-                                            .background(pillTint, CircleShape)
                                             .clickable {
                                                 HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
                                                 showCustomizeImageDialog = true
                                             },
-                                        contentAlignment = Alignment.Center,
                                     ) {
-                                        Icon(
-                                            imageVector = RhythmIcons.Edit,
-                                            contentDescription = stringResource(R.string.content_desc_customize_artwork),
-                                            tint = pillFg,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
-                                    Box {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(40.dp)
-                                                .clip(CircleShape)
-                                                .background(pillTint, CircleShape)
-                                                .clickable {
-                                                    HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-                                                    showSortMenu = true
-                                                },
-                                            contentAlignment = Alignment.Center,
-                                        ) {
+                                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                             Icon(
-                                                imageVector = RhythmIcons.Actions.Sort,
-                                                contentDescription = stringResource(R.string.content_desc_sort_songs),
+                                                imageVector = RhythmIcons.Edit,
+                                                contentDescription = stringResource(R.string.content_desc_customize_artwork),
                                                 tint = pillFg,
                                                 modifier = Modifier.size(18.dp),
                                             )
                                         }
-
-                                        DropdownMenu(
-                                            expanded = showSortMenu,
-                                            onDismissRequest = { showSortMenu = false },
-                                            shape = RhythmSortMenuShape,
-                                            containerColor = artistPalette.fillCard,
-                                            shadowElevation = RhythmSortMenuElevation,
+                                    }
+                                    Box {
+                                        InfinitySurface(
+                                            variant = InfinitySurfaceVariant.PILL,
+                                            shape = CircleShape,
+                                            hazeState = detailHaze,
+                                            blurEnabled = true,
+                                            customTint = pillTint,
+                                            borderWidth = 0.dp,
                                             modifier = Modifier
-                                                .widthIn(min = 250.dp)
-                                                .padding(8.dp)
-                                        ) {
-                                            RhythmSortMenuContent(
-                                                selectedKey = currentSortKey,
-                                                isAscending = isAscending,
-                                                options = sortOptions,
-                                                onKeySelected = { key ->
-                                                    HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-                                                    sortOrder = when (key) {
-                                                        "DEFAULT" -> ArtistSortOrder.DEFAULT
-                                                        "TITLE" -> if (isAscending) ArtistSortOrder.TITLE_ASC else ArtistSortOrder.TITLE_DESC
-                                                        "DURATION" -> if (isAscending) ArtistSortOrder.DURATION_ASC else ArtistSortOrder.DURATION_DESC
-                                                        else -> ArtistSortOrder.DEFAULT
-                                                    }
-                                                    showSortMenu = false
+                                                .size(40.dp)
+                                                .clickable {
+                                                    HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                                                    showSortMenu = true
                                                 },
-                                                onDirectionToggled = { asc ->
-                                                    HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-                                                    sortOrder = when (currentSortKey) {
-                                                        "DEFAULT" -> ArtistSortOrder.DEFAULT
-                                                        "TITLE" -> if (asc) ArtistSortOrder.TITLE_ASC else ArtistSortOrder.TITLE_DESC
-                                                        "DURATION" -> if (asc) ArtistSortOrder.DURATION_ASC else ArtistSortOrder.DURATION_DESC
-                                                        else -> ArtistSortOrder.DEFAULT
-                                                    }
-                                                    showSortMenu = false
-                                                }
-                                            )
+                                        ) {
+                                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = RhythmIcons.Actions.Sort,
+                                                    contentDescription = stringResource(R.string.content_desc_sort_songs),
+                                                    tint = pillFg,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            }
                                         }
+
+
                                     }
                                 }
                             },
-                            scrollBehavior = scrollBehavior,
+                            
                             colors = TopAppBarDefaults.topAppBarColors(
                                 containerColor = Color.Transparent,
                                 scrolledContainerColor = Color.Transparent
@@ -1007,27 +999,73 @@ fun ArtistDetailScreen(
                     }
                 }
             ) { paddingValues ->
-                val collapsedTopPadding = paddingValues.calculateTopPadding()
-                val dynamicTopPadding = 450.dp + (collapsedTopPadding - 450.dp) * collapsedFraction
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = dynamicTopPadding)
+                OxytocinFrostedPopover(
+                    expanded = showSortMenu,
+                    onDismissRequest = { showSortMenu = false },
+                    hazeState = detailHaze,
+                    topPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 58.dp,
+                    endPadding = 16.dp,
+                    minWidth = 240.dp,
                 ) {
+                    val artKey = when (sortOrder) {
+                        ArtistSortOrder.DEFAULT -> "DEFAULT"
+                        ArtistSortOrder.TITLE_ASC, ArtistSortOrder.TITLE_DESC -> "TITLE"
+                        ArtistSortOrder.DURATION_ASC, ArtistSortOrder.DURATION_DESC -> "DURATION"
+                    }
+                    val artAsc = when (sortOrder) {
+                        ArtistSortOrder.TITLE_DESC, ArtistSortOrder.DURATION_DESC -> false
+                        else -> true
+                    }
+                    val artSortOpts = remember(context) {
+                        listOf(
+                            RhythmSortOption("DEFAULT", "Default", RhythmIcons.Sort),
+                            RhythmSortOption("TITLE", context.getString(R.string.library_sort_title), RhythmIcons.SortByAlpha),
+                            RhythmSortOption("DURATION", context.getString(R.string.sort_duration), RhythmIcons.AccessTime),
+                        )
+                    }
+                    RhythmSortMenuContent(
+                        selectedKey = artKey,
+                        isAscending = artAsc,
+                        options = artSortOpts,
+                        onKeySelected = { key ->
+                            HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
+                            sortOrder = when (key) {
+                                "DEFAULT" -> ArtistSortOrder.DEFAULT
+                                "TITLE" -> if (artAsc) ArtistSortOrder.TITLE_ASC else ArtistSortOrder.TITLE_DESC
+                                "DURATION" -> if (artAsc) ArtistSortOrder.DURATION_ASC else ArtistSortOrder.DURATION_DESC
+                                else -> ArtistSortOrder.DEFAULT
+                            }
+                            showSortMenu = false
+                        },
+                        onDirectionToggled = { asc ->
+                            HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
+                            sortOrder = when (artKey) {
+                                "DEFAULT" -> ArtistSortOrder.DEFAULT
+                                "TITLE" -> if (asc) ArtistSortOrder.TITLE_ASC else ArtistSortOrder.TITLE_DESC
+                                "DURATION" -> if (asc) ArtistSortOrder.DURATION_ASC else ArtistSortOrder.DURATION_DESC
+                                else -> ArtistSortOrder.DEFAULT
+                            }
+                            showSortMenu = false
+                        }
+                    )
+                }
+                Box(modifier = Modifier.fillMaxSize().hazeSource(state = detailHaze)) {
                     LazyColumn(
+                        state = artistListState,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = (LocalMiniPlayerPadding.current.calculateBottomPadding() + 24.dp).coerceAtLeast(100.dp)),
+                        contentPadding = PaddingValues(
+                            top = 0.dp,
+                            bottom = (LocalMiniPlayerPadding.current.calculateBottomPadding() + 24.dp).coerceAtLeast(100.dp),
+                        ),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
+                        item(key = "artist_hero_spacer") {
+                            Spacer(modifier = Modifier.height(446.dp))
+                        }
                         if (!isArtistContentLoading) {
                             // Action Buttons (Play / Shuffle / Queue)
                             item {
-                                AnimatedVisibility(
-                                    visible = rawArtistSongs.isNotEmpty(),
-                                    enter = expandVertically(animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)) + fadeIn(animationSpec = tween(300)),
-                                    exit = shrinkVertically(animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)) + fadeOut(animationSpec = tween(200))
-                                ) {
+                                if (rawArtistSongs.isNotEmpty()) {
                                     ArtistActionButtons(
                                         artistSongs = artistSongs,
                                         onPlayAll = {
@@ -1813,13 +1851,7 @@ private fun groupedArtistItemShape(index: Int, totalCount: Int): RoundedCornerSh
 
 @Composable
 private fun AnimateIn(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { visible = true }
-
-    val alpha by animateFloatAsState(targetValue = if (visible) 1f else 0f, animationSpec = tween(durationMillis = 300, delayMillis = 50), label = "alpha")
-    val scale by animateFloatAsState(targetValue = if (visible) 1f else 0.98f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow), label = "scale")
-
-    Box(modifier = modifier.graphicsLayer(alpha = alpha, scaleX = scale, scaleY = scale)) {
+    Box(modifier = modifier) {
         content()
     }
 }

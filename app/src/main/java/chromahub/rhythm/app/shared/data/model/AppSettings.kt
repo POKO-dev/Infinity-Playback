@@ -223,6 +223,9 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_LIBRARY_HIDE_HEADER_PLAYTIME = "oxytocin_library_hide_header_playtime"
         private const val KEY_LIBRARY_HIDE_HEADER_ALL = "oxytocin_library_hide_header_all"
         private const val KEY_LIBRARY_IMMERSIVE_ARTWORK = "oxytocin_library_immersive_artwork"
+        private const val KEY_LIBRARY_SMART_BLUR_SHIFT = "oxytocin_library_smart_blur_shift"
+        private const val KEY_PROGRESSIVE_SCROLL_BLUR = "oxytocin_progressive_scroll_blur"
+        private const val KEY_PLAYER_QUALITY_PILL_BLUR = "oxytocin_player_quality_pill_blur"
         private const val KEY_OXYTOCIN_SMART_TASTE_QUEUE_ENABLED = "oxytocin_smart_taste_queue_enabled"
         private const val KEY_OXYTOCIN_FILTER_NON_MUSIC_AUDIO = "oxytocin_filter_non_music_audio"
         private const val KEY_OXYTOCIN_FILTER_LOSSY_AUDIO = "oxytocin_filter_lossy_audio"
@@ -1101,6 +1104,15 @@ class AppSettings private constructor(context: Context) {
 
     private val _libraryImmersiveArtworkEnabled = MutableStateFlow(prefs.getBoolean(KEY_LIBRARY_IMMERSIVE_ARTWORK, false))
     val libraryImmersiveArtworkEnabled: StateFlow<Boolean> = _libraryImmersiveArtworkEnabled.asStateFlow()
+
+    private val _librarySmartBlurShift = MutableStateFlow(prefs.getBoolean(KEY_LIBRARY_SMART_BLUR_SHIFT, false))
+    val librarySmartBlurShift: StateFlow<Boolean> = _librarySmartBlurShift.asStateFlow()
+
+    private val _progressiveScrollBlur = MutableStateFlow(prefs.getBoolean(KEY_PROGRESSIVE_SCROLL_BLUR, false))
+    val progressiveScrollBlur: StateFlow<Boolean> = _progressiveScrollBlur.asStateFlow()
+
+    private val _playerQualityPillBlur = MutableStateFlow(prefs.getBoolean(KEY_PLAYER_QUALITY_PILL_BLUR, false))
+    val playerQualityPillBlur: StateFlow<Boolean> = _playerQualityPillBlur.asStateFlow()
 
     private val _smartTasteQueueEnabled = MutableStateFlow(prefs.getBoolean(KEY_OXYTOCIN_SMART_TASTE_QUEUE_ENABLED, true))
     val smartTasteQueueEnabled: StateFlow<Boolean> = _smartTasteQueueEnabled.asStateFlow()
@@ -3150,6 +3162,21 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
     fun setLibraryImmersiveArtworkEnabled(enabled: Boolean) {
         prefs.edit { putBoolean(KEY_LIBRARY_IMMERSIVE_ARTWORK, enabled) }
         _libraryImmersiveArtworkEnabled.value = enabled
+    }
+
+    fun setLibrarySmartBlurShift(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_LIBRARY_SMART_BLUR_SHIFT, enabled) }
+        _librarySmartBlurShift.value = enabled
+    }
+
+    fun setProgressiveScrollBlur(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_PROGRESSIVE_SCROLL_BLUR, enabled) }
+        _progressiveScrollBlur.value = enabled
+    }
+
+    fun setPlayerQualityPillBlur(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_PLAYER_QUALITY_PILL_BLUR, enabled) }
+        _playerQualityPillBlur.value = enabled
     }
 
     fun setSmartTasteQueueEnabled(enabled: Boolean) {
@@ -6488,6 +6515,9 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
         _libraryHideHeaderPlaytime.value = prefs.getBoolean(KEY_LIBRARY_HIDE_HEADER_PLAYTIME, false)
         _libraryHideHeaderAll.value = prefs.getBoolean(KEY_LIBRARY_HIDE_HEADER_ALL, false)
         _libraryImmersiveArtworkEnabled.value = prefs.getBoolean(KEY_LIBRARY_IMMERSIVE_ARTWORK, false)
+        _librarySmartBlurShift.value = prefs.getBoolean(KEY_LIBRARY_SMART_BLUR_SHIFT, false)
+        _progressiveScrollBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_SCROLL_BLUR, false)
+        _playerQualityPillBlur.value = prefs.getBoolean(KEY_PLAYER_QUALITY_PILL_BLUR, false)
         _smartTasteQueueEnabled.value = prefs.getBoolean(KEY_OXYTOCIN_SMART_TASTE_QUEUE_ENABLED, true)
         _filterNonMusicAudio.value = prefs.getBoolean(KEY_OXYTOCIN_FILTER_NON_MUSIC_AUDIO, true)
         _filterLossyAudio.value = prefs.getBoolean(KEY_OXYTOCIN_FILTER_LOSSY_AUDIO, false)

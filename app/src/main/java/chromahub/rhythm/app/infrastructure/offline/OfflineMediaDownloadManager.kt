@@ -350,6 +350,7 @@ class OfflineMediaDownloadManager private constructor(context: Context) {
         paused = false
         activeJob?.cancel()
         activeJob = null
+        chromahub.rhythm.app.infrastructure.service.OxytocinLiveUpdateController.cancelOfflineDownloadLiveUpdate(appContext)
         _state.update {
             it.copy(
                 isRunning = false,

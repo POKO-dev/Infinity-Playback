@@ -7,6 +7,9 @@ package chromahub.rhythm.app.shared.presentation.screens.settings
 
 import chromahub.rhythm.app.infrastructure.audio.rememberBpmGlowPulse
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityAmbientHeaderGlow
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinProgressiveScrollBlurEdge
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinBlurAnimatedText
 import chromahub.rhythm.app.shared.presentation.infinity.rememberLivingAmbientPalette
 import chromahub.rhythm.app.shared.presentation.viewmodel.rememberMusicViewModel
@@ -272,6 +275,8 @@ fun SettingsScreen(
     val showSettingsSuggestions by appSettings.showSettingsSuggestions.collectAsState()
     val showKeyboardOnSearchOpen by appSettings.showKeyboardOnSearchOpen.collectAsState()
     val cuteCatsEnabled by appSettings.cuteCatsEnabled.collectAsState()
+    val progressiveScrollBlur by appSettings.progressiveScrollBlur.collectAsState()
+    val settingsHazeState = rememberHazeState()
     val musicViewModel = rememberMusicViewModel()
     val currentSong by musicViewModel.currentSong.collectAsState()
     val isPlaying by musicViewModel.isPlaying.collectAsState()
@@ -305,10 +310,10 @@ fun SettingsScreen(
     Box(modifier = Modifier.fillMaxSize().background(settingsPalette.background)) {
         InfinityAmbientHeaderGlow(
             modifier = Modifier.fillMaxWidth(),
-            leftColor = if (currentSong?.artworkUri != null) trackAmbient.seamLeft else null,
-            rightColor = if (currentSong?.artworkUri != null) trackAmbient.accent else null,
-            depth = 320.dp,
-            pulse = { bpmPulse },
+            leftColor = settingsPalette.accent.copy(alpha = 0.55f),
+            rightColor = settingsPalette.accent.copy(alpha = 0.30f),
+            depth = 260.dp,
+            peakAlpha = 0.14f,
         )
 
         Column(
@@ -419,15 +424,21 @@ fun SettingsScreen(
                         .padding(horizontal = horizontalPad)
                 )
             } else {
+                val isTopScrolled by remember {
+                    derivedStateOf {
+                        lazyListState.firstVisibleItemIndex > 0 || lazyListState.firstVisibleItemScrollOffset > 8
+                    }
+                }
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(
                     state = lazyListState,
                     contentPadding = PaddingValues(
                         bottom = 28.dp + LocalMiniPlayerPadding.current.calculateBottomPadding()
                     ),
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
+                        .fillMaxSize()
                         .padding(horizontal = horizontalPad)
+                        .then(if (progressiveScrollBlur) Modifier.hazeSource(state = settingsHazeState) else Modifier)
                 ) {
                     // Clean Editorial Header (no eyebrow version pill)
                     item(key = "settings_editorial_header") {
@@ -457,18 +468,7 @@ fun SettingsScreen(
                         )
                     }
 
-                    if (showSettingsSuggestions) {
-                        item(key = "settings_suggestions") {
-                            SettingsTipsRow(
-                                onNavigateTo = onNavigateTo,
-                                rhythmGuardMode = rhythmGuardMode,
-                                appMode = appMode,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 10.dp)
-                            )
-                        }
-                    }
+                    // Tips carousel removed for a cleaner, calmer Settings screen
 
                     item(key = "settings_body_mode") {
                         val openRoute: (String) -> Unit = { route ->
@@ -476,17 +476,19 @@ fun SettingsScreen(
                             onNavigateTo(route)
                         }
                         val curatedSections = buildList {
-                            // 1. Appearance — theme, player & navigation in one airy group
+                            // 1. Look & Feel — everything visual in one easy place (including Library!)
                             add(
                                 OxytocinSettingsSection(
-                                    title = "Appearance",
+                                    title = "Look & Feel",
                                     entries = buildList {
-                                        add(OxytocinSettingsRowEntry("Theme & Typography", "Dark mode, Sakura Pink, font & textures", RhythmIcons.Palette, onClick = { openRoute(SettingsRoutes.THEME_CUSTOMIZATION) }))
-                                        add(OxytocinSettingsRowEntry("Now Playing", "Animated covers, blur & controls", RhythmIcons.MusicNote, onClick = { openRoute(SettingsRoutes.PLAYER_CUSTOMIZATION) }))
-                                        add(OxytocinSettingsRowEntry("Mini-Player & Dock", "Floating bar & bottom navigation", MaterialSymbolIcon("dock_to_bottom"), onClick = { openRoute(SettingsRoutes.MINIPLAYER_CUSTOMIZATION) }))
+                                        add(OxytocinSettingsRowEntry("Theme & Textures", "Enhanced textures, Sakura Pink, blur & font", RhythmIcons.Palette, onClick = { openRoute(SettingsRoutes.THEME_CUSTOMIZATION) }))
+                                        add(OxytocinSettingsRowEntry("Now Playing", "Animated covers, quality badge blur & controls", RhythmIcons.MusicNote, onClick = { openRoute(SettingsRoutes.PLAYER_CUSTOMIZATION) }))
                                         if (appMode == "LOCAL") {
-                                            add(OxytocinSettingsRowEntry("Home Screen", "Hero & shelves", RhythmIcons.Home, onClick = { openRoute(SettingsRoutes.HOME_SCREEN) }))
-                                            add(OxytocinSettingsRowEntry("Widgets", "Home screen widgets", MaterialSymbolIcon("widgets"), onClick = { openRoute(SettingsRoutes.WIDGET) }))
+                                            add(OxytocinSettingsRowEntry("Library", "Cover blend, tall art, hide top text, tabs & scrollbar", RhythmIcons.Library, onClick = { openRoute(SettingsRoutes.LIBRARY_SETTINGS) }))
+                                            add(OxytocinSettingsRowEntry("Home Screen", "Hero banner & shelves", RhythmIcons.Home, onClick = { openRoute(SettingsRoutes.HOME_SCREEN) }))
+                                        }
+                                        add(OxytocinSettingsRowEntry("Mini-Player & Dock", "Floating player bar & bottom dock", MaterialSymbolIcon("dock_to_bottom"), onClick = { openRoute(SettingsRoutes.MINIPLAYER_CUSTOMIZATION) }))
+                                        if (appMode == "LOCAL") {
                                             add(
                                                 OxytocinSettingsRowEntry(
                                                     title = "Start Screen",
@@ -499,7 +501,7 @@ fun SettingsScreen(
                                         add(
                                             OxytocinSettingsRowEntry(
                                                 title = "Cute Cats",
-                                                subtitle = "Cat companion on refresh & empty views",
+                                                subtitle = "Cat companion on refresh, updates & empty views",
                                                 icon = MaterialSymbolIcon("pets", filled = cuteCatsEnabled),
                                                 toggleState = cuteCatsEnabled,
                                                 onToggleChange = { appSettings.setCuteCatsEnabled(it) },
@@ -508,67 +510,41 @@ fun SettingsScreen(
                                     }
                                 )
                             )
-                            // 2. Audio & Lyrics
+                            // 2. Playback & Sound
                             add(
                                 OxytocinSettingsSection(
-                                    title = "Audio & Lyrics",
+                                    title = "Playback & Sound",
                                     entries = listOf(
-                                        OxytocinSettingsRowEntry("Audio & Equalizer", "EQ, tuning & spatial stage", RhythmIcons.Equalizer, onClick = { openRoute(SettingsRoutes.EQUALIZER) }),
-                                        OxytocinSettingsRowEntry("Playback & Engine", "Crossfade, ReplayGain & output", RhythmIcons.Play, onClick = { openRoute(SettingsRoutes.PLAYBACK) }),
-                                        OxytocinSettingsRowEntry("Queue & Auto-Mix", "Smart ordering & history", RhythmIcons.Queue, onClick = { openRoute(SettingsRoutes.QUEUE) }),
-                                        OxytocinSettingsRowEntry("Lyrics", "Sources, sync & styling", MaterialSymbolIcon("subtitles"), onClick = { openRoute(SettingsRoutes.LYRICS) }),
-                                        OxytocinSettingsRowEntry("External Player", "Audio from other apps", MaterialSymbolIcon("open_in_new"), onClick = { openRoute(SettingsRoutes.EXTERNAL_PLAYER_CUSTOMIZATION) }),
-                                        OxytocinSettingsRowEntry("Sleep Timer", "Auto-stop timer", RhythmIcons.AccessTime, onClick = { openRoute(SettingsRoutes.SLEEP_TIMER) }),
+                                        OxytocinSettingsRowEntry("Equalizer & 3D Stage", "EQ, reverb & spatial sound", RhythmIcons.Equalizer, onClick = { openRoute(SettingsRoutes.EQUALIZER) }),
+                                        OxytocinSettingsRowEntry("Playback", "Crossfade, ReplayGain & audio output", RhythmIcons.Play, onClick = { openRoute(SettingsRoutes.PLAYBACK) }),
+                                        OxytocinSettingsRowEntry("Queue", "Smart mix & up-next order", RhythmIcons.Queue, onClick = { openRoute(SettingsRoutes.QUEUE) }),
+                                        OxytocinSettingsRowEntry("Lyrics", "Synced lyrics, sources & size", MaterialSymbolIcon("subtitles"), onClick = { openRoute(SettingsRoutes.LYRICS) }),
+                                        OxytocinSettingsRowEntry("Sleep Timer", "Stop music automatically", RhythmIcons.AccessTime, onClick = { openRoute(SettingsRoutes.SLEEP_TIMER) }),
                                     )
                                 )
                             )
-                            // 3. Library & Offline
-                            if (appMode == "LOCAL") {
-                                add(
-                                    OxytocinSettingsSection(
-                                        title = "Library & Offline",
-                                        entries = listOf(
-                                            OxytocinSettingsRowEntry("Library & Tabs", "Tabs & sorting", RhythmIcons.Library, onClick = { openRoute(SettingsRoutes.LIBRARY_SETTINGS) }),
-                                            OxytocinSettingsRowEntry("Folders & Scan", "Music folders & filters", RhythmIcons.Folder, onClick = { openRoute(SettingsRoutes.MEDIA_SCAN) }),
-                                            OxytocinSettingsRowEntry("Artist Parsing", "Collaborator separators", RhythmIcons.Artist, onClick = { openRoute(SettingsRoutes.ARTIST_SEPARATORS) }),
-                                            OxytocinSettingsRowEntry("Playlists", "Import, export & defaults", MaterialSymbolIcon("playlist_add_check_circle"), onClick = { openRoute(SettingsRoutes.PLAYLISTS) }),
-                                            OxytocinSettingsRowEntry("Offline Downloads", "Motion covers, art & lyrics", MaterialSymbolIcon("download_for_offline", filled = true), onClick = { openRoute(SettingsRoutes.OFFLINE_DOWNLOADS) }),
-                                            OxytocinSettingsRowEntry("Cache & Storage", "Manage cached media", RhythmIcons.Storage, onClick = { openRoute(SettingsRoutes.CACHE_MANAGEMENT) }),
-                                            OxytocinSettingsRowEntry("Backup & Restore", "Export or restore settings", MaterialSymbolIcon("backup"), onClick = { openRoute(SettingsRoutes.BACKUP_RESTORE) }),
-                                        )
-                                    )
-                                )
-                            }
-                            // 4. System & Updates — streamlined, zero clutter, single Updates row
+                            // 3. Downloads & System — trimmed down, zero clutter
                             add(
                                 OxytocinSettingsSection(
-                                    title = "System & Updates",
-                                    entries = listOf(
-                                        OxytocinSettingsRowEntry("Gestures & Haptics", "Swipes & playback shortcuts", MaterialSymbolIcon("gesture"), onClick = { openRoute(SettingsRoutes.GESTURES) }),
-                                        OxytocinSettingsRowEntry(
-                                            title = context.getString(R.string.settings_haptic_feedback),
-                                            subtitle = "Tactile ticks on controls",
-                                            icon = MaterialSymbolIcon("touch_app"),
-                                            toggleState = hapticFeedbackEnabled,
-                                            onToggleChange = { appSettings.setHapticFeedbackEnabled(it) },
-                                        ),
-                                        OxytocinSettingsRowEntry("Notifications", "Media card & alerts", RhythmIcons.Notifications, onClick = { openRoute(SettingsRoutes.NOTIFICATIONS) }),
-                                        OxytocinSettingsRowEntry("System & HyperOS", "Super Island & 120Hz", MaterialSymbolIcon("smartphone", filled = true), onClick = { openRoute(SettingsRoutes.HYPEROS_SYSTEM) }),
-                                        OxytocinSettingsRowEntry("Language", context.getString(R.string.settings_language_desc), RhythmIcons.Public, onClick = { showLanguageSwitcher = true }),
-                                        OxytocinSettingsRowEntry("API Integrations", "Metadata & lyrics APIs", MaterialSymbolIcon("hub"), onClick = { openRoute(SettingsRoutes.API_MANAGEMENT) }),
-                                        OxytocinSettingsRowEntry("Performance", "Smoothness & battery", MaterialSymbolIcon("speed"), onClick = { openRoute(SettingsRoutes.BATTERY_SAVER) }),
-                                        OxytocinSettingsRowEntry("Audio Guard", "Listening protection", RhythmIcons.Security, onClick = { openRoute(SettingsRoutes.RHYTHM_GUARD) }),
-                                        OxytocinSettingsRowEntry("Listening Stats", "Play counts & habits", MaterialSymbolIcon("auto_graph"), onClick = { openRoute(SettingsRoutes.RHYTHM_STATS) }),
-                                        OxytocinSettingsRowEntry(
-                                            title = context.getString(R.string.settings_updates_title),
-                                            subtitle = "v${BuildConfig.VERSION_NAME}",
-                                            icon = RhythmIcons.Update,
-                                            onClick = { openRoute(SettingsRoutes.UPDATES) },
-                                        ),
-                                        OxytocinSettingsRowEntry("Experimental Labs", "HDR & early features", MaterialSymbolIcon("science"), onClick = { openRoute(SettingsRoutes.LABS) }),
-                                        OxytocinSettingsRowEntry("Crash Logs", "Recent error reports", RhythmIcons.BugReport, onClick = { openRoute(SettingsRoutes.CRASH_LOG_HISTORY) }),
-                                        OxytocinSettingsRowEntry("About Oxytocin", "Credits & GPL-3.0", RhythmIcons.Info, onClick = { openRoute(SettingsRoutes.ABOUT) }),
-                                    )
+                                    title = "Downloads & System",
+                                    entries = buildList {
+                                        if (appMode == "LOCAL") {
+                                            add(OxytocinSettingsRowEntry("Folders & Scan", "Music folders & audio filters", RhythmIcons.Folder, onClick = { openRoute(SettingsRoutes.MEDIA_SCAN) }))
+                                            add(OxytocinSettingsRowEntry("Offline Downloads", "Save animated covers, art & lyrics", MaterialSymbolIcon("download_for_offline", filled = true), onClick = { openRoute(SettingsRoutes.OFFLINE_DOWNLOADS) }))
+                                        }
+                                        add(OxytocinSettingsRowEntry("Gestures & Haptics", "Swipes, taps & vibration", MaterialSymbolIcon("gesture"), onClick = { openRoute(SettingsRoutes.GESTURES) }))
+                                        add(OxytocinSettingsRowEntry("System & Super Island", "Live pills, notifications & 120Hz", MaterialSymbolIcon("smartphone", filled = true), onClick = { openRoute(SettingsRoutes.HYPEROS_SYSTEM) }))
+                                        add(OxytocinSettingsRowEntry("Experimental (HDR)", "HDR, 12-bit color & early features", MaterialSymbolIcon("science"), onClick = { openRoute(SettingsRoutes.LABS) }))
+                                        add(
+                                            OxytocinSettingsRowEntry(
+                                                title = "Updates",
+                                                subtitle = "v${BuildConfig.VERSION_NAME}",
+                                                icon = RhythmIcons.Update,
+                                                onClick = { openRoute(SettingsRoutes.UPDATES) },
+                                            )
+                                        )
+                                        add(OxytocinSettingsRowEntry("About", "Credits & license", RhythmIcons.Info, onClick = { openRoute(SettingsRoutes.ABOUT) }))
+                                    }
                                 )
                             )
                         }
@@ -586,6 +562,29 @@ fun SettingsScreen(
                             }
                         }
                     }
+                }
+                if (progressiveScrollBlur) {
+                    OxytocinProgressiveScrollBlurEdge(
+                        hazeState = settingsHazeState,
+                        enabled = true,
+                        visible = isTopScrolled,
+                        fromTop = true,
+                        height = 34.dp,
+                        blurRadius = 14.dp,
+                        tintStrength = 0.30f,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                    )
+                    OxytocinProgressiveScrollBlurEdge(
+                        hazeState = settingsHazeState,
+                        enabled = true,
+                        visible = true,
+                        fromTop = false,
+                        height = 72.dp,
+                        blurRadius = 16.dp,
+                        tintStrength = 0.34f,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
                 }
             }
         }

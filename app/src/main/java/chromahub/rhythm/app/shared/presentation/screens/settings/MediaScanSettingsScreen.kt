@@ -237,6 +237,8 @@ fun MediaScanSettingsScreen(onBackClick: () -> Unit) {
                         val folderName = File(fullPath).name.ifEmpty { fullPath }
                         if (currentMode == MediaScanMode.BLACKLIST) {
                             appSettings.addFolderToBlacklist(fullPath)
+                            appSettings.requestFullMediaRescan()
+                            musicViewModel.refreshLibrary(showMediaScanLoader = false)
                             Toast.makeText(
                                 context,
                                 context.getString(R.string.folder_blocked_success, folderName),
@@ -244,6 +246,8 @@ fun MediaScanSettingsScreen(onBackClick: () -> Unit) {
                             ).show()
                         } else {
                             appSettings.addFolderToWhitelist(fullPath)
+                            appSettings.requestFullMediaRescan()
+                            musicViewModel.refreshLibrary(showMediaScanLoader = false)
                             Toast.makeText(
                                 context,
                                 context.getString(R.string.folder_whitelisted_success, folderName),
@@ -320,6 +324,7 @@ fun MediaScanSettingsScreen(onBackClick: () -> Unit) {
                     onToggleChange = { enabled ->
                         HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
                         appSettings.setFilterNonMusicAudio(enabled)
+                        appSettings.requestFullMediaRescan()
                         musicViewModel.refreshLibrary(showMediaScanLoader = false)
                     }
                 ),
@@ -331,6 +336,7 @@ fun MediaScanSettingsScreen(onBackClick: () -> Unit) {
                     onToggleChange = { enabled ->
                         HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
                         appSettings.setFilterLossyAudio(enabled)
+                        appSettings.requestFullMediaRescan()
                         musicViewModel.refreshLibrary(showMediaScanLoader = false)
                     }
                 )
@@ -933,6 +939,8 @@ fun MediaScanSettingsScreen(onBackClick: () -> Unit) {
                             } else {
                                 appSettings.removeFolderFromWhitelist(folder)
                             }
+                            appSettings.requestFullMediaRescan()
+                            musicViewModel.refreshLibrary(showMediaScanLoader = false)
                         }
 
                         val addFolder: (String) -> Unit = { folder ->
@@ -945,6 +953,8 @@ fun MediaScanSettingsScreen(onBackClick: () -> Unit) {
                                 appSettings.addFolderToWhitelist(folder)
                                 Toast.makeText(context, context.getString(R.string.folder_whitelisted_success, folderName), Toast.LENGTH_SHORT).show()
                             }
+                            appSettings.requestFullMediaRescan()
+                            musicViewModel.refreshLibrary(showMediaScanLoader = false)
                         }
 
                         if (filteredFoldersList.isEmpty()) {

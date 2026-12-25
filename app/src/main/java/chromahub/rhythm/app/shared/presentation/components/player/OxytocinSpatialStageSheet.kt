@@ -71,6 +71,7 @@ import chromahub.rhythm.app.infrastructure.audio.OxytocinAudioTelemetry
 import chromahub.rhythm.app.shared.data.model.PlaybackQualityInfo
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
+import chromahub.rhythm.app.shared.presentation.infinity.ApplyOxytocinDialogWindowBlur
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonSize
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonTone
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityHapticKind
@@ -142,12 +143,19 @@ fun OxytocinSpatialStageSheet(
         }
     }
 
+    val useWindowBlur = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = palette.fallbackSheet,
+        containerColor = if (useWindowBlur) {
+            palette.fillSheet.copy(alpha = if (palette.isDark) 0.78f else 0.88f)
+        } else {
+            palette.fallbackSheet
+        },
+        scrimColor = Color.Black.copy(alpha = if (useWindowBlur) 0.36f else 0.56f),
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
         dragHandle = {
+            ApplyOxytocinDialogWindowBlur(blurBehindRadius = 28.dp, backgroundBlurRadius = 32.dp, dimAmount = 0.36f)
             Box(
                 modifier = Modifier
                     .padding(top = 12.dp, bottom = 6.dp)
@@ -201,7 +209,7 @@ fun OxytocinSpatialStageSheet(
             InfinitySegmentedRail(
                 items = listOf(
                     InfinitySegmentItem(0, "Signal"),
-                    InfinitySegmentItem(1, "3D Stage"),
+                    InfinitySegmentItem(1, "Stage"),
                     InfinitySegmentItem(2, "Drums"),
                     InfinitySegmentItem(3, "Piano"),
                 ),
@@ -820,58 +828,53 @@ private fun SignalStageCard(
     badgeTint: Color,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
-    InfinitySurface(
-        variant = InfinitySurfaceVariant.CARD,
-        shape = RoundedCornerShape(22.dp),
-        borderWidth = 0.dp,
-        modifier = Modifier.fillMaxWidth(),
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(palette.fillControl.copy(alpha = if (palette.isDark) 0.42f else 0.65f))
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(
-                        imageVector = MaterialSymbolIcon(icon, filled = true),
-                        contentDescription = null,
-                        tint = palette.accent,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Text(
-                        text = stage,
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = palette.foreground,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(badgeTint.copy(alpha = 0.16f))
-                        .padding(horizontal = 10.dp, vertical = 3.dp),
-                ) {
-                    Text(
-                        text = badgeText,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                        color = badgeTint,
-                        maxLines = 1,
-                    )
-                }
+                Icon(
+                    imageVector = MaterialSymbolIcon(icon, filled = true),
+                    contentDescription = null,
+                    tint = palette.accent,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = stage,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = palette.foreground,
+                )
             }
-            content()
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(badgeTint.copy(alpha = 0.16f))
+                    .padding(horizontal = 10.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    text = badgeText,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = badgeTint,
+                    maxLines = 1,
+                )
+            }
         }
+        content()
     }
 }
 
@@ -880,19 +883,17 @@ private fun SignalMetricGrid(
     palette: chromahub.rhythm.app.shared.presentation.infinity.InfinityMaterialPalette,
     items: List<Pair<String, String>>,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items.chunked(2).forEach { pair ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 pair.forEach { (label, value) ->
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(palette.fillControl)
-                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                            .padding(horizontal = 2.dp, vertical = 2.dp),
                     ) {
                         Text(
                             text = label,

@@ -6,6 +6,11 @@
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 package chromahub.rhythm.app.features.local.presentation.components.settings
 
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonSize
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonTone
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityPillButton
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+
 import chromahub.rhythm.app.core.domain.library.LibraryTabPolicy
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.RhythmAdaptiveModalSheet
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.SheetAdaptiveType
@@ -64,17 +69,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import chromahub.rhythm.app.R
 import chromahub.rhythm.app.shared.data.model.AppSettings
-import chromahub.rhythm.app.shared.presentation.components.common.ButtonGroupStyle
-import chromahub.rhythm.app.shared.presentation.components.common.RhythmGroupedButton
-import chromahub.rhythm.app.shared.presentation.components.common.RhythmButtonWeighted
-import chromahub.rhythm.app.shared.presentation.components.common.RhythmButtonSize
 import chromahub.rhythm.app.util.HapticUtils
 import chromahub.rhythm.app.util.HapticType
 import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.AdaptiveSheetScrollContainer
 
-private fun groupedBottomSheetItemShape(index: Int, totalCount: Int): RoundedCornerShape {
+private fun groupedBottomSheetItemShape(index: Int, totalCount: Int): RoundedCornerShape { return RoundedCornerShape(18.dp) } @Suppress("unused") private fun legacyUnusedShape(index: Int, totalCount: Int): RoundedCornerShape {
     if (totalCount <= 1) return RoundedCornerShape(24.dp)
 
     return when (index) {
@@ -115,7 +116,7 @@ fun LibraryTabOrderBottomSheet(
             )
         },
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = InfinityTokens.palette().fallbackSheet,
         modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()
     ) {
         StandardBottomSheetHeader(
@@ -157,7 +158,7 @@ fun LibraryTabOrderBottomSheet(
                             containerColor = if (isDragging) 
                                 MaterialTheme.colorScheme.secondaryContainer 
                             else 
-                                MaterialTheme.colorScheme.surfaceContainerHigh
+                                InfinityTokens.palette().fillCard
                         ),
                         shape = groupedBottomSheetItemShape(index, totalTabs)
                     ) {
@@ -176,7 +177,7 @@ fun LibraryTabOrderBottomSheet(
                                 // Position indicator
                                 Surface(
                                     shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    color = InfinityTokens.palette().foreground.copy(alpha = 0.08f),
                                     modifier = Modifier.size(36.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
@@ -184,7 +185,7 @@ fun LibraryTabOrderBottomSheet(
                                             text = "${index + 1}",
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                            color = InfinityTokens.palette().foreground
                                         )
                                     }
                                 }
@@ -256,17 +257,16 @@ fun LibraryTabOrderBottomSheet(
             // Sticky Footer at the bottom
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                tonalElevation = 3.dp
+                color = InfinityTokens.palette().fallbackSheet,
+                tonalElevation = 0.dp
             ) {
-                RhythmGroupedButton(
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), 
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp, vertical = 16.dp),
-                    size = RhythmButtonSize.Large
                 ) {
                     // Reset button
-                    RhythmButtonWeighted(
+                    InfinityPillButton(
                         onClick = {
                             HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
                             appSettings.resetLibraryTabOrder()
@@ -275,14 +275,21 @@ fun LibraryTabOrderBottomSheet(
                             hiddenTabsSet = emptySet()
                             Toast.makeText(context, R.string.library_tab_order_reset, Toast.LENGTH_SHORT).show()
                         },
-                        weight = 1f,
-                        isFirst = true,
-                        icon = MaterialSymbolIcon("restart_alt"),
-                        text = context.getString(R.string.bottomsheet_reset)
-                    )
+                        modifier = Modifier.weight(1f),
+                        tone = InfinityButtonTone.SURFACE,
+                        size = InfinityButtonSize.LG,
+                    ) {
+                        Icon(
+                            imageVector = MaterialSymbolIcon("restart_alt"),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(text = context.getString(R.string.bottomsheet_reset), maxLines = 1)
+                    }
 
                     // Save button
-                    RhythmButtonWeighted(
+                    InfinityPillButton(
                         onClick = {
                             HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
                             appSettings.setLibraryTabOrder(reorderableList)
@@ -296,11 +303,18 @@ fun LibraryTabOrderBottomSheet(
                                 }
                             }
                         },
-                        weight = 1f,
-                        isLast = true,
-                        icon = RhythmIcons.Check,
-                        text = context.getString(R.string.bottomsheet_save)
-                    )
+                        modifier = Modifier.weight(1f),
+                        tone = InfinityButtonTone.ACCENT,
+                        size = InfinityButtonSize.LG,
+                    ) {
+                        Icon(
+                            imageVector = RhythmIcons.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(text = context.getString(R.string.bottomsheet_save), maxLines = 1)
+                    }
                 }
             }
         }

@@ -211,12 +211,13 @@ object OxytocinLiveUpdateController {
         )
 
         val builder = Notification.Builder(context, channelId)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(R.drawable.ic_notif_timer)
             .setContentTitle(title)
             .setContentText(content)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setAutoCancel(false)
+            .setTimeoutAfter(90_000L)
             .setCategory(Notification.CATEGORY_REMINDER)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(buildOpenPlayerPendingIntent(context, 2001))
@@ -251,23 +252,41 @@ object OxytocinLiveUpdateController {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         val safeTotal = total.coerceAtLeast(1)
         val safeCompleted = completed.coerceIn(0, safeTotal)
-        val pillText = if (total > 0) "$safeCompleted/$safeTotal" else "Syncing"
+        val pct = if (total > 0) ((safeCompleted * 100L) / safeTotal).toInt().coerceIn(0, 100) else 0
+        val pillText = if (total > 0) "$pct%" else "Syncing"
+        val title = if (total > 0) "Saving offline · $pct%" else "Saving offline…"
+        val detail = statusMessage.trim().ifBlank { "Covers & lyrics" }
         val body = if (total > 0) {
-            "$safeCompleted / $safeTotal · $statusMessage"
+            "$safeCompleted of $safeTotal · $detail"
         } else {
-            statusMessage.ifBlank { "Preparing offline media…" }
+            detail
         }
 
+        val stopIntent = Intent(context, MediaPlaybackService::class.java).apply {
+            action = MediaPlaybackService.ACTION_CANCEL_OFFLINE_DOWNLOAD
+        }
+        val stopPending = PendingIntent.getService(
+            context,
+            2006,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
         val builder = Notification.Builder(context, LIVE_UPDATES_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Downloading Offline Media")
+            .setSmallIcon(R.drawable.ic_notif_download)
+            .setContentTitle(title)
             .setContentText(body)
+            .setSubText(if (total > 0) "$safeCompleted/$safeTotal" else null)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setAutoCancel(false)
+            .setTimeoutAfter(90_000L)
             .setCategory(Notification.CATEGORY_PROGRESS)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(buildOpenPlayerPendingIntent(context, 2004))
+            .addAction(
+                Notification.Action.Builder(null, "Stop", stopPending).build()
+            )
 
         applyProgressStyle(
             builder = builder,
@@ -277,7 +296,7 @@ object OxytocinLiveUpdateController {
         )
         applyPromotedOngoing(builder, shortText = pillText)
         if (hyperOsFocusEnabled) {
-            applyHyperOsFocusExtras(builder, ticker = pillText, title = body, business = "music")
+            applyHyperOsFocusExtras(builder, ticker = pillText, title = title, business = "music")
         }
 
         runCatching {
@@ -287,9 +306,25 @@ object OxytocinLiveUpdateController {
         }
     }
 
+    fun cancelSleepTimerLiveUpdate(context: Context) {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        runCatching { nm.cancel(SLEEP_TIMER_LIVE_ID) }
+    }
+
+    fun cancelLyricLiveUpdate(context: Context) {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        runCatching { nm.cancel(StatusBarLyricController.NOTIFICATION_ID) }
+    }
+
     fun cancelOfflineDownloadLiveUpdate(context: Context) {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         runCatching { nm.cancel(OFFLINE_DOWNLOAD_LIVE_ID) }
+    }
+
+    fun cancelAllLiveUpdates(context: Context) {
+        cancelLyricLiveUpdate(context)
+        cancelSleepTimerLiveUpdate(context)
+        cancelOfflineDownloadLiveUpdate(context)
     }
 
     private fun formatRemaining(milliseconds: Long): String {

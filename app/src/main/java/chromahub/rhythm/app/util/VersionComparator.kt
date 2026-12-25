@@ -36,6 +36,7 @@ data class SemanticVersion(
     val minor: Int = 0,
     val patch: Int = 0,
     val subpatch: Int = 0,
+    val letterRevision: Int = 0,
     val tier: ChannelTier = ChannelTier.STABLE,
     val buildNumber: Int = 0,
     val nightlyRunNumber: Int = 0,
@@ -49,6 +50,9 @@ data class SemanticVersion(
         if (minor != other.minor) return minor.compareTo(other.minor)
         if (patch != other.patch) return patch.compareTo(other.patch)
         if (subpatch != other.subpatch) return subpatch.compareTo(other.subpatch)
+
+        // 1b. Lettered iteration suffix (e.g. 2.14.0A = 1, 2.14.0B = 2 > 2.14.0 = 0)
+        if (letterRevision != other.letterRevision) return letterRevision.compareTo(other.letterRevision)
 
         // 2. Secondary rule: When numeric components are equal, compare stability tiers
         // STABLE (3) > BETA (2) > NIGHTLY (1)
@@ -121,16 +125,26 @@ object VersionComparator {
             // Extract explicit build number (e.g. b-1200)
             val explicitBuildNumber = BUILD_REGEX.find(cleaned)?.groupValues?.get(1)?.toIntOrNull() ?: 0
 
-            // Extract semantic version token anywhere in the string (e.g. "Oxytocin v2.5.0", "v2.5.0", "2.5.0-beta.1")
+            // Extract semantic version token anywhere in the string (e.g. "Oxytocin v2.14.0A", "v2.5.0", "2.5.0-beta.1")
             val semVerMatch = Regex(
-                """(?:^|[\s_-])v?(\d+\.\d+(?:\.\d+){0,2})""",
+                """(?:^|[\s_-])v?(\d+\.\d+(?:\.\d+){0,2})([A-Za-z])?(?=$|[\s_-])""",
                 RegexOption.IGNORE_CASE,
             ).find(cleaned)
+            val fallbackSemVer = if (semVerMatch == null) {
+                Regex("""(?:^|[\s_-])v?(\d+\.\d+(?:\.\d+){0,2})""", RegexOption.IGNORE_CASE).find(cleaned)
+            } else null
             val baseWithoutSuffix = semVerMatch?.groupValues?.get(1)
+                ?: fallbackSemVer?.groupValues?.get(1)
                 ?: cleaned
                     .split(" ")[0]
                     .split("-")[0]
                     .split("_")[0]
+            val letterChar = semVerMatch?.groupValues?.getOrNull(2)?.firstOrNull()?.uppercaseChar()
+            val letterRevision = if (letterChar != null && letterChar in 'A'..'Z') {
+                (letterChar - 'A') + 1
+            } else {
+                0
+            }
 
             val parts = baseWithoutSuffix.split(".")
             val major = parts.getOrNull(0)?.filter { it.isDigit() }?.toIntOrNull() ?: 0
@@ -147,6 +161,7 @@ object VersionComparator {
                 minor = minor.coerceAtLeast(0),
                 patch = patch.coerceAtLeast(0),
                 subpatch = subpatch.coerceAtLeast(0),
+                letterRevision = letterRevision,
                 tier = tier,
                 buildNumber = finalBuildNumber.coerceAtLeast(0),
                 nightlyRunNumber = nightlyRunNumber.coerceAtLeast(0),
@@ -197,6 +212,7 @@ object VersionComparator {
         if (s1.major != s2.major) return s1.major.compareTo(s2.major)
         if (s1.minor != s2.minor) return s1.minor.compareTo(s2.minor)
         if (s1.patch != s2.patch) return s1.patch.compareTo(s2.patch)
-        return s1.subpatch.compareTo(s2.subpatch)
+        if (s1.subpatch != s2.subpatch) return s1.subpatch.compareTo(s2.subpatch)
+        return s1.letterRevision.compareTo(s2.letterRevision)
     }
 }

@@ -512,13 +512,17 @@ private fun DrawScope.drawOxytocinNavAndChrome(
             }
 
             "library_actions" -> {
-                // Sculpted 4-node rounded diamond-grid trigger that rotates smoothly into an X when expanded
-                val r = m * 0.105f
-                val d = m * 0.205f
-                drawCircle(tint, r, Offset(cx - d, cy - d))
-                drawCircle(tint, r, Offset(cx + d, cy - d))
-                drawCircle(tint, r, Offset(cx - d, cy + d))
-                drawCircle(tint, r, Offset(cx + d, cy + d))
+                // Sleek dual-slider tune icon with crisp balanced circular knobs
+                val sw = m * 0.088f
+                val stroke = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                val yTop = h * 0.34f
+                val yBot = h * 0.66f
+                drawLine(tint, Offset(w * 0.20f, yTop), Offset(w * 0.56f, yTop), sw, StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.74f, yTop), Offset(w * 0.82f, yTop), sw, StrokeCap.Round)
+                drawCircle(tint, m * 0.095f, Offset(w * 0.65f, yTop), style = stroke)
+                drawLine(tint, Offset(w * 0.20f, yBot), Offset(w * 0.28f, yBot), sw, StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.46f, yBot), Offset(w * 0.82f, yBot), sw, StrokeCap.Round)
+                drawCircle(tint, m * 0.095f, Offset(w * 0.37f, yBot), style = stroke)
             }
 
             "menu" -> {

@@ -162,7 +162,7 @@ object InfinityTokens {
     val PillMediumHeight: Dp = 44.dp
     val PillLargeHeight: Dp = 48.dp
 
-    fun blurScale(clarity: Float): Float = 0.72f + clarity.coerceIn(0f, 1f) * 0.28f
+    fun blurScale(clarity: Float): Float = 0.85f + clarity.coerceIn(0f, 1f) * 0.25f
 
     @Composable
     @ReadOnlyComposable
@@ -184,10 +184,10 @@ object InfinityTokens {
 
         // Smoked obsidian translucent glass for dark mode; crisp frosted porcelain for light mode;
         // velvety rose-plum or blush cream when Sakura Pink is enabled.
-        val cardAlpha = if (isDark) (0.58f + c * 0.16f) else (0.76f + c * 0.12f)
-        val barAlpha = if (isDark) (0.54f + c * 0.18f) else (0.74f + c * 0.14f)
-        val sheetAlpha = if (isDark) 0.88f else 0.95f
-        val controlAlpha = if (isDark) (0.48f + c * 0.16f) else (0.70f + c * 0.14f)
+        val cardAlpha = if (isDark) (0.54f + c * 0.18f) else (0.72f + c * 0.14f)
+        val barAlpha = if (isDark) (0.48f + c * 0.20f) else (0.68f + c * 0.16f)
+        val sheetAlpha = if (isDark) 0.78f else 0.88f
+        val controlAlpha = if (isDark) (0.42f + c * 0.18f) else (0.64f + c * 0.16f)
 
         val surfaceTinted = when {
             isSakura && isDark -> lerp(InfinityColors.SakuraDarkContainer, InfinityColors.SakuraDarkContainerHigh, 0.25f)

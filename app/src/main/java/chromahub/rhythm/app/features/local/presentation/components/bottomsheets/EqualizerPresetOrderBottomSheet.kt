@@ -7,6 +7,14 @@
 
 package chromahub.rhythm.app.features.local.presentation.components.bottomsheets
 
+import chromahub.rhythm.app.shared.presentation.infinity.ApplyOxytocinDialogWindowBlur
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonSize
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonTone
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityPillButton
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
@@ -63,9 +71,6 @@ import chromahub.rhythm.app.shared.presentation.components.bottomsheets.RhythmAd
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.SheetAdaptiveType
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.StandardBottomSheetHeader
 import chromahub.rhythm.app.shared.presentation.components.common.DragDropLazyColumn
-import chromahub.rhythm.app.shared.presentation.components.common.RhythmButtonSize
-import chromahub.rhythm.app.shared.presentation.components.common.RhythmButtonWeighted
-import chromahub.rhythm.app.shared.presentation.components.common.RhythmGroupedButton
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
@@ -73,7 +78,7 @@ import chromahub.rhythm.app.util.HapticType
 import chromahub.rhythm.app.util.HapticUtils
 import kotlinx.coroutines.launch
 
-private fun groupedBottomSheetItemShape(index: Int, totalCount: Int): RoundedCornerShape {
+private fun groupedBottomSheetItemShape(index: Int, totalCount: Int): RoundedCornerShape { return RoundedCornerShape(18.dp) } @Suppress("unused") private fun legacyUnusedShape(index: Int, totalCount: Int): RoundedCornerShape {
     if (totalCount <= 1) return RoundedCornerShape(24.dp)
     return when (index) {
         0 -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
@@ -212,7 +217,7 @@ fun EqualizerPresetOrderBottomSheet(
             )
         },
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = InfinityTokens.palette().fallbackSheet,
         modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()
     ) {
         StandardBottomSheetHeader(
@@ -253,7 +258,7 @@ fun EqualizerPresetOrderBottomSheet(
                             containerColor = if (isDragging)
                                 MaterialTheme.colorScheme.secondaryContainer
                             else
-                                MaterialTheme.colorScheme.surfaceContainerHigh
+                                InfinityTokens.palette().fillCard
                         ),
                         shape = groupedBottomSheetItemShape(index, totalPresets)
                     ) {
@@ -272,7 +277,7 @@ fun EqualizerPresetOrderBottomSheet(
                                 // Position indicator
                                 Surface(
                                     shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    color = InfinityTokens.palette().foreground.copy(alpha = 0.08f),
                                     modifier = Modifier.size(34.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
@@ -280,7 +285,7 @@ fun EqualizerPresetOrderBottomSheet(
                                             text = "${index + 1}",
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                            color = InfinityTokens.palette().foreground
                                         )
                                     }
                                 }
@@ -409,16 +414,15 @@ fun EqualizerPresetOrderBottomSheet(
             // Sticky bottom actions footer
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                tonalElevation = 3.dp
+                color = InfinityTokens.palette().fallbackSheet,
+                tonalElevation = 0.dp
             ) {
-                RhythmGroupedButton(
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), 
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp, vertical = 16.dp),
-                    size = RhythmButtonSize.Large
                 ) {
-                    RhythmButtonWeighted(
+                    InfinityPillButton(
                         onClick = {
                             HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
                             musicViewModel.resetEqualizerPresetOrder()
@@ -427,13 +431,20 @@ fun EqualizerPresetOrderBottomSheet(
                             hiddenPresetsSet = emptySet()
                             Toast.makeText(context, R.string.eq_preset_order_reset, Toast.LENGTH_SHORT).show()
                         },
-                        weight = 1f,
-                        isFirst = true,
-                        icon = MaterialSymbolIcon("restart_alt"),
-                        text = context.getString(R.string.bottomsheet_reset)
-                    )
+                        modifier = Modifier.weight(1f),
+                        tone = InfinityButtonTone.SURFACE,
+                        size = InfinityButtonSize.LG,
+                    ) {
+                        Icon(
+                            imageVector = MaterialSymbolIcon("restart_alt"),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(text = context.getString(R.string.bottomsheet_reset), maxLines = 1)
+                    }
 
-                    RhythmButtonWeighted(
+                    InfinityPillButton(
                         onClick = {
                             HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
                             musicViewModel.setEqualizerPresetOrder(reorderableList)
@@ -447,11 +458,18 @@ fun EqualizerPresetOrderBottomSheet(
                                 }
                             }
                         },
-                        weight = 1f,
-                        isLast = true,
-                        icon = RhythmIcons.Check,
-                        text = context.getString(R.string.bottomsheet_save)
-                    )
+                        modifier = Modifier.weight(1f),
+                        tone = InfinityButtonTone.ACCENT,
+                        size = InfinityButtonSize.LG,
+                    ) {
+                        Icon(
+                            imageVector = RhythmIcons.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(text = context.getString(R.string.bottomsheet_save), maxLines = 1)
+                    }
                 }
             }
         }
@@ -460,6 +478,7 @@ fun EqualizerPresetOrderBottomSheet(
     // Delete confirmation dialog
     presetToDelete?.let { preset ->
         AlertDialog(
+            containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f),
             onDismissRequest = { presetToDelete = null },
             icon = {
                 Icon(
@@ -469,7 +488,10 @@ fun EqualizerPresetOrderBottomSheet(
                     modifier = Modifier.size(28.dp)
                 )
             },
-            title = { Text(stringResource(R.string.eq_preset_delete_title)) },
+            title = {
+                ApplyOxytocinDialogWindowBlur()
+                Text(stringResource(R.string.eq_preset_delete_title))
+            },
             text = { Text(stringResource(R.string.eq_preset_delete_confirm, preset.name)) },
             confirmButton = {
                 Button(
@@ -508,7 +530,7 @@ fun EqualizerPresetOrderBottomSheet(
                     Text(stringResource(R.string.ui_cancel))
                 }
             },
-            shape = RoundedCornerShape(24.dp)
+            shape = RoundedCornerShape(28.dp)
         )
     }
 }

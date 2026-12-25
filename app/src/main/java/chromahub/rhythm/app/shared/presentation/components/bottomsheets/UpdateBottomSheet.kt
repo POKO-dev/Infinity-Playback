@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import chromahub.rhythm.app.R
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
+import chromahub.rhythm.app.shared.presentation.infinity.ApplyOxytocinDialogWindowBlur
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonSize
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityButtonTone
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityHapticKind
@@ -58,6 +59,8 @@ import chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityPillButton
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinBlurAnimatedText
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinCatEmptyBadge
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinCatMood
 import chromahub.rhythm.app.shared.presentation.infinity.performInfinityHaptic
 import chromahub.rhythm.app.shared.presentation.screens.settings.ChangelogHighlightCard
 import chromahub.rhythm.app.shared.presentation.screens.settings.parseOxytocinChangelog
@@ -94,12 +97,19 @@ fun UpdateBottomSheet(
         parseOxytocinChangelog(latestVersion?.whatsNew.orEmpty())
     }
 
+    val useWindowBlur = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = palette.fallbackSheet,
+        containerColor = if (useWindowBlur) {
+            palette.fillSheet.copy(alpha = if (palette.isDark) 0.78f else 0.88f)
+        } else {
+            palette.fallbackSheet
+        },
+        scrimColor = Color.Black.copy(alpha = if (useWindowBlur) 0.36f else 0.56f),
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
         dragHandle = {
+            ApplyOxytocinDialogWindowBlur(blurBehindRadius = 28.dp, backgroundBlurRadius = 32.dp, dimAmount = 0.36f)
             Box(
                 modifier = Modifier
                     .padding(top = 12.dp, bottom = 6.dp)
@@ -120,22 +130,17 @@ fun UpdateBottomSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 6.dp, bottom = 14.dp),
+                    .padding(top = 4.dp, bottom = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color.White),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.ic_launcher_foreground),
-                        contentDescription = "Oxytocin",
-                        modifier = Modifier.size(56.dp),
-                    )
-                }
+                OxytocinCatEmptyBadge(
+                    mood = when {
+                        isDownloading -> OxytocinCatMood.BOX
+                        downloadedFile != null -> OxytocinCatMood.SPARKLE
+                        else -> OxytocinCatMood.SPARKLE
+                    },
+                    size = 96.dp,
+                )
 
                 Spacer(modifier = Modifier.height(12.dp))
 

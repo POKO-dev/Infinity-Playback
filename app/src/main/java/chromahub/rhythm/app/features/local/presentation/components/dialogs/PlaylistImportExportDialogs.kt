@@ -5,6 +5,9 @@
 
 package chromahub.rhythm.app.shared.presentation.components.dialogs
 
+import chromahub.rhythm.app.shared.presentation.infinity.ApplyOxytocinDialogWindowBlur
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
+
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
@@ -67,6 +70,7 @@ fun AppRestartDialog(
             )
         },
         title = {
+            ApplyOxytocinDialogWindowBlur()
             Text(
                 text = context.getString(R.string.restart_app),
                 style = MaterialTheme.typography.headlineSmall,
@@ -163,6 +167,7 @@ fun PlaylistExportDialog(
             )
         },
         title = {
+            ApplyOxytocinDialogWindowBlur()
             Text(
                 text = context.getString(R.string.export_playlist),
                 style = MaterialTheme.typography.headlineSmall,
@@ -277,7 +282,8 @@ fun PlaylistExportDialog(
                 Text(if (showLocationOptions) context.getString(R.string.common_back) else context.getString(R.string.ui_cancel))
             }
         },
-        shape = RoundedCornerShape(24.dp)
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f),
+        shape = RoundedCornerShape(28.dp)
     )
 }
 
@@ -317,6 +323,7 @@ fun BulkPlaylistExportDialog(
             )
         },
         title = {
+            ApplyOxytocinDialogWindowBlur()
             Text(
                 text = context.getString(R.string.export_all_playlists),
                 style = MaterialTheme.typography.headlineSmall,
@@ -451,7 +458,8 @@ fun BulkPlaylistExportDialog(
                 Text(stringResource(R.string.ui_cancel))
             }
         },
-        shape = RoundedCornerShape(24.dp)
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f),
+        shape = RoundedCornerShape(28.dp)
     )
 }
 
@@ -486,6 +494,7 @@ fun PlaylistImportDialog(
             )
         },
         title = {
+            ApplyOxytocinDialogWindowBlur()
             Text(
                 text = context.getString(R.string.import_playlist),
                 style = MaterialTheme.typography.headlineSmall,
@@ -571,7 +580,8 @@ fun PlaylistImportDialog(
                 Text(stringResource(R.string.ui_cancel))
             }
         },
-        shape = RoundedCornerShape(24.dp)
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f),
+        shape = RoundedCornerShape(28.dp)
     )
 }
 
@@ -661,7 +671,8 @@ fun PlaylistOperationResultDialog(
     isError: Boolean,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    AlertDialog(containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f),
+        
         onDismissRequest = onDismiss,
         icon = {
             Icon(
@@ -672,6 +683,7 @@ fun PlaylistOperationResultDialog(
             )
         },
         title = {
+            ApplyOxytocinDialogWindowBlur()
             Text(
                 text = title,
                 style = MaterialTheme.typography.headlineSmall,
@@ -695,7 +707,8 @@ fun PlaylistOperationResultDialog(
                 Text(stringResource(R.string.ui_ok))
             }
         },
-        shape = RoundedCornerShape(24.dp)
+        containerColor = InfinityTokens.palette().fillSheet.copy(alpha = if (InfinityTokens.palette().isDark) 0.84f else 0.92f),
+        shape = RoundedCornerShape(28.dp)
     )
 }
 

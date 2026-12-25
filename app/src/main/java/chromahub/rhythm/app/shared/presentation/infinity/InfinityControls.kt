@@ -68,6 +68,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import dev.chrisbanes.haze.HazeState
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -220,6 +221,7 @@ fun InfinityIconPill(
     tone: InfinityButtonTone = InfinityButtonTone.SURFACE,
     enabled: Boolean = true,
     tint: Color? = null,
+    hazeState: HazeState? = null,
 ) = InfinityIconPillAny(
     icon = icon,
     contentDescription = contentDescription,
@@ -230,6 +232,7 @@ fun InfinityIconPill(
     tone = tone,
     enabled = enabled,
     tint = tint,
+    hazeState = hazeState,
 )
 
 @Composable
@@ -243,6 +246,7 @@ fun InfinityIconPill(
     tone: InfinityButtonTone = InfinityButtonTone.SURFACE,
     enabled: Boolean = true,
     tint: Color? = null,
+    hazeState: HazeState? = null,
 ) = InfinityIconPillAny(
     icon = icon,
     contentDescription = contentDescription,
@@ -253,6 +257,7 @@ fun InfinityIconPill(
     tone = tone,
     enabled = enabled,
     tint = tint,
+    hazeState = hazeState,
 )
 
 @Composable
@@ -266,6 +271,7 @@ private fun InfinityIconPillAny(
     tone: InfinityButtonTone = InfinityButtonTone.SURFACE,
     enabled: Boolean = true,
     tint: Color? = null,
+    hazeState: HazeState? = null,
 ) {
     val palette = InfinityTokens.palette()
     val view = LocalView.current
@@ -296,6 +302,7 @@ private fun InfinityIconPillAny(
                     Modifier.infinitySurfaceModifier(
                         variant = InfinitySurfaceVariant.PILL,
                         shape = CircleShape,
+                        hazeState = hazeState ?: LocalInfinityHazeState.current,
                     )
                 }
             )

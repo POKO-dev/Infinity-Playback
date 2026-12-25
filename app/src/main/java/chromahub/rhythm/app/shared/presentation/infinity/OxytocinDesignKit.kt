@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import chromahub.rhythm.app.shared.data.model.PlaybackQualityInfo
 import chromahub.rhythm.app.util.AudioQualityDetector
+import dev.chrisbanes.haze.HazeState
 import java.util.Locale
 
 /**
@@ -839,6 +840,8 @@ fun OxytocinAudioQualityBadge(
     heightPadHorizontal: Dp = 11.dp,
     backdropTint: Color? = null,
     borderColor: Color? = null,
+    hazeState: HazeState? = null,
+    useLiveBlur: Boolean = false,
 ) {
     if (qualityInfo == null) return
     val resolved = remember(qualityInfo) { resolveQualityPresentation(qualityInfo) }
@@ -855,11 +858,37 @@ fun OxytocinAudioQualityBadge(
         resolved.accent.toOxytocinHdrColor(gain = 1.25f + 0.35f * hdr.glowIntensity, config = hdr)
     } else resolved.accent
 
-    Row(
-        modifier = modifier
+    val surfaceModifier = if (useLiveBlur && hazeState != null) {
+        val enhancedOn = LocalEnhancedTexturesEnabled.current && LocalEnhancedTexturesScope.current == "ENTIRE_APP"
+        val tintCol = if (backdropTint != null) {
+            backdropTint
+        } else {
+            androidx.compose.ui.graphics.lerp(
+                InfinityTokens.palette().fillControl,
+                resolved.accent,
+                if (enhancedOn) 0.16f else 0.11f,
+            ).copy(alpha = if (InfinityTokens.palette().isDark) 0.56f else 0.70f)
+        }
+        Modifier
+            .infinitySurfaceModifier(
+                variant = InfinitySurfaceVariant.PILL,
+                shape = shape,
+                hazeState = hazeState,
+                blurEnabled = true,
+                customTint = tintCol,
+                borderWidth = 0.dp,
+                textureTarget = InfinityTextureTarget.GENERAL,
+            )
+    } else {
+        Modifier
             .clip(shape)
             .background(resolvedBg, shape)
             .oxytocinGlassSheen(shape = shape, subtle = true)
+    }
+
+    Row(
+        modifier = modifier
+            .then(surfaceModifier)
             .then(
                 if (resolvedBorder != null && resolvedBorder.alpha > 0f) {
                     Modifier.border(BorderStroke(0.5.dp, resolvedBorder), shape)

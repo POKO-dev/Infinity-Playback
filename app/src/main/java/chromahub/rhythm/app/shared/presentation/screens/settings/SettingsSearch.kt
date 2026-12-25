@@ -1773,33 +1773,44 @@ fun buildSettingsSearchIndex(context: Context): List<SearchableSettingItem> {
             parentScreen = context.getString(R.string.settings_theme_customization)
         ))
         add(SearchableSettingItem(
-            id = "theme_expressive_colors",
-            title = context.getString(R.string.settings_expressive_colors),
-            description = context.getString(R.string.settings_expressive_colors_desc),
-            keywords = listOf("expressive", "expressive color palette", "expressive colors", "elevation", "containers", "contrast", "surface", "tonal depth", "cards"),
-            icon = MaterialSymbolIcon("layers"),
+            id = "progressive_scroll_blur",
+            title = "Progressive Scroll Blur",
+            description = "Soft blur along the edges while scrolling Home, Library & Settings",
+            keywords = listOf("progressive blur", "scroll blur", "edge blur", "blur", "theme"),
+            icon = MaterialSymbolIcon("gradient"),
             route = SettingsRoutes.THEME_CUSTOMIZATION,
-            parentScreen = context.getString(R.string.settings_theme_customization),
-            settingKey = "expressiveColors"
+            parentScreen = "Theme & Textures",
+            settingKey = "progressive_scroll_blur"
         ))
         add(SearchableSettingItem(
-            id = "theme_intensity",
-            title = context.getString(R.string.settings_theme_intensity),
-            description = context.getString(R.string.settings_theme_intensity_desc),
-            keywords = listOf("intensity", "theme intensity", "vivid", "medium", "standard", "contrast", "saturation", "vibrancy", "monet contrast"),
-            icon = MaterialSymbolIcon("tune"),
-            route = SettingsRoutes.THEME_CUSTOMIZATION,
-            parentScreen = context.getString(R.string.settings_theme_customization),
-            settingKey = "themeIntensity"
+            id = "library_smart_blur_shift",
+            title = "Smooth Cover Blend",
+            description = "Keep the top cover compact with a softer smart-blur fade underneath",
+            keywords = listOf("library", "cover blend", "smart blur", "compact header", "immersion"),
+            icon = MaterialSymbolIcon("gradient"),
+            route = SettingsRoutes.LIBRARY_SETTINGS,
+            parentScreen = "Library",
+            settingKey = "library_smart_blur_shift"
         ))
         add(SearchableSettingItem(
-            id = "theme_color_schemes",
-            title = context.getString(R.string.settings_theme_color_schemes),
-            description = context.getString(R.string.settings_theme_color_schemes_desc),
-            keywords = listOf("color scheme", "palette", "preset", "default purple", "warm sunset", "cool ocean", "forest green", "rose pink"),
-            icon = MaterialSymbolIcon("palette"),
-            route = SettingsRoutes.THEME_CUSTOMIZATION,
-            parentScreen = context.getString(R.string.settings_theme_customization)
+            id = "library_fast_scrollbar",
+            title = "Fast Scrollbar",
+            description = "Show the slim quick-jump bar on the right while scrolling",
+            keywords = listOf("scrollbar", "alphabet", "fast scroll", "library"),
+            icon = MaterialSymbolIcon("swap_vert"),
+            route = SettingsRoutes.LIBRARY_SETTINGS,
+            parentScreen = "Library",
+            settingKey = "show_alphabet_bar"
+        ))
+        add(SearchableSettingItem(
+            id = "player_quality_pill_blur",
+            title = "Quality Badge Live Blur",
+            description = "Soft live frosted blur behind the audio quality badge",
+            keywords = listOf("quality badge", "pill", "blur", "lossless", "dolby", "player"),
+            icon = MaterialSymbolIcon("blur_on"),
+            route = SettingsRoutes.PLAYER_CUSTOMIZATION,
+            parentScreen = "Now Playing",
+            settingKey = "player_quality_pill_blur"
         ))
         add(SearchableSettingItem(
             id = "theme_font_source",
