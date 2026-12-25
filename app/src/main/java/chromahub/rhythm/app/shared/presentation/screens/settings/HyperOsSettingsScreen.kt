@@ -233,7 +233,7 @@ fun HyperOsSettingsScreen(onBackClick: () -> Unit) {
                                             )
                                         }
                                     },
-                                    tone = InfinityButtonTone.PRIMARY,
+                                    tone = InfinityButtonTone.ACCENT,
                                     size = InfinityButtonSize.MD,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
