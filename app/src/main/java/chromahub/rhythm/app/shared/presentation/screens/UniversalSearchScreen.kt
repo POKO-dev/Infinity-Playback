@@ -1440,7 +1440,11 @@ fun UniversalSearchScreen(
                 onEditSong = { title, artist, album, genre, year, trackNumber, artworkUri, removeArtwork, albumArtist, composer, discNumber, onComplete ->
                     pendingMetadataEditCompleteCallback = onComplete
                     try {
-                        val infoSong = selectedSongForInfo ?: return@let
+                        val infoSong = selectedSongForInfo
+                        if (infoSong == null) {
+                            pendingMetadataEditCompleteCallback?.invoke(false)
+                            pendingMetadataEditCompleteCallback = null
+                        } else {
                         localViewModel.saveMetadataChanges(
                             song = infoSong,
                             title = title,
@@ -1480,6 +1484,7 @@ fun UniversalSearchScreen(
                                 }
                             }
                         )
+                        }
                     } catch (e: Exception) {
                         Toast.makeText(context, context.getString(R.string.unexpected_error, e.message ?: ""), Toast.LENGTH_LONG).show()
                         android.util.Log.w("UniversalSearchScreen", "Metadata update failed for song: ${selectedSongForInfo?.title}", e)
