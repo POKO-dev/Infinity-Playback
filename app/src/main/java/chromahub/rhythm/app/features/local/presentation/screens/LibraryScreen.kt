@@ -38,7 +38,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
-import chromahub.rhythm.app.infrastructure.network.AppleMusicCanvasProvider
+import chromahub.rhythm.app.network.AppleMusicCanvasProvider
 import chromahub.rhythm.app.infrastructure.provider.RhythmAlbumArtProvider
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinCatEmptyBadge
 import coil.size.Precision
@@ -1259,7 +1259,7 @@ fun LibraryScreen(
                             modifier = Modifier
                                 .size(42.dp)
                                 .clickable {
-                                    HapticUtils.performHapticFeedback(context, haptics, HapticType.TICK)
+                                    HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
                                     onSettingsClick()
                                 },
                         ) {

@@ -370,7 +370,7 @@ object OxytocinAudioTelemetry {
                 val sinceBeat = nowMs - lastBeatMs
                 if (frameFlux > 0.045f && frameFlux > fluxAvg * 1.48f && sinceBeat >= 250L) {
                     lastBeatMs = nowMs
-                    beatPulse = (0.72f + (frameFlux / (fluxAvg + 0.01f) - 1.2f) * 0.25f).coerceIn(0.65f, 1f)
+                    beatPulse = (0.72f + (frameFlux / (fluxAvg.toFloat() + 0.01f) - 1.2f) * 0.25f).coerceIn(0.65f, 1f)
                 } else {
                     beatPulse = (beatPulse * 0.84f).coerceAtLeast(0f)
                 }
