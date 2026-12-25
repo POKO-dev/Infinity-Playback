@@ -18,23 +18,43 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
 
-private fun DrawScope.strokeStyle(factor: Float = 0.088f): Stroke {
+private fun DrawScope.strokeStyle(factor: Float = 0.082f): Stroke {
     val sw = min(size.width, size.height) * factor
     return Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
+}
+
+/**
+ * Builds a rounded-end capsule polygon connecting (ax, ay) to (bx, by) with half-width [r].
+ * Used for crisp compound-path cutouts via [PathOperation.Difference] (zero BlendMode.Clear holes!).
+ */
+private fun capsuleSegment(ax: Float, ay: Float, bx: Float, by: Float, r: Float): Path {
+    val dx = bx - ax
+    val dy = by - ay
+    val len = hypot(dx, dy).coerceAtLeast(1e-4f)
+    val nx = (-dy / len) * r
+    val ny = (dx / len) * r
+    return Path().apply {
+        moveTo(ax + nx, ay + ny)
+        lineTo(bx + nx, by + ny)
+        lineTo(bx - nx, by - ny)
+        lineTo(ax - nx, ay - ny)
+        close()
+        addOval(Rect(ax - r, ay - r, ax + r, ay + r))
+        addOval(Rect(bx - r, by - r, bx + r, by + r))
+    }
 }
 
 private val SUPPORTED_OXY_ICONS = setOf(
@@ -80,76 +100,91 @@ fun renderOxytocinSymbol(
     modifier: Modifier,
 ): Boolean {
     if (!hasOxytocinIcon(name)) return false
-    val needsOffscreen = name in setOf(
-        "home", "library_music", "settings", "album", "install_mobile", "system_update",
-        "check_circle", "play_circle", "play_circle_filled", "folder", "lock", "visibility",
-    ) && filled
-    Canvas(
-        modifier = if (needsOffscreen) {
-            modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-        } else {
-            modifier
-        },
-    ) {
+    Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
-        val sw = min(w, h) * 0.088f
-        val st = strokeStyle(0.088f)
-        val thin = strokeStyle(0.075f)
-        val thick = strokeStyle(0.105f)
+        val sw = min(w, h) * 0.082f
+        val st = strokeStyle(0.082f)
+        val thin = strokeStyle(0.074f)
+        val thick = strokeStyle(0.102f)
 
         when (name) {
             // === NAVIGATION / DOCK ===
             "home" -> {
                 val house = Path().apply {
-                    moveTo(w * 0.16f, h * 0.45f)
-                    quadraticTo(w * 0.16f, h * 0.39f, w * 0.21f, h * 0.35f)
-                    lineTo(w * 0.44f, h * 0.17f)
-                    quadraticTo(w * 0.50f, h * 0.125f, w * 0.56f, h * 0.17f)
-                    lineTo(w * 0.79f, h * 0.35f)
-                    quadraticTo(w * 0.84f, h * 0.39f, w * 0.84f, h * 0.45f)
-                    lineTo(w * 0.84f, h * 0.74f)
-                    quadraticTo(w * 0.84f, h * 0.85f, w * 0.73f, h * 0.85f)
-                    lineTo(w * 0.27f, h * 0.85f)
-                    quadraticTo(w * 0.16f, h * 0.85f, w * 0.16f, h * 0.74f)
+                    moveTo(w * 0.15f, h * 0.45f)
+                    quadraticTo(w * 0.15f, h * 0.39f, w * 0.21f, h * 0.34f)
+                    lineTo(w * 0.44f, h * 0.165f)
+                    quadraticTo(w * 0.50f, h * 0.12f, w * 0.56f, h * 0.165f)
+                    lineTo(w * 0.79f, h * 0.34f)
+                    quadraticTo(w * 0.85f, h * 0.39f, w * 0.85f, h * 0.45f)
+                    lineTo(w * 0.85f, h * 0.72f)
+                    quadraticTo(w * 0.85f, h * 0.86f, w * 0.71f, h * 0.86f)
+                    lineTo(w * 0.29f, h * 0.86f)
+                    quadraticTo(w * 0.15f, h * 0.86f, w * 0.15f, h * 0.72f)
                     close()
                 }
                 if (filled) {
-                    drawPath(house, color = tint)
-                    drawRoundRect(
-                        color = Color.Transparent,
-                        topLeft = Offset(w * 0.415f, h * 0.57f),
-                        size = Size(w * 0.17f, h * 0.19f),
-                        cornerRadius = CornerRadius(w * 0.085f, w * 0.085f),
-                        blendMode = BlendMode.Clear,
-                    )
+                    val door = Path().apply {
+                        addRoundRect(
+                            RoundRect(
+                                left = w * 0.405f,
+                                top = h * 0.56f,
+                                right = w * 0.595f,
+                                bottom = h * 0.88f,
+                                topLeftCornerRadius = CornerRadius(w * 0.095f),
+                                topRightCornerRadius = CornerRadius(w * 0.095f),
+                                bottomLeftCornerRadius = CornerRadius.Zero,
+                                bottomRightCornerRadius = CornerRadius.Zero,
+                            )
+                        )
+                    }
+                    drawPath(Path().apply { op(house, door, PathOperation.Difference) }, color = tint)
                 } else {
                     drawPath(house, color = tint, style = st)
-                    drawLine(tint, Offset(w * 0.42f, h * 0.67f), Offset(w * 0.58f, h * 0.67f), sw, StrokeCap.Round)
+                    val doorArch = Path().apply {
+                        moveTo(w * 0.415f, h * 0.855f)
+                        lineTo(w * 0.415f, h * 0.65f)
+                        quadraticTo(w * 0.415f, h * 0.565f, w * 0.50f, h * 0.565f)
+                        quadraticTo(w * 0.585f, h * 0.565f, w * 0.585f, h * 0.65f)
+                        lineTo(w * 0.585f, h * 0.855f)
+                    }
+                    drawPath(doorArch, color = tint, style = thin)
                 }
             }
 
             "library_music" -> {
                 val backPath = Path().apply {
-                    moveTo(w * 0.28f, h * 0.18f)
-                    lineTo(w * 0.72f, h * 0.18f)
-                    quadraticTo(w * 0.86f, h * 0.18f, w * 0.86f, h * 0.32f)
+                    moveTo(w * 0.28f, h * 0.17f)
+                    lineTo(w * 0.72f, h * 0.17f)
+                    quadraticTo(w * 0.86f, h * 0.17f, w * 0.86f, h * 0.31f)
                     lineTo(w * 0.86f, h * 0.72f)
                 }
-                drawPath(backPath, color = tint.copy(alpha = tint.alpha * 0.70f), style = thin)
+                drawPath(backPath, color = tint.copy(alpha = tint.alpha * 0.72f), style = thin)
                 val front = Path().apply {
-                    addRoundRect(RoundRect(Rect(w * 0.14f, h * 0.28f, w * 0.74f, h * 0.86f), CornerRadius(w * 0.14f)))
+                    addRoundRect(RoundRect(Rect(w * 0.14f, h * 0.27f, w * 0.75f, h * 0.86f), CornerRadius(w * 0.145f)))
                 }
                 if (filled) {
-                    drawPath(front, color = tint)
-                    drawCircle(Color.Transparent, w * 0.078f, Offset(w * 0.38f, h * 0.66f), blendMode = BlendMode.Clear)
-                    drawLine(Color.Transparent, Offset(w * 0.44f, h * 0.65f), Offset(w * 0.44f, h * 0.44f), sw * 0.88f, StrokeCap.Round, blendMode = BlendMode.Clear)
-                    drawLine(Color.Transparent, Offset(w * 0.44f, h * 0.44f), Offset(w * 0.55f, h * 0.47f), sw * 0.88f, StrokeCap.Round, blendMode = BlendMode.Clear)
+                    val noteCut = Path().apply {
+                        addOval(Rect(w * 0.305f, h * 0.595f, w * 0.455f, h * 0.735f))
+                        addRoundRect(RoundRect(Rect(w * 0.425f, h * 0.42f, w * 0.495f, h * 0.68f), CornerRadius(w * 0.035f)))
+                        addPath(
+                            Path().apply {
+                                moveTo(w * 0.435f, h * 0.425f)
+                                lineTo(w * 0.575f, h * 0.465f)
+                                quadraticTo(w * 0.605f, h * 0.475f, w * 0.59f, h * 0.51f)
+                                quadraticTo(w * 0.58f, h * 0.535f, w * 0.55f, h * 0.525f)
+                                lineTo(w * 0.435f, h * 0.495f)
+                                close()
+                            }
+                        )
+                    }
+                    drawPath(Path().apply { op(front, noteCut, PathOperation.Difference) }, color = tint)
                 } else {
                     drawPath(front, color = tint, style = st)
-                    drawCircle(tint, w * 0.068f, Offset(w * 0.38f, h * 0.66f))
-                    drawLine(tint, Offset(w * 0.44f, h * 0.65f), Offset(w * 0.44f, h * 0.45f), sw * 0.85f, StrokeCap.Round)
-                    drawLine(tint, Offset(w * 0.44f, h * 0.45f), Offset(w * 0.55f, h * 0.48f), sw * 0.85f, StrokeCap.Round)
+                    drawOval(tint, Offset(w * 0.315f, h * 0.60f), Size(w * 0.14f, h * 0.13f))
+                    drawLine(tint, Offset(w * 0.438f, h * 0.66f), Offset(w * 0.438f, h * 0.45f), sw * 0.86f, StrokeCap.Round)
+                    drawLine(tint, Offset(w * 0.438f, h * 0.45f), Offset(w * 0.56f, h * 0.485f), sw * 0.86f, StrokeCap.Round)
                 }
             }
 
@@ -179,8 +214,11 @@ fun renderOxytocinSymbol(
                 }
                 gear.close()
                 if (filled) {
-                    drawPath(gear, color = tint)
-                    drawCircle(Color.Transparent, min(w, h) * 0.14f, Offset(cx, cy), blendMode = BlendMode.Clear)
+                    val hole = Path().apply {
+                        val hr = min(w, h) * 0.14f
+                        addOval(Rect(cx - hr, cy - hr, cx + hr, cy + hr))
+                    }
+                    drawPath(Path().apply { op(gear, hole, PathOperation.Difference) }, color = tint)
                 } else {
                     drawPath(gear, color = tint, style = thin)
                     drawCircle(tint, min(w, h) * 0.125f, Offset(cx, cy), style = thin)
@@ -283,8 +321,13 @@ fun renderOxytocinSymbol(
                     moveTo(w * 0.32f, h * 0.51f); lineTo(w * 0.45f, h * 0.64f); lineTo(w * 0.70f, h * 0.37f)
                 }
                 if (filled) {
-                    drawCircle(tint, r, c)
-                    drawPath(tick, color = Color.Transparent, style = st, blendMode = BlendMode.Clear)
+                    val outer = Path().apply { addOval(Rect(c.x - r, c.y - r, c.x + r, c.y + r)) }
+                    val hr = min(w, h) * 0.052f
+                    val tickCut = Path().apply {
+                        addPath(capsuleSegment(w * 0.33f, h * 0.51f, w * 0.45f, h * 0.63f, hr))
+                        addPath(capsuleSegment(w * 0.45f, h * 0.63f, w * 0.69f, h * 0.38f, hr))
+                    }
+                    drawPath(Path().apply { op(outer, tickCut, PathOperation.Difference) }, color = tint)
                 } else {
                     drawCircle(tint, r, c, style = st)
                     drawPath(tick, color = tint, style = st)
@@ -345,9 +388,8 @@ fun renderOxytocinSymbol(
                     moveTo(w * 0.42f, h * 0.34f); lineTo(w * 0.68f, h * 0.50f); lineTo(w * 0.42f, h * 0.66f); close()
                 }
                 if (filled || name == "play_circle_filled") {
-                    drawCircle(tint, r, c)
-                    drawPath(tri, color = Color.Transparent, blendMode = BlendMode.Clear)
-                    drawPath(tri, color = Color.Transparent, style = thin, blendMode = BlendMode.Clear)
+                    val outer = Path().apply { addOval(Rect(c.x - r, c.y - r, c.x + r, c.y + r)) }
+                    drawPath(Path().apply { op(outer, tri, PathOperation.Difference) }, color = tint)
                 } else {
                     drawCircle(tint, r, c, style = st)
                     drawPath(tri, color = tint)
@@ -450,8 +492,10 @@ fun renderOxytocinSymbol(
             "album" -> {
                 val c = Offset(w * 0.5f, h * 0.5f); val r = min(w, h) * 0.38f
                 if (filled) {
-                    drawCircle(tint, r, c)
-                    drawCircle(Color.Transparent, r * 0.33f, c, blendMode = BlendMode.Clear)
+                    val outer = Path().apply { addOval(Rect(c.x - r, c.y - r, c.x + r, c.y + r)) }
+                    val holeR = r * 0.34f
+                    val hole = Path().apply { addOval(Rect(c.x - holeR, c.y - holeR, c.x + holeR, c.y + holeR)) }
+                    drawPath(Path().apply { op(outer, hole, PathOperation.Difference) }, color = tint)
                 } else {
                     drawCircle(tint, r, c, style = st)
                     drawCircle(tint, r * 0.28f, c, style = thin)
@@ -889,8 +933,10 @@ fun renderOxytocinSymbol(
                 drawArc(tint, 180f, 180f, false, Offset(w * 0.30f, h * 0.18f), Size(w * 0.40f, h * 0.38f), style = thin)
                 val body = RoundRect(Rect(w * 0.22f, h * 0.42f, w * 0.78f, h * 0.84f), CornerRadius(w * 0.12f))
                 if (filled) {
-                    drawPath(Path().apply { addRoundRect(body) }, tint)
-                    drawCircle(Color.Transparent, w * 0.065f, Offset(w * 0.50f, h * 0.62f), blendMode = BlendMode.Clear)
+                    val outer = Path().apply { addRoundRect(body) }
+                    val hr = w * 0.068f
+                    val hole = Path().apply { addOval(Rect(w * 0.50f - hr, h * 0.62f - hr, w * 0.50f + hr, h * 0.62f + hr)) }
+                    drawPath(Path().apply { op(outer, hole, PathOperation.Difference) }, tint)
                 } else {
                     drawPath(Path().apply { addRoundRect(body) }, tint, style = thin)
                     drawCircle(tint, w * 0.06f, Offset(w * 0.50f, h * 0.62f))

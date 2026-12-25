@@ -231,7 +231,6 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.EaseOutQuint
-import androidx.compose.animation.core.EaseInOutQuart
 import androidx.compose.animation.core.EaseInBack
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -1834,19 +1833,11 @@ private fun LocalNavigationContent(
                         }
                         targetState.destination.route?.startsWith("home") == true &&
                             initialState.destination.route?.startsWith("library") == true -> {
-                            fadeIn(animationSpec = tween(300)) +
-                                slideInHorizontally(
-                                    initialOffsetX = { -it },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                            chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.horizontalEnter(fromLeft = true)
                         }
                         targetState.destination.route?.startsWith("library") == true &&
                             initialState.destination.route?.startsWith("home") == true -> {
-                            fadeIn(animationSpec = tween(300)) +
-                                slideInHorizontally(
-                                    initialOffsetX = { it },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                            chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.horizontalEnter(fromLeft = false)
                         }
                         else -> {
                             fadeIn(animationSpec = tween(250))
@@ -1906,11 +1897,7 @@ private fun LocalNavigationContent(
                             }
                             initialState.destination.route?.startsWith("library") == true -> {
                                 // Restore horizontal slide animation when popping back from Library
-                                fadeIn(animationSpec = tween(300)) +
-                                        slideInHorizontally(
-                                            initialOffsetX = { -it },
-                                            animationSpec = tween(350, easing = EaseInOutQuart)
-                                        )
+                                chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.horizontalEnter(fromLeft = true)
                             }
 
                             else -> {
@@ -1924,6 +1911,7 @@ private fun LocalNavigationContent(
                         fadeOut(animationSpec = tween(200))
                     }
                 ) {
+                    chromahub.rhythm.app.shared.presentation.infinity.OxytocinScreenBlurReveal(revealKey = currentRoute) {
                     HomeScreen(
                             musicViewModel = viewModel,
                             songs = displaySongs,
@@ -2094,16 +2082,13 @@ private fun LocalNavigationContent(
                                 streamingMusicViewModel.playQueue(queue, 0, true)
                             }
                         )
+                    }
                 }
 
                 composable(
                     Screen.Search.route,
                     enterTransition = {
-                        fadeIn(animationSpec = tween(300)) +
-                                slideInVertically(
-                                    initialOffsetY = { it / 4 },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.screenEnter()
                     },
                     exitTransition = {
                         if (targetState.destination.route == Screen.Player.route) {
@@ -2120,14 +2105,11 @@ private fun LocalNavigationContent(
                         }
                     },
                     popExitTransition = {
-                        fadeOut(animationSpec = tween(300)) +
-                                slideOutVertically(
-                                    targetOffsetY = { it / 4 },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.popExit()
                     }
                 ) {
                     SlideUpCornerWrapper {
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinScreenBlurReveal(revealKey = currentRoute) {
                         chromahub.rhythm.app.shared.presentation.screens.UniversalSearchScreen(
                             localViewModel = viewModel,
                             streamingViewModel = streamingMusicViewModel,
@@ -2163,6 +2145,7 @@ private fun LocalNavigationContent(
                             },
                             onBack = { navigateToLanding() }
                         )
+                        }
                     }
                 }
 
@@ -2170,11 +2153,7 @@ private fun LocalNavigationContent(
                 composable(
                     Screen.Settings.route,
                     enterTransition = {
-                        fadeIn(animationSpec = tween(300)) +
-                                slideInVertically(
-                                    initialOffsetY = { it / 4 },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.screenEnter()
                     },
                     exitTransition = {
                         if (targetState.destination.route == Screen.Player.route) {
@@ -2191,15 +2170,12 @@ private fun LocalNavigationContent(
                         }
                     },
                     popExitTransition = {
-                        fadeOut(animationSpec = tween(300)) +
-                                slideOutVertically(
-                                    targetOffsetY = { it / 4 },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.popExit()
                     }
                 ) {
                     SlideUpCornerWrapper {
                         // Use the settings screen (now the default)
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinScreenBlurReveal(revealKey = currentRoute) {
                         SettingsScreenWrapper(
                             onBack = {
                                 navigateBackOrToLanding()
@@ -2208,6 +2184,7 @@ private fun LocalNavigationContent(
                             navController = navController,
                             musicViewModel = viewModel
                         )
+                        }
                     }
                 }
                 // Tuner Settings Subroutes
@@ -2321,11 +2298,7 @@ private fun LocalNavigationContent(
                 composable(
                     route = Screen.Equalizer.route,
                     enterTransition = {
-                        fadeIn(animationSpec = tween(300)) +
-                                slideInVertically(
-                                    initialOffsetY = { it / 4 },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.screenEnter()
                     },
                     exitTransition = {
                         if (targetState.destination.route == Screen.Player.route) {
@@ -2342,11 +2315,7 @@ private fun LocalNavigationContent(
                         }
                     },
                     popExitTransition = {
-                        fadeOut(animationSpec = tween(300)) +
-                                slideOutVertically(
-                                    targetOffsetY = { it / 4 },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.popExit()
                     }
                 ) {
                     SlideUpCornerWrapper {
@@ -2357,11 +2326,7 @@ private fun LocalNavigationContent(
                 composable(
                     route = Screen.TunerViper.route,
                     enterTransition = {
-                        fadeIn(animationSpec = tween(300)) +
-                                slideInVertically(
-                                    initialOffsetY = { it / 4 },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.screenEnter()
                     },
                     exitTransition = {
                         if (targetState.destination.route == Screen.Player.route) {
@@ -2378,11 +2343,7 @@ private fun LocalNavigationContent(
                         }
                     },
                     popExitTransition = {
-                        fadeOut(animationSpec = tween(300)) +
-                                slideOutVertically(
-                                    targetOffsetY = { it / 4 },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.popExit()
                     }
                 ) {
                     SlideUpCornerWrapper {
@@ -2526,11 +2487,7 @@ private fun LocalNavigationContent(
                 composable(
                     route = Screen.RhythmStats.route,
                     enterTransition = {
-                        fadeIn(animationSpec = tween(300)) +
-                                slideInVertically(
-                                    initialOffsetY = { it / 4 },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.screenEnter()
                     },
                     exitTransition = {
                         if (targetState.destination.route == Screen.Player.route) {
@@ -2547,11 +2504,7 @@ private fun LocalNavigationContent(
                         }
                     },
                     popExitTransition = {
-                        fadeOut(animationSpec = tween(300)) +
-                                slideOutVertically(
-                                    targetOffsetY = { it / 4 },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.popExit()
                     }
                 ) {
                     SlideUpCornerWrapper {
@@ -2562,11 +2515,7 @@ private fun LocalNavigationContent(
                 composable(
                     route = Screen.ReRhythm.route,
                     enterTransition = {
-                        fadeIn(animationSpec = tween(300)) +
-                                slideInVertically(
-                                    initialOffsetY = { it / 4 },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.screenEnter()
                     },
                     exitTransition = {
                         if (targetState.destination.route == Screen.Player.route) {
@@ -2583,11 +2532,7 @@ private fun LocalNavigationContent(
                         }
                     },
                     popExitTransition = {
-                        fadeOut(animationSpec = tween(300)) +
-                                slideOutVertically(
-                                    targetOffsetY = { it / 4 },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.popExit()
                     }
                 ) {
                     SlideUpCornerWrapper {
@@ -2601,11 +2546,7 @@ private fun LocalNavigationContent(
                 composable(
                     route = Screen.Equalizer.route,
                     enterTransition = {
-                        fadeIn(animationSpec = tween(300)) +
-                                slideInVertically(
-                                    initialOffsetY = { it / 4 },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.screenEnter()
                     },
                     exitTransition = {
                         if (targetState.destination.route == Screen.Player.route) {
@@ -2622,11 +2563,7 @@ private fun LocalNavigationContent(
                         }
                     },
                     popExitTransition = {
-                        fadeOut(animationSpec = tween(300)) +
-                                slideOutVertically(
-                                    targetOffsetY = { it / 4 },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.popExit()
                     }
                 ) {
                     SlideUpCornerWrapper {
@@ -2637,11 +2574,7 @@ private fun LocalNavigationContent(
                 composable(
                     route = Screen.TunerViper.route,
                     enterTransition = {
-                        fadeIn(animationSpec = tween(300)) +
-                                slideInVertically(
-                                    initialOffsetY = { it / 4 },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.screenEnter()
                     },
                     exitTransition = {
                         if (targetState.destination.route == Screen.Player.route) {
@@ -2658,11 +2591,7 @@ private fun LocalNavigationContent(
                         }
                     },
                     popExitTransition = {
-                        fadeOut(animationSpec = tween(300)) +
-                                slideOutVertically(
-                                    targetOffsetY = { it / 4 },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.popExit()
                     }
                 ) {
                     SlideUpCornerWrapper {
@@ -2677,11 +2606,7 @@ private fun LocalNavigationContent(
                         navArgument("albumName") { type = NavType.StringType }
                     ),
                     enterTransition = {
-                        fadeIn(animationSpec = tween(300)) +
-                            slideInVertically(
-                                initialOffsetY = { it / 4 },
-                                animationSpec = tween(350, easing = EaseInOutQuart)
-                            )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.screenEnter()
                     },
                     exitTransition = {
                         if (targetState.destination.route == Screen.Player.route) {
@@ -2698,11 +2623,7 @@ private fun LocalNavigationContent(
                         }
                     },
                     popExitTransition = {
-                        fadeOut(animationSpec = tween(300)) +
-                            slideOutVertically(
-                                targetOffsetY = { it / 4 },
-                                animationSpec = tween(350, easing = EaseInOutQuart)
-                            )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.popExit()
                     }
                 ) { backStackEntry ->
                     val albumId = backStackEntry.arguments?.getString("albumId").orEmpty()
@@ -2959,11 +2880,7 @@ private fun LocalNavigationContent(
                         }
                     ),
                     enterTransition = {
-                        fadeIn(animationSpec = tween(300)) +
-                            slideInVertically(
-                                initialOffsetY = { it / 4 },
-                                animationSpec = tween(350, easing = EaseInOutQuart)
-                            )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.screenEnter()
                     },
                     exitTransition = {
                         if (targetState.destination.route == Screen.Player.route) {
@@ -2980,11 +2897,7 @@ private fun LocalNavigationContent(
                         }
                     },
                     popExitTransition = {
-                        fadeOut(animationSpec = tween(300)) +
-                            slideOutVertically(
-                                targetOffsetY = { it / 4 },
-                                animationSpec = tween(350, easing = EaseInOutQuart)
-                            )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.popExit()
                     }
                 ) { backStackEntry ->
                     val artistId = backStackEntry.arguments?.getString("artistId").orEmpty()
@@ -3257,25 +3170,13 @@ private fun LocalNavigationContent(
                             )
                     },
                     exitTransition = {
-                        fadeOut(animationSpec = tween(350)) +
-                            scaleOut(
-                                targetScale = 0.85f,
-                                animationSpec = tween(300, easing = EaseInOutQuart)
-                            )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.screenExit()
                     },
                     popEnterTransition = {
-                        fadeIn(animationSpec = tween(350)) +
-                            scaleIn(
-                                initialScale = 0.85f,
-                                animationSpec = tween(400, easing = EaseOutQuint)
-                            )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.popEnter()
                     },
                     popExitTransition = {
-                        fadeOut(animationSpec = tween(350)) +
-                            scaleOut(
-                                targetScale = 0.85f,
-                                animationSpec = tween(300, easing = EaseInOutQuart)
-                            )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.popExit()
                     }
                 ) { backStackEntry ->
                     val playlistId = backStackEntry.arguments?.getString("playlistId").orEmpty()
@@ -3530,11 +3431,7 @@ private fun LocalNavigationContent(
                     route = StreamingRoutes.ServiceSetup,
                     arguments = listOf(navArgument("serviceId") { type = NavType.StringType }),
                     enterTransition = {
-                        fadeIn(animationSpec = tween(300)) +
-                            slideInVertically(
-                                initialOffsetY = { it / 4 },
-                                animationSpec = tween(350, easing = EaseInOutQuart)
-                            )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.screenEnter()
                     },
                     exitTransition = {
                         if (targetState.destination.route == Screen.Player.route) {
@@ -3570,11 +3467,7 @@ private fun LocalNavigationContent(
                 composable(
                     route = StreamingRoutes.GoSettings,
                     enterTransition = {
-                        fadeIn(animationSpec = tween(300)) +
-                            slideInVertically(
-                                initialOffsetY = { it / 4 },
-                                animationSpec = tween(350, easing = EaseInOutQuart)
-                            )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.screenEnter()
                     },
                     exitTransition = {
                         if (targetState.destination.route == Screen.Player.route) {
@@ -3622,11 +3515,7 @@ private fun LocalNavigationContent(
                         when (initialState.destination.route) {
                             Screen.Home.route -> {
                                 // Horizontal slide animation when coming from Home
-                                fadeIn(animationSpec = tween(300)) +
-                                        slideInHorizontally(
-                                            initialOffsetX = { it },
-                                            animationSpec = tween(350, easing = EaseInOutQuart)
-                                        )
+                                chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.horizontalEnter(fromLeft = false)
                             }
 
                             else -> {
@@ -3642,11 +3531,7 @@ private fun LocalNavigationContent(
                             }
                             Screen.Home.route -> {
                                 // Horizontal slide animation when going to Home
-                                fadeOut(animationSpec = tween(300)) +
-                                        slideOutHorizontally(
-                                            targetOffsetX = { it },
-                                            animationSpec = tween(350, easing = EaseInOutQuart)
-                                        )
+                                chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.horizontalExit(toRight = true)
                             }
 
                             else -> {
@@ -3662,11 +3547,7 @@ private fun LocalNavigationContent(
                             }
                             Screen.Home.route -> {
                                 // Restore horizontal slide animation when popping back from Home
-                                fadeIn(animationSpec = tween(300)) +
-                                        slideInHorizontally(
-                                            initialOffsetX = { it },
-                                            animationSpec = tween(350, easing = EaseInOutQuart)
-                                        )
+                                chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.horizontalEnter(fromLeft = false)
                             }
 
                             else -> {
@@ -3679,11 +3560,7 @@ private fun LocalNavigationContent(
                         when (targetState.destination.route) {
                             Screen.Home.route -> {
                                 // Restore horizontal slide animation when popping back to Home
-                                fadeOut(animationSpec = tween(300)) +
-                                        slideOutHorizontally(
-                                            targetOffsetX = { it },
-                                            animationSpec = tween(350, easing = EaseInOutQuart)
-                                        )
+                                chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.horizontalExit(toRight = true)
                             }
 
                             else -> {
@@ -3696,6 +3573,7 @@ private fun LocalNavigationContent(
                     val tabArg = it.arguments?.getString("tab") ?: "songs"
                     val initialTab = libraryTabFromId(tabArg)
 
+                    chromahub.rhythm.app.shared.presentation.infinity.OxytocinScreenBlurReveal(revealKey = currentRoute) {
                     LibraryScreen(
                         songs = displaySongs,
                         albums = displayAlbums,
@@ -3953,6 +3831,7 @@ private fun LocalNavigationContent(
                             }
                         }) else null
                     )
+                    }
                 }
 
                 composable(
@@ -3983,25 +3862,13 @@ private fun LocalNavigationContent(
                                 )
                     },
                     exitTransition = {
-                        fadeOut(animationSpec = tween(350)) +
-                                scaleOut(
-                                    targetScale = 0.85f,
-                                    animationSpec = tween(300, easing = EaseInOutQuart)
-                                )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.screenExit()
                     },
                     popEnterTransition = {
-                        fadeIn(animationSpec = tween(350)) +
-                                scaleIn(
-                                    initialScale = 0.85f,
-                                    animationSpec = tween(400, easing = EaseOutQuint)
-                                )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.popEnter()
                     },
                     popExitTransition = {
-                        fadeOut(animationSpec = tween(350)) +
-                                scaleOut(
-                                    targetScale = 0.85f,
-                                    animationSpec = tween(300, easing = EaseInOutQuart)
-                                )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.popExit()
                     }
                 ) { backStackEntry ->
                     val playlistId = backStackEntry.arguments?.getString("playlistId") ?: ""
@@ -4146,11 +4013,7 @@ private fun LocalNavigationContent(
                         }
                     ),
                     enterTransition = {
-                        fadeIn(animationSpec = tween(300)) +
-                                slideInVertically(
-                                    initialOffsetY = { it / 4 },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.screenEnter()
                     },
                     exitTransition = {
                         if (targetState.destination.route == Screen.Player.route) {
@@ -4167,11 +4030,7 @@ private fun LocalNavigationContent(
                         }
                     },
                     popExitTransition = {
-                        fadeOut(animationSpec = tween(300)) +
-                                slideOutVertically(
-                                    targetOffsetY = { it / 4 },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.popExit()
                     }
                 ) { backStackEntry ->
                     val artistName = backStackEntry.arguments?.getString("artistName") ?: ""
@@ -4394,11 +4253,7 @@ private fun LocalNavigationContent(
                         navArgument("albumName") { type = NavType.StringType }
                     ),
                     enterTransition = {
-                        fadeIn(animationSpec = tween(300)) +
-                                slideInVertically(
-                                    initialOffsetY = { it / 4 },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.screenEnter()
                     },
                     exitTransition = {
                         if (targetState.destination.route == Screen.Player.route) {
@@ -4415,11 +4270,7 @@ private fun LocalNavigationContent(
                         }
                     },
                     popExitTransition = {
-                        fadeOut(animationSpec = tween(300)) +
-                                slideOutVertically(
-                                    targetOffsetY = { it / 4 },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.popExit()
                     }
                 ) { backStackEntry ->
                     val albumId = backStackEntry.arguments?.getString("albumId") ?: ""
@@ -4670,11 +4521,7 @@ private fun LocalNavigationContent(
                 composable(
                     Screen.AddToPlaylist.route,
                     enterTransition = {
-                        fadeIn(animationSpec = tween(300)) +
-                                slideInVertically(
-                                    initialOffsetY = { it / 4 },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.screenEnter()
                     },
                     exitTransition = {
                         if (targetState.destination.route == Screen.Player.route) {
@@ -4691,11 +4538,7 @@ private fun LocalNavigationContent(
                         }
                     },
                     popExitTransition = {
-                        fadeOut(animationSpec = tween(300)) +
-                                slideOutVertically(
-                                    targetOffsetY = { it / 4 },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                        chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.popExit()
                     }
                 ) {
                     val songToAdd = viewModel.selectedSongForPlaylist.collectAsState().value

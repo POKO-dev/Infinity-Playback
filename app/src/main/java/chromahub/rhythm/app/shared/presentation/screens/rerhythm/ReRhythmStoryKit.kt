@@ -394,7 +394,7 @@ internal fun RhythmAppMark(
     size: Dp = 20.dp
 ) {
     Image(
-        painter = painterResource(R.drawable.rhythm_splash_logo),
+        painter = painterResource(R.drawable.ic_launcher_foreground),
         contentDescription = null,
         modifier = modifier.size(size)
     )

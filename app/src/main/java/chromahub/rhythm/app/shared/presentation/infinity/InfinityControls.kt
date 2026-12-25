@@ -547,19 +547,34 @@ fun <K> InfinityFloatingDock(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                         ) {
+                            val iconScale by animateFloatAsState(
+                                targetValue = if (isActive) 1.07f else 1f,
+                                animationSpec = InfinityMotion.tactileSpring(),
+                                label = "inf_dock_icon_scale",
+                            )
                             val customIconFn = item.customIcon
                             if (customIconFn != null) {
                                 customIconFn(
                                     isActive,
                                     tint,
-                                    Modifier.size(if (compact) 20.dp else 22.dp),
+                                    Modifier
+                                        .size(if (compact) 20.dp else 22.dp)
+                                        .graphicsLayer {
+                                            scaleX = iconScale
+                                            scaleY = iconScale
+                                        },
                                 )
                             } else {
                                 InfinityGlyph(
                                     icon = if (isActive) item.selectedIcon else item.icon,
                                     contentDescription = item.label,
                                     tint = tint,
-                                    modifier = Modifier.size(if (compact) 20.dp else 22.dp),
+                                    modifier = Modifier
+                                        .size(if (compact) 20.dp else 22.dp)
+                                        .graphicsLayer {
+                                            scaleX = iconScale
+                                            scaleY = iconScale
+                                        },
                                 )
                             }
                             if (!compact) {

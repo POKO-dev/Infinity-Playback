@@ -67,7 +67,8 @@ data class StageSourceVector(
 )
 
 /**
- * Real-time sub-band percussive drum pad triggers (0..1 with crisp attack / decay).
+ * Real-time sub-band percussive drum pad triggers (0..1 with crisp attack / decay)
+ * plus monotonic hit sequence counters so the 3D kit triggers exact physical recoil & cymbal wobble.
  */
 @Immutable
 data class DrumKitTelemetry(
@@ -79,6 +80,14 @@ data class DrumKitTelemetry(
     val floorTom: Float = 0f,
     val crash: Float = 0f,
     val ride: Float = 0f,
+    val kickSeq: Int = 0,
+    val snareSeq: Int = 0,
+    val hiHatSeq: Int = 0,
+    val highTomSeq: Int = 0,
+    val midTomSeq: Int = 0,
+    val floorTomSeq: Int = 0,
+    val crashSeq: Int = 0,
+    val rideSeq: Int = 0,
 )
 
 /**
@@ -218,13 +227,21 @@ object OxytocinAudioTelemetry {
     private val sinTable = DoubleArray(FFT_HALF) { i -> sin(-2.0 * PI * i / FFT_SIZE) }
 
     // Pre-allocated sliding ring & FFT scratch arrays (zero GC on audio thread)
+    private const val MONO_RING_SIZE = 4096 // 85 ms @ 48 kHz for sharp Constant-Q Goertzel piano separation
     private val ringL = DoubleArray(FFT_SIZE)
     private val ringR = DoubleArray(FFT_SIZE)
     private val ringCenter = DoubleArray(FFT_SIZE)
     private val ringSurround = DoubleArray(FFT_SIZE)
+    private val monoRing4096 = DoubleArray(MONO_RING_SIZE)
     private var ringWritePos = 0
+    private var monoWritePos = 0
     private var samplesSinceFft = 0
+    private var fftHopCounter = 0
     private var lastSampleRate = 48_000
+    private var goertzelCachedSr = 0
+    private val goertzelCoeffs = DoubleArray(PIANO_KEY_COUNT)
+    private val goertzelWinLens = IntArray(PIANO_KEY_COUNT)
+    private var trackRmsEma = 0.08f
 
     private val fftRealL = DoubleArray(FFT_SIZE)
     private val fftImagL = DoubleArray(FFT_SIZE)
@@ -253,11 +270,13 @@ object OxytocinAudioTelemetry {
     private var candidateChord = ""
     private var currentChord = ""
 
-    // Dedicated drum pad state + refractory timestamps
+    // Dedicated drum pad state + adaptive AGC flux thresholds + hit sequence counters
     private val drumEnv = FloatArray(8)
-    private val drumFluxAvg = FloatArray(8) { 0.04f }
+    private val drumBandAvg = FloatArray(8) { 0.45f }
+    private val drumFluxAvg = FloatArray(8) { 0.06f }
     private val drumLastHitMs = LongArray(8)
-    private val drumLastEnergy = FloatArray(8)
+    private val drumPrevLogE = FloatArray(8)
+    private val drumSeq = IntArray(8)
 
     // Audio-thread analysis state
     private val lock = Any()
@@ -355,12 +374,14 @@ object OxytocinAudioTelemetry {
         lpVocalL = 0.0; lpVocalR = 0.0
         lpAirL = 0.0; lpAirR = 0.0
         ringL.fill(0.0); ringR.fill(0.0); ringCenter.fill(0.0); ringSurround.fill(0.0)
-        ringWritePos = 0; samplesSinceFft = 0
+        monoRing4096.fill(0.0)
+        ringWritePos = 0; monoWritePos = 0; samplesSinceFft = 0; fftHopCounter = 0
+        trackRmsEma = 0.08f
         emaTemporal.fill(0f); specSmooth.fill(0f)
         prevPercMag.fill(0f); prevHarmMag.fill(0f)
         pianoRaw.fill(0f); pianoSmooth.fill(0f); chroma.fill(0f)
         currentChord = ""; candidateChord = ""; chordHoldCount = 0
-        drumEnv.fill(0f); drumFluxAvg.fill(0.04f); drumLastHitMs.fill(0L); drumLastEnergy.fill(0f)
+        drumEnv.fill(0f); drumBandAvg.fill(0.45f); drumFluxAvg.fill(0.06f); drumLastHitMs.fill(0L); drumPrevLogE.fill(0f); drumSeq.fill(0)
         prevLogSub = 0.0; prevLogPunch = 0.0; prevLogVocal = 0.0
         fluxAccum = 0.0; fluxAccumCount = 0; fluxAvg = 0.08
         lastOnsetSampleMs = 0L; lastBpmEvalMs = 0L
@@ -404,12 +425,15 @@ object OxytocinAudioTelemetry {
                 val fc = if (channelCount >= 6) samples[base + 2] else (fl + fr) * 0.5
                 val sur = if (channelCount >= 6) (samples[base + 4] + samples[base + 5]) * 0.5 else 0.0
 
-                // Fill ring buffers for 1024-pt FFT (no downsampling loss on stereo/hi-res)
+                // Fill ring buffers for 1024-pt FFT + 4096-pt Constant-Q piano ring
+                val mid = (fl + fr) * 0.5
                 ringL[ringWritePos] = fl
                 ringR[ringWritePos] = fr
                 ringCenter[ringWritePos] = fc
                 ringSurround[ringWritePos] = sur
                 ringWritePos = (ringWritePos + 1) and (FFT_SIZE - 1)
+                monoRing4096[monoWritePos] = mid
+                monoWritePos = (monoWritePos + 1) and (MONO_RING_SIZE - 1)
                 samplesSinceFft++
 
                 // Fast 1-pole beat envelope tracker
@@ -425,7 +449,6 @@ object OxytocinAudioTelemetry {
                 val sub = ((lpSubL + lpSubR) * 0.5)
                 val punch = (((lpPunchL - lpSubL) + (lpPunchR - lpSubR)) * 0.5)
                 val vocal = (((lpVocalL - lpPunchL) + (lpVocalR - lpPunchR)) * 0.5)
-                val mid = (fl + fr) * 0.5
                 sumSub += sub * sub
                 sumPunch += punch * punch
                 sumVocal += vocal * vocal
@@ -456,6 +479,10 @@ object OxytocinAudioTelemetry {
 
             val inv = 1.0 / frames
             val rmsTotal = sqrt(sumTotal * inv).toFloat()
+            if (rmsTotal > 0.002f) {
+                val rmsRate = if (rmsTotal > trackRmsEma) 0.06f else 0.015f
+                trackRmsEma = (trackRmsEma + (rmsTotal - trackRmsEma) * rmsRate).coerceIn(0.008f, 0.70f)
+            }
             val rmsSub = sqrt(sumSub * inv)
             val rmsPunch = sqrt(sumPunch * inv)
             val rmsVocal = sqrt(sumVocal * inv)
@@ -546,6 +573,14 @@ object OxytocinAudioTelemetry {
                     floorTom = drumEnv[5],
                     crash = drumEnv[6],
                     ride = drumEnv[7],
+                    kickSeq = drumSeq[0],
+                    snareSeq = drumSeq[1],
+                    hiHatSeq = drumSeq[2],
+                    highTomSeq = drumSeq[3],
+                    midTomSeq = drumSeq[4],
+                    floorTomSeq = drumSeq[5],
+                    crashSeq = drumSeq[6],
+                    rideSeq = drumSeq[7],
                 )
                 val pianoList = List(PIANO_KEY_COUNT) { pianoSmooth[it] }
                 _state.value = OxytocinAudioTelemetrySnapshot(
@@ -652,17 +687,20 @@ object OxytocinAudioTelemetry {
         }
 
         val binHz = sampleRate.toFloat() / FFT_SIZE.toFloat()
+        // Loudness-adaptive AGC so quiet acoustic tracks AND loud mastered tracks drive drums/piano/stage vividly
+        val agc = (0.16f / max(0.010f, trackRmsEma)).coerceIn(0.55f, 18f)
 
-        // Helper aggregations for exact band energy, ILD (X), and ICC (Z)
+        // Helper aggregations for exact band energy (RMS + mean), ILD (X), ICC (Z), flatness & centroid
         fun bandStats(fLow: Float, fHigh: Float, arr: FloatArray): FloatArray {
             val kStart = (fLow / binHz).toInt().coerceIn(1, FFT_HALF - 2)
             val kEnd = (fHigh / binHz).toInt().coerceIn(kStart, FFT_HALF - 1)
-            var eSum = 0f; var lSum = 0f; var rSum = 0f
+            var eSum = 0f; var eSqSum = 0f; var lSum = 0f; var rSum = 0f
             var crossSum = 0f; var lPow = 0f; var rPow = 0f
             var peak = 0f; var weightedK = 0f; var wTotal = 0f
             for (k in kStart..kEnd) {
                 val v = arr[k]
                 eSum += v
+                eSqSum += v * v
                 if (v > peak) peak = v
                 lSum += magL[k]
                 rSum += magR[k]
@@ -674,157 +712,103 @@ object OxytocinAudioTelemetry {
             }
             val count = (kEnd - kStart + 1).toFloat()
             val meanE = eSum / count
+            val rmsE = sqrt((eSqSum / count).toDouble()).toFloat()
             val ild = if (lSum + rSum > 1e-5f) ((rSum - lSum) / (rSum + lSum)).coerceIn(-1f, 1f) else 0f
             val iccDenom = sqrt((lPow * rPow).toDouble()).toFloat()
             val icc = if (iccDenom > 1e-7f) (crossSum / iccDenom).coerceIn(0f, 1f) else 0.5f
             val flatness = if (peak > 1e-5f) (meanE / peak).coerceIn(0f, 1f) else 0f
             val centroidHz = if (wTotal > 1e-5f) (weightedK / wTotal) * binHz else (fLow + fHigh) * 0.5f
-            return floatArrayOf(meanE, ild, icc, peak, flatness, centroidHz)
+            return floatArrayOf(rmsE, ild, icc, peak, flatness, centroidHz)
         }
 
-        // Measure all spectral/HPSS families
-        val sSub = bandStats(20f, 88f, magMono)          // Sub Bass
-        val sKick = bandStats(45f, 135f, magPerc)        // Kick transient
-        val sBass = bandStats(60f, 230f, magHarm)        // Bass / 808 harmonic sustain
-        val sLowTom = bandStats(85f, 175f, magPerc)      // Floor Tom
-        val sMidTom = bandStats(160f, 280f, magPerc)     // Mid Tom
-        val sHighTom = bandStats(260f, 430f, magPerc)    // High Tom
-        val sSnareBody = bandStats(175f, 420f, magPerc)
-        val sSnareSnap = bandStats(1500f, 4900f, magPerc)
-        val sHiHat = bandStats(6200f, 14500f, magPerc)
-        val sCymbal = bandStats(4200f, 16000f, magMono)
-        val sVocal = bandStats(300f, 3200f, magHarm)
-        val sPianoMid = bandStats(130f, 3800f, magHarm)
-        val sPianoAtt = bandStats(250f, 4200f, magPerc)
+        // Measure RAW Hann-windowed spectral bands (no Wiener ratio attenuation crushing real hits!)
+        val sSub = bandStats(24f, 88f, magMono)           // Sub Bass
+        val sKick = bandStats(38f, 118f, magMono)         // Kick punch
+        val sBass = bandStats(65f, 235f, emaTemporal)     // Bass / 808 sustain
+        val sLowTom = bandStats(85f, 155f, magMono)       // Floor Tom
+        val sMidTom = bandStats(150f, 255f, magMono)      // Mid Tom
+        val sHighTom = bandStats(245f, 430f, magMono)     // High Tom
+        val sSnareBody = bandStats(165f, 340f, magMono)
+        val sSnareSnap = bandStats(1600f, 4900f, magMono)
+        val sHiHat = bandStats(6800f, 15000f, magMono)
+        val sCymbal = bandStats(3600f, 14500f, magMono)
+        val sRide = bandStats(3800f, 8800f, magMono)
+        val sVocal = bandStats(300f, 3200f, emaTemporal)
+        val sPianoMid = bandStats(140f, 3600f, emaTemporal)
         val sGuitar = bandStats(180f, 3500f, magMono)
-        val sStrings = bandStats(250f, 5800f, emaTemporal)
-        val sSynth = bandStats(420f, 5200f, magHarm)
-        val sAir = bandStats(8000f, 18000f, magMono)
+        val sStrings = bandStats(260f, 5800f, emaTemporal)
+        val sSynth = bandStats(420f, 5200f, magMono)
+        val sAir = bandStats(8200f, 18500f, magMono)
 
         // Compute spectral flux on percussive & harmonic bands for expressive instrument classification
         var percFlux = 0f
-        var harmFlux = 0f
         for (k in 2 until FFT_HALF) {
-            val dp = magPerc[k] - prevPercMag[k]
+            val dp = magMono[k] - prevPercMag[k]
             if (dp > 0f) percFlux += dp
-            prevPercMag[k] = magPerc[k]
-            val dh = magHarm[k] - prevHarmMag[k]
-            if (dh > 0f) harmFlux += dh
+            prevPercMag[k] = magMono[k]
             prevHarmMag[k] = magHarm[k]
         }
 
-        // === 1. Dedicated 8-Pad Live Drum Triggers (flux + adaptive threshold + refractory) ===
-        val eKick = (sKick[0] * 14f).coerceIn(0f, 1.4f)
-        val eSnare = ((sSnareBody[0] * 8f + sSnareSnap[0] * 26f)).coerceIn(0f, 1.4f)
-        val eHiHat = (sHiHat[0] * 58f).coerceIn(0f, 1.4f)
-        val eHighTom = (sHighTom[0] * 19f * (1f - sSnareSnap[0] * 18f).coerceIn(0.2f, 1f)).coerceIn(0f, 1.4f)
-        val eMidTom = (sMidTom[0] * 17f * (1f - sKick[0] * 8f).coerceIn(0.2f, 1f)).coerceIn(0f, 1.4f)
-        val eFloorTom = (sLowTom[0] * 15f).coerceIn(0f, 1.4f)
-        val eCrash = (sCymbal[0] * 44f * (1f - sHiHat[2] * 0.25f)).coerceIn(0f, 1.4f)
-        val eRide = (bandStats(3600f, 9200f, magHarm)[0] * 38f).coerceIn(0f, 1.4f)
+        // === 1. Working 8-Pad Live Drum Detector (Raw FFT Log-Flux + Adaptive AGC) ===
+        val rawKick = (sKick[0] * agc * 5.2f)
+        val snareCross = (sSnareBody[0] * agc * 4.4f) * 0.48f + (sSnareSnap[0] * agc * 14.5f) * 0.52f
+        val rawSnare = snareCross * (0.72f + (sSnareSnap[4] * 0.45f))
+        val rawHiHat = (sHiHat[0] * agc * 24f) * (0.65f + sHiHat[4] * 0.55f)
+        val rawHighTom = (sHighTom[0] * agc * 8.2f) * (1f - sHiHat[4] * 0.25f)
+        val rawMidTom = (sMidTom[0] * agc * 7.6f) * (1f - (sKick[0] * agc * 0.6f).coerceIn(0f, 0.55f))
+        val rawFloorTom = (sLowTom[0] * agc * 6.8f) * (1f - (sKick[0] * agc * 0.8f).coerceIn(0f, 0.62f))
+        val rawCrash = (sCymbal[0] * agc * 19f) * (0.60f + sCymbal[4] * 0.60f)
+        val rawRide = (sRide[0] * agc * 16f) * (1f - sRide[4] * 0.28f)
 
-        val drumCandidates = floatArrayOf(eKick, eSnare, eHiHat, eHighTom, eMidTom, eFloorTom, eCrash, eRide)
-        val drumMinRefract = longArrayOf(140L, 120L, 75L, 130L, 140L, 155L, 260L, 130L)
-        val drumMinTrig = floatArrayOf(0.20f, 0.20f, 0.16f, 0.24f, 0.24f, 0.26f, 0.22f, 0.20f)
-        val drumDecays = floatArrayOf(0.76f, 0.78f, 0.68f, 0.79f, 0.80f, 0.82f, 0.90f, 0.86f)
+        val drumRaw = floatArrayOf(rawKick, rawSnare, rawHiHat, rawHighTom, rawMidTom, rawFloorTom, rawCrash, rawRide)
+        val drumMinRefract = longArrayOf(145L, 125L, 78L, 135L, 145L, 165L, 280L, 135L)
+        val drumRatioTrig = floatArrayOf(1.16f, 1.18f, 1.16f, 1.24f, 1.24f, 1.26f, 1.22f, 1.20f)
+        val drumDecays = floatArrayOf(0.84f, 0.85f, 0.78f, 0.86f, 0.86f, 0.88f, 0.93f, 0.90f)
+        val drumFluxMin = floatArrayOf(0.065f, 0.060f, 0.055f, 0.075f, 0.075f, 0.080f, 0.075f, 0.065f)
         for (d in 0..7) {
-            val cur = drumCandidates[d]
-            val fluxD = max(0f, cur - drumLastEnergy[d])
-            drumLastEnergy[d] = cur
-            drumFluxAvg[d] = drumFluxAvg[d] * 0.90f + fluxD * 0.10f
+            val logE = ln(1f + drumRaw[d] * 3.8f)
+            val fluxD = max(0f, logE - drumPrevLogE[d])
+            drumPrevLogE[d] = logE
+            drumBandAvg[d] = drumBandAvg[d] * 0.94f + logE * 0.06f
+            drumFluxAvg[d] = drumFluxAvg[d] * 0.89f + fluxD * 0.11f
             val canHit = nowMs - drumLastHitMs[d] >= drumMinRefract[d]
-            if (canHit && cur > drumMinTrig[d] && fluxD > max(0.06f, drumFluxAvg[d] * 1.45f)) {
+            val isSpike = fluxD > max(drumFluxMin[d], drumFluxAvg[d] * drumRatioTrig[d]) && logE > drumBandAvg[d] * 0.96f && logE > 0.18f
+            val isHeavyKick = d == 0 && logE > max(0.36f, drumBandAvg[0] * 1.18f) && nowMs - drumLastHitMs[0] >= 180L
+            if (canHit && (isSpike || isHeavyKick)) {
                 drumLastHitMs[d] = nowMs
-                drumEnv[d] = max(drumEnv[d], cur.coerceIn(0.42f, 1f))
+                drumSeq[d] = drumSeq[d] + 1
+                val hitAmp = ((logE / max(0.28f, drumBandAvg[d] * 1.35f)) * 0.78f + fluxD * 0.9f).coerceIn(0.55f, 1.0f)
+                drumEnv[d] = max(drumEnv[d], hitAmp)
             } else {
-                drumEnv[d] = max(drumEnv[d] * drumDecays[d], (cur * 0.35f).coerceAtMost(0.45f))
-                if (drumEnv[d] < 0.02f) drumEnv[d] = 0f
+                val decayed = drumEnv[d] * drumDecays[d]
+                val sustainFloor = ((logE - drumBandAvg[d] * 0.65f) * 0.42f).coerceIn(0f, 0.28f)
+                drumEnv[d] = max(decayed, sustainFloor).let { if (it < 0.02f) 0f else it }
             }
         }
 
-        // === 2. Dedicated 36-Key Live Piano Chromagram (C3..B5, harmonic bins only) ===
-        chroma.fill(0f)
-        var maxPiano = 0.001f
-        for (p in 0 until PIANO_KEY_COUNT) {
-            val freq = pianoFreqs[p]
-            val exactBin = freq / binHz
-            val kLow = exactBin.toInt().coerceIn(1, FFT_HALF - 2)
-            val frac = exactBin - kLow
-            val interp = magHarm[kLow] * (1f - frac) + magHarm[kLow + 1] * frac
-            // Slight neighborhood peak boost
-            val localPeak = max(interp, max(magHarm[kLow - 1] * 0.5f, magHarm[kLow + 1] * 0.5f))
-            pianoRaw[p] = localPeak
-            if (localPeak > maxPiano) maxPiano = localPeak
-        }
-        // Mild harmonic overtone suppression (subtract fraction of fundamental's shadow from octave + fifth)
-        for (p in 0 until PIANO_KEY_COUNT) {
-            val fund = pianoRaw[p]
-            val octIdx = p + 12
-            if (octIdx < PIANO_KEY_COUNT) {
-                pianoRaw[octIdx] = max(0f, pianoRaw[octIdx] - fund * 0.36f)
-            }
-            val fifthIdx = p + 19
-            if (fifthIdx < PIANO_KEY_COUNT) {
-                pianoRaw[fifthIdx] = max(0f, pianoRaw[fifthIdx] - fund * 0.22f)
-            }
-        }
-        val noiseFloor = max(0.004f, maxPiano * 0.26f)
-        for (p in 0 until PIANO_KEY_COUNT) {
-            val normKey = ((pianoRaw[p] - noiseFloor) / (maxPiano - noiseFloor + 1e-4f)).coerceIn(0f, 1f)
-            val gated = if (maxPiano < 0.010f) 0f else normKey
-            val alpha = if (gated > pianoSmooth[p]) 0.65f else 0.22f
-            pianoSmooth[p] = (pianoSmooth[p] + (gated - pianoSmooth[p]) * alpha).coerceIn(0f, 1f)
-            if (pianoSmooth[p] < 0.04f) pianoSmooth[p] = 0f
-            chroma[p % 12] += pianoSmooth[p]
-        }
-        // Lightweight Major/Minor triad cosine matcher with hysteresis
-        var bestChord = ""
-        var bestScore = 0f
-        var cEnergy = 0f
-        for (c in 0..11) cEnergy += chroma[c] * chroma[c]
-        if (cEnergy > 0.35f) {
-            val cNorm = sqrt(cEnergy)
-            for (root in 0..11) {
-                // Major triad (0, 4, 7)
-                val maj = (chroma[root] + chroma[(root + 4) % 12] * 0.85f + chroma[(root + 7) % 12] * 0.90f) / (cNorm * 1.58f)
-                if (maj > bestScore) { bestScore = maj; bestChord = NOTE_NAMES[root] }
-                // Minor triad (0, 3, 7)
-                val min = (chroma[root] + chroma[(root + 3) % 12] * 0.85f + chroma[(root + 7) % 12] * 0.90f) / (cNorm * 1.58f)
-                if (min > bestScore) { bestScore = min; bestChord = "${NOTE_NAMES[root]}m" }
-            }
-        }
-        val detected = if (bestScore > 0.64f) bestChord else ""
-        if (detected == candidateChord) {
-            chordHoldCount++
-            if (chordHoldCount >= 5) currentChord = detected
-        } else {
-            candidateChord = detected
-            chordHoldCount = 0
+        // === 2. Exact Constant-Q Goertzel 36-Key Live Piano Analyzer (C3..B5, single-semitone sharp!) ===
+        fftHopCounter++
+        if (fftHopCounter >= 2) {
+            fftHopCounter = 0
+            updateGoertzelPianoLocked(sampleRate, agc)
         }
 
-        // === 3. 14 Named Instruments with True ILD/ICC/Centroid (Stereo & Dolby Multichannel) ===
-        val enSub = (sSub[0] * 11.5f).coerceIn(0f, 1f)
-        val enKick = max(drumEnv[0] * 0.92f, (sKick[0] * 10.5f).coerceIn(0f, 1f))
-        val enBass = (sBass[0] * 10.5f).coerceIn(0f, 1f)
-        val enSnare = max(drumEnv[1] * 0.92f, ((sSnareBody[0] * 6f + sSnareSnap[0] * 22f)).coerceIn(0f, 1f))
-        val enHiHat = max(drumEnv[2] * 0.9f, (sHiHat[0] * 48f).coerceIn(0f, 1f))
-        val enCymbals = max(drumEnv[6] * 0.85f, (sCymbal[0] * 38f * (1f - sCymbal[2] * 0.35f)).coerceIn(0f, 1f))
-        val enToms = max(max(drumEnv[3], max(drumEnv[4], drumEnv[5])) * 0.9f, (sMidTom[0] * 12f).coerceIn(0f, 1f))
-        // Lead Vocals: high coherence center harmonic formant
-        val enVocals = (sVocal[0] * 14f * (0.45f + sVocal[2] * 0.85f) * (1f - abs(sVocal[1]) * 0.45f)).coerceIn(0f, 1f)
-        // Backing / Choir: wide low-coherence harmonic vocal region
-        val enBacking = (sVocal[0] * 13f * (1f - sVocal[2] * 0.72f) * 1.15f).coerceIn(0f, 1f)
-        // Piano / Keys: harmonic richness + crisp attack spikes
-        val pianoBalance = (sPianoAtt[0] * 10f).coerceIn(0.15f, 1f)
-        val enPiano = (sPianoMid[0] * 11f * (0.45f + pianoBalance * 0.55f) * (1f - sVocal[2] * 0.28f)).coerceIn(0f, 1f)
-        // Guitar: mid-side plucked/strummed warmth around 250–3500 Hz
-        val enGuitar = (sGuitar[0] * 12.5f * (0.55f + abs(sGuitar[1]) * 0.55f) * (1f - sGuitar[4] * 0.3f)).coerceIn(0f, 1f)
-        // Strings / Pad: slow sustained wide harmonic bed
-        val enStrings = (sStrings[0] * 14f * (1f - sStrings[2] * 0.48f) * (1f - min(1f, percFlux * 0.8f) * 0.25f)).coerceIn(0f, 1f)
-        // Synth / Brass Lead: bright sharp peakiness (low flatness = distinct tone)
-        val enSynth = (sSynth[0] * 16f * (1f - sSynth[4] * 0.58f)).coerceIn(0f, 1f)
-        // Atmos / Room Air: diffuse overhead shimmer
-        val enAir = (sAir[0] * 48f * (0.65f + (1f - sAir[2]) * 0.45f)).coerceIn(0f, 1f)
+        // === 3. 14 Named Instruments with True ILD/ICC/Centroid (AGC-scaled, NO Wiener crush) ===
+        val enSub = (sSub[0] * agc * 5.6f).coerceIn(0f, 1f)
+        val enKick = max(drumEnv[0] * 0.95f, (sKick[0] * agc * 4.8f).coerceIn(0f, 1f))
+        val enBass = (sBass[0] * agc * 5.2f).coerceIn(0f, 1f)
+        val enSnare = max(drumEnv[1] * 0.95f, (rawSnare * 0.68f).coerceIn(0f, 1f))
+        val enHiHat = max(drumEnv[2] * 0.92f, (rawHiHat * 0.55f).coerceIn(0f, 1f))
+        val enCymbals = max(drumEnv[6] * 0.90f, (rawCrash * 0.50f).coerceIn(0f, 1f))
+        val enToms = max(max(drumEnv[3], max(drumEnv[4], drumEnv[5])) * 0.92f, (rawMidTom * 0.48f).coerceIn(0f, 1f))
+        val enVocals = (sVocal[0] * agc * 6.8f * (0.50f + sVocal[2] * 0.78f) * (1f - abs(sVocal[1]) * 0.42f)).coerceIn(0f, 1f)
+        val enBacking = (sVocal[0] * agc * 6.4f * (1f - sVocal[2] * 0.62f)).coerceIn(0f, 1f)
+        val pianoPeak = pianoSmooth.maxOrNull() ?: 0f
+        val enPiano = max(pianoPeak * 0.75f, (sPianoMid[0] * agc * 5.6f * (1f - sVocal[2] * 0.22f)).coerceIn(0f, 1f))
+        val enGuitar = (sGuitar[0] * agc * 6.2f * (0.58f + abs(sGuitar[1]) * 0.48f)).coerceIn(0f, 1f)
+        val enStrings = (sStrings[0] * agc * 6.6f * (1f - sStrings[2] * 0.40f) * (1f - min(1f, percFlux * agc * 0.5f) * 0.18f)).coerceIn(0f, 1f)
+        val enSynth = (sSynth[0] * agc * 7.8f * (1f - sSynth[4] * 0.48f)).coerceIn(0f, 1f)
+        val enAir = (sAir[0] * agc * 24f * (0.68f + (1f - sAir[2]) * 0.42f)).coerceIn(0f, 1f)
 
         // Blend discrete surround weights when playing Dolby / 5.1 / 7.1
         val surrL = if (isMultich) max(chSl, chRl) else 0f
@@ -883,6 +867,93 @@ object OxytocinAudioTelemetry {
             )
         }
         updateZonesLocked(zoneTargets)
+    }
+
+    private fun updateGoertzelPianoLocked(sampleRate: Int, agc: Float) {
+        if (goertzelCachedSr != sampleRate) {
+            goertzelCachedSr = sampleRate
+            for (p in 0 until PIANO_KEY_COUNT) {
+                val freq = pianoFreqs[p].toDouble()
+                // Target ~18 cycles (integer-rounded to minimize leakage) for sharp semitone separation down to C3
+                val winLen = ((18.0 * sampleRate / freq).roundToInt()).coerceIn(512, MONO_RING_SIZE - 4)
+                val cycles = (freq * winLen / sampleRate).roundToInt().coerceAtLeast(1)
+                val exactOmega = (2.0 * PI * cycles) / winLen
+                goertzelWinLens[p] = winLen
+                goertzelCoeffs[p] = 2.0 * cos(exactOmega)
+            }
+        }
+        chroma.fill(0f)
+        var maxPiano = 0f
+        var sumPiano = 0f
+        val wp = monoWritePos
+        for (p in 0 until PIANO_KEY_COUNT) {
+            val winLen = goertzelWinLens[p]
+            val coeff = goertzelCoeffs[p]
+            val startIdx = (wp - winLen) and (MONO_RING_SIZE - 1)
+            var s0 = 0.0
+            var s1 = 0.0
+            var s2 = 0.0
+            var idx = startIdx
+            for (n in 0 until winLen) {
+                s0 = monoRing4096[idx] + coeff * s1 - s2
+                s2 = s1
+                s1 = s0
+                idx = (idx + 1) and (MONO_RING_SIZE - 1)
+            }
+            val mag2 = s1 * s1 + s2 * s2 - coeff * s1 * s2
+            val mag = (sqrt(max(0.0, mag2)) / (winLen * 0.5)).toFloat() * agc
+            pianoRaw[p] = mag
+            sumPiano += mag
+            if (mag > maxPiano) maxPiano = mag
+        }
+        // Harmonic overtone comb suppression (octave, twelfth, double-octave)
+        for (p in 0 until PIANO_KEY_COUNT) {
+            val fund = pianoRaw[p]
+            if (p + 12 < PIANO_KEY_COUNT) pianoRaw[p + 12] = max(0f, pianoRaw[p + 12] - fund * 0.40f)
+            if (p + 19 < PIANO_KEY_COUNT) pianoRaw[p + 19] = max(0f, pianoRaw[p + 19] - fund * 0.24f)
+            if (p + 24 < PIANO_KEY_COUNT) pianoRaw[p + 24] = max(0f, pianoRaw[p + 24] - fund * 0.16f)
+        }
+        // Adaptive spectral noise gate relative to track's own energy (zero dead silent keyboard bugs!)
+        val avgPiano = sumPiano / PIANO_KEY_COUNT
+        val floor = max(avgPiano * 1.15f, maxPiano * 0.30f)
+        val hasSignal = maxPiano > 0.032f
+        for (p in 0 until PIANO_KEY_COUNT) {
+            val raw = if (hasSignal) {
+                ((pianoRaw[p] - floor) / (maxPiano - floor + 1e-4f)).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+            // Light polyphonic peak emphasis so chords sparkle clearly
+            val shaped = raw.toDouble().pow(0.82).toFloat()
+            val alpha = if (shaped > pianoSmooth[p]) 0.72f else 0.24f
+            pianoSmooth[p] = (pianoSmooth[p] + (shaped - pianoSmooth[p]) * alpha).coerceIn(0f, 1f)
+            if (pianoSmooth[p] < 0.05f) pianoSmooth[p] = 0f
+            chroma[p % 12] += pianoSmooth[p]
+        }
+        // Major / Minor / Dom7 triad cosine matcher with hysteresis
+        var bestChord = ""
+        var bestScore = 0f
+        var cEnergy = 0f
+        for (c in 0..11) cEnergy += chroma[c] * chroma[c]
+        if (cEnergy > 0.25f) {
+            val cNorm = sqrt(cEnergy)
+            for (root in 0..11) {
+                val maj = (chroma[root] + chroma[(root + 4) % 12] * 0.88f + chroma[(root + 7) % 12] * 0.92f) / (cNorm * 1.60f)
+                if (maj > bestScore) { bestScore = maj; bestChord = NOTE_NAMES[root] }
+                val min = (chroma[root] + chroma[(root + 3) % 12] * 0.88f + chroma[(root + 7) % 12] * 0.92f) / (cNorm * 1.60f)
+                if (min > bestScore) { bestScore = min; bestChord = "${NOTE_NAMES[root]}m" }
+                val sev = (chroma[root] + chroma[(root + 4) % 12] * 0.78f + chroma[(root + 7) % 12] * 0.78f + chroma[(root + 10) % 12] * 0.65f) / (cNorm * 1.80f)
+                if (sev > bestScore) { bestScore = sev; bestChord = "${NOTE_NAMES[root]}7" }
+            }
+        }
+        val detected = if (bestScore > 0.62f) bestChord else ""
+        if (detected == candidateChord) {
+            chordHoldCount++
+            if (chordHoldCount >= 4) currentChord = detected
+        } else {
+            candidateChord = detected
+            chordHoldCount = 0
+        }
     }
 
     private fun smoothSourcesLocked(targets: Array<FloatArray>) {

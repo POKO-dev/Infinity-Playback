@@ -54,6 +54,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asComposeRenderEffect
@@ -385,7 +386,9 @@ object OxytocinIcons {
     }
 
     /**
-     * Softly-rounded Oxytocin Home dock icon (symmetric sculpted roof + centered pill doorway).
+     * Softly-rounded Oxytocin Home dock icon (symmetric sculpted roof + grounded pill doorway).
+     * Uses true vector [PathOperation.Difference] — never BlendMode.Clear — so it stays razor-sharp
+     * over Haze blurred glass and translucent surfaces on every GPU.
      */
     @Composable
     fun DockHome(
@@ -393,55 +396,67 @@ object OxytocinIcons {
         modifier: Modifier = Modifier.size(22.dp),
         tint: Color = LocalContentColor.current,
     ) {
-        Canvas(
-            modifier = modifier.graphicsLayer {
-                compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
-            },
-        ) {
+        Canvas(modifier = modifier) {
             val w = size.width
             val h = size.height
-            val sw = minOf(w, h) * 0.088f
+            val sw = minOf(w, h) * 0.082f
             val house = Path().apply {
-                moveTo(w * 0.16f, h * 0.45f)
-                quadraticTo(w * 0.16f, h * 0.39f, w * 0.21f, h * 0.35f)
-                lineTo(w * 0.44f, h * 0.17f)
-                quadraticTo(w * 0.50f, h * 0.125f, w * 0.56f, h * 0.17f)
-                lineTo(w * 0.79f, h * 0.35f)
-                quadraticTo(w * 0.84f, h * 0.39f, w * 0.84f, h * 0.45f)
-                lineTo(w * 0.84f, h * 0.74f)
-                quadraticTo(w * 0.84f, h * 0.85f, w * 0.73f, h * 0.85f)
-                lineTo(w * 0.27f, h * 0.85f)
-                quadraticTo(w * 0.16f, h * 0.85f, w * 0.16f, h * 0.74f)
+                moveTo(w * 0.15f, h * 0.45f)
+                quadraticTo(w * 0.15f, h * 0.39f, w * 0.21f, h * 0.34f)
+                lineTo(w * 0.44f, h * 0.165f)
+                quadraticTo(w * 0.50f, h * 0.12f, w * 0.56f, h * 0.165f)
+                lineTo(w * 0.79f, h * 0.34f)
+                quadraticTo(w * 0.85f, h * 0.39f, w * 0.85f, h * 0.45f)
+                lineTo(w * 0.85f, h * 0.72f)
+                quadraticTo(w * 0.85f, h * 0.86f, w * 0.71f, h * 0.86f)
+                lineTo(w * 0.29f, h * 0.86f)
+                quadraticTo(w * 0.15f, h * 0.86f, w * 0.15f, h * 0.72f)
                 close()
             }
             if (filled) {
-                drawPath(path = house, color = tint)
-                drawRoundRect(
-                    color = Color.Transparent,
-                    topLeft = Offset(w * 0.415f, h * 0.57f),
-                    size = Size(w * 0.17f, h * 0.19f),
-                    cornerRadius = CornerRadius(w * 0.085f, w * 0.085f),
-                    blendMode = androidx.compose.ui.graphics.BlendMode.Clear,
-                )
+                val door = Path().apply {
+                    addRoundRect(
+                        androidx.compose.ui.geometry.RoundRect(
+                            left = w * 0.405f,
+                            top = h * 0.56f,
+                            right = w * 0.595f,
+                            bottom = h * 0.88f,
+                            topLeftCornerRadius = CornerRadius(w * 0.095f, w * 0.095f),
+                            topRightCornerRadius = CornerRadius(w * 0.095f, w * 0.095f),
+                            bottomLeftCornerRadius = CornerRadius.Zero,
+                            bottomRightCornerRadius = CornerRadius.Zero,
+                        )
+                    )
+                }
+                val combined = Path().apply {
+                    op(house, door, PathOperation.Difference)
+                }
+                drawPath(path = combined, color = tint)
             } else {
                 drawPath(
                     path = house,
                     color = tint,
                     style = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round),
                 )
-                drawLine(
+                val doorArch = Path().apply {
+                    moveTo(w * 0.415f, h * 0.855f)
+                    lineTo(w * 0.415f, h * 0.65f)
+                    quadraticTo(w * 0.415f, h * 0.565f, w * 0.50f, h * 0.565f)
+                    quadraticTo(w * 0.585f, h * 0.565f, w * 0.585f, h * 0.65f)
+                    lineTo(w * 0.585f, h * 0.855f)
+                }
+                drawPath(
+                    path = doorArch,
                     color = tint,
-                    start = Offset(w * 0.42f, h * 0.67f),
-                    end = Offset(w * 0.58f, h * 0.67f),
-                    strokeWidth = sw,
-                    cap = StrokeCap.Round,
+                    style = Stroke(width = sw * 0.92f, cap = StrokeCap.Round, join = StrokeJoin.Round),
                 )
             }
         }
     }
 
     /**
-     * Softly-rounded Oxytocin Library dock icon (layered vinyl sleeves / rounded music stacks).
+     * Softly-rounded Oxytocin Library dock icon (layered rounded vinyl sleeves with true vector
+     * compound cutout — zero BlendMode.Clear holes over glass/blur backgrounds).
      */
     @Composable
     fun DockLibrary(
@@ -449,79 +464,79 @@ object OxytocinIcons {
         modifier: Modifier = Modifier.size(22.dp),
         tint: Color = LocalContentColor.current,
     ) {
-        Canvas(
-            modifier = modifier.graphicsLayer {
-                compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
-            },
-        ) {
+        Canvas(modifier = modifier) {
             val w = size.width
             val h = size.height
-            val sw = minOf(w, h) * 0.085f
+            val sw = minOf(w, h) * 0.082f
             val frontRect = androidx.compose.ui.geometry.RoundRect(
-                rect = Rect(w * 0.14f, h * 0.28f, w * 0.74f, h * 0.86f),
-                cornerRadius = CornerRadius(w * 0.14f, w * 0.14f),
+                left = w * 0.14f,
+                top = h * 0.27f,
+                right = w * 0.75f,
+                bottom = h * 0.86f,
+                cornerRadius = CornerRadius(w * 0.145f, w * 0.145f),
             )
-            // Back peeking sleeve curve
+            // Harmonious peeking back sleeve curve
             val backPath = Path().apply {
-                moveTo(w * 0.30f, h * 0.20f)
-                lineTo(w * 0.72f, h * 0.20f)
-                cubicTo(w * 0.82f, h * 0.20f, w * 0.86f, h * 0.24f, w * 0.86f, h * 0.34f)
+                moveTo(w * 0.28f, h * 0.17f)
+                lineTo(w * 0.72f, h * 0.17f)
+                cubicTo(w * 0.82f, h * 0.17f, w * 0.86f, h * 0.21f, w * 0.86f, h * 0.31f)
                 lineTo(w * 0.86f, h * 0.72f)
             }
             drawPath(
                 path = backPath,
-                color = tint.copy(alpha = if (filled) tint.alpha * 0.62f else tint.alpha * 0.75f),
+                color = tint.copy(alpha = if (filled) tint.alpha * 0.72f else tint.alpha * 0.76f),
                 style = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round),
             )
             val frontPath = Path().apply { addRoundRect(frontRect) }
             if (filled) {
-                drawPath(path = frontPath, color = tint)
-                // Clean cutout musical note dot + stem
-                drawCircle(
-                    color = Color.Transparent,
-                    radius = w * 0.08f,
-                    center = Offset(w * 0.39f, h * 0.66f),
-                    blendMode = androidx.compose.ui.graphics.BlendMode.Clear,
-                )
-                drawLine(
-                    color = Color.Transparent,
-                    start = Offset(w * 0.46f, h * 0.65f),
-                    end = Offset(w * 0.46f, h * 0.45f),
-                    strokeWidth = sw * 0.92f,
-                    cap = StrokeCap.Round,
-                    blendMode = androidx.compose.ui.graphics.BlendMode.Clear,
-                )
-                drawLine(
-                    color = Color.Transparent,
-                    start = Offset(w * 0.46f, h * 0.45f),
-                    end = Offset(w * 0.56f, h * 0.48f),
-                    strokeWidth = sw * 0.92f,
-                    cap = StrokeCap.Round,
-                    blendMode = androidx.compose.ui.graphics.BlendMode.Clear,
-                )
+                // Subtract clean centered notehead + vertical bar + angled flag using PathOperation.Difference
+                val noteCut = Path().apply {
+                    addOval(Rect(w * 0.305f, h * 0.595f, w * 0.455f, h * 0.735f))
+                    addRoundRect(
+                        androidx.compose.ui.geometry.RoundRect(
+                            left = w * 0.425f,
+                            top = h * 0.42f,
+                            right = w * 0.495f,
+                            bottom = h * 0.68f,
+                            cornerRadius = CornerRadius(w * 0.035f, w * 0.035f),
+                        )
+                    )
+                    addPath(
+                        Path().apply {
+                            moveTo(w * 0.435f, h * 0.425f)
+                            lineTo(w * 0.575f, h * 0.465f)
+                            quadraticTo(w * 0.605f, h * 0.475f, w * 0.59f, h * 0.51f)
+                            quadraticTo(w * 0.58f, h * 0.535f, w * 0.55f, h * 0.525f)
+                            lineTo(w * 0.435f, h * 0.495f)
+                            close()
+                        }
+                    )
+                }
+                val combined = Path().apply { op(frontPath, noteCut, PathOperation.Difference) }
+                drawPath(path = combined, color = tint)
             } else {
                 drawPath(
                     path = frontPath,
                     color = tint,
                     style = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round),
                 )
-                drawCircle(
+                drawOval(
                     color = tint,
-                    radius = w * 0.068f,
-                    center = Offset(w * 0.39f, h * 0.66f),
+                    topLeft = Offset(w * 0.315f, h * 0.60f),
+                    size = Size(w * 0.14f, h * 0.13f),
                 )
                 drawLine(
                     color = tint,
-                    start = Offset(w * 0.45f, h * 0.65f),
-                    end = Offset(w * 0.45f, h * 0.46f),
-                    strokeWidth = sw * 0.85f,
+                    start = Offset(w * 0.438f, h * 0.66f),
+                    end = Offset(w * 0.438f, h * 0.45f),
+                    strokeWidth = sw * 0.86f,
                     cap = StrokeCap.Round,
                 )
                 drawLine(
                     color = tint,
-                    start = Offset(w * 0.45f, h * 0.46f),
-                    end = Offset(w * 0.55f, h * 0.49f),
-                    strokeWidth = sw * 0.85f,
+                    start = Offset(w * 0.438f, h * 0.45f),
+                    end = Offset(w * 0.56f, h * 0.485f),
+                    strokeWidth = sw * 0.86f,
                     cap = StrokeCap.Round,
                 )
             }
@@ -529,7 +544,7 @@ object OxytocinIcons {
     }
 
     /**
-     * Softly-rounded Oxytocin Search dock icon (sculpted lens + detached rounded handle).
+     * Softly-rounded Oxytocin Search dock icon (sculpted lens + rounded handle).
      */
     @Composable
     fun DockSearch(
@@ -540,11 +555,12 @@ object OxytocinIcons {
         Canvas(modifier = modifier) {
             val w = size.width
             val h = size.height
-            val sw = minOf(w, h) * (if (filled) 0.115f else 0.095f)
-            val center = Offset(w * 0.44f, h * 0.44f)
-            val radius = w * 0.27f
+            val sw = minOf(w, h) * (if (filled) 0.108f else 0.084f)
+            val center = Offset(w * 0.445f, h * 0.445f)
+            val radius = w * 0.275f
             if (filled) {
-                drawCircle(color = tint.copy(alpha = tint.alpha * 0.18f), radius = radius, center = center)
+                drawCircle(color = tint.copy(alpha = tint.alpha * 0.16f), radius = radius, center = center)
+                drawCircle(color = tint.copy(alpha = tint.alpha * 0.22f), radius = radius * 0.56f, center = center, style = Stroke(width = sw * 0.45f))
             }
             drawCircle(
                 color = tint,
@@ -555,7 +571,7 @@ object OxytocinIcons {
             drawLine(
                 color = tint,
                 start = Offset(w * 0.66f, h * 0.66f),
-                end = Offset(w * 0.83f, h * 0.83f),
+                end = Offset(w * 0.84f, h * 0.84f),
                 strokeWidth = sw,
                 cap = StrokeCap.Round,
             )

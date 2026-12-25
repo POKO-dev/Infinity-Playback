@@ -5,11 +5,14 @@
 
 package chromahub.rhythm.app.shared.presentation.infinity
 
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
@@ -27,12 +30,17 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
 
 enum class InfinityHapticKind {
     TICK,
@@ -156,44 +164,94 @@ fun Modifier.infinityPress(
 }
 
 /**
- * Unified app-wide glide/scale/fade motion matching Oxytocin's signature track transition.
+ * Unified app-wide physics-driven glide/scale/fade motion (replaces legacy full-width page pushes).
  */
 object OxytocinNavMotion {
-    private const val ENTER_MS = 240
-    private const val EXIT_MS = 150
-    private const val DELAY_MS = 40
+    private const val ENTER_MS = 260
+    private const val EXIT_MS = 165
+    private const val DELAY_MS = 28
 
     fun screenEnter(): EnterTransition =
         fadeIn(tween(ENTER_MS, delayMillis = DELAY_MS, easing = InfinityMotion.EasePhysical)) +
-            slideInVertically(tween(ENTER_MS + 20, delayMillis = DELAY_MS, easing = InfinityMotion.EasePhysical)) { h ->
-                (h * 0.045f).toInt()
+            slideInVertically(tween(ENTER_MS + 25, delayMillis = DELAY_MS, easing = InfinityMotion.EasePhysical)) { h ->
+                (h * 0.04f).toInt()
             } +
             scaleIn(
-                initialScale = 0.985f,
-                animationSpec = tween(ENTER_MS + 20, delayMillis = DELAY_MS, easing = InfinityMotion.EasePhysical),
+                initialScale = 0.978f,
+                animationSpec = tween(ENTER_MS + 25, delayMillis = DELAY_MS, easing = InfinityMotion.EasePhysical),
             )
 
     fun screenExit(): ExitTransition =
         fadeOut(tween(EXIT_MS, easing = InfinityMotion.EaseExit)) +
-            scaleOut(targetScale = 0.985f, animationSpec = tween(EXIT_MS, easing = InfinityMotion.EaseExit))
+            scaleOut(targetScale = 0.982f, animationSpec = tween(EXIT_MS, easing = InfinityMotion.EaseExit))
+
+    fun popEnter(): EnterTransition =
+        fadeIn(tween(220, easing = InfinityMotion.EasePhysical)) +
+            scaleIn(initialScale = 0.985f, animationSpec = tween(240, easing = InfinityMotion.EasePhysical))
+
+    fun popExit(): ExitTransition =
+        fadeOut(tween(155, easing = InfinityMotion.EaseExit)) +
+            slideOutVertically(tween(175, easing = InfinityMotion.EaseExit)) { h ->
+                (h * 0.035f).toInt()
+            } +
+            scaleOut(targetScale = 0.978f, animationSpec = tween(175, easing = InfinityMotion.EaseExit))
 
     fun horizontalEnter(fromLeft: Boolean): EnterTransition {
         val sign = if (fromLeft) -1 else 1
-        return fadeIn(tween(ENTER_MS, delayMillis = 35, easing = InfinityMotion.EasePhysical)) +
-            slideInHorizontally(tween(ENTER_MS + 20, delayMillis = 35, easing = InfinityMotion.EasePhysical)) { w ->
-                (w * 0.14f * sign).toInt()
+        return fadeIn(tween(ENTER_MS, delayMillis = DELAY_MS, easing = InfinityMotion.EasePhysical)) +
+            slideInHorizontally(tween(ENTER_MS + 30, delayMillis = DELAY_MS, easing = InfinityMotion.EasePhysical)) { w ->
+                (w * 0.07f * sign).toInt()
             } +
             scaleIn(
-                initialScale = 0.985f,
-                animationSpec = tween(ENTER_MS + 20, delayMillis = 35, easing = InfinityMotion.EasePhysical),
+                initialScale = 0.978f,
+                animationSpec = tween(ENTER_MS + 30, delayMillis = DELAY_MS, easing = InfinityMotion.EasePhysical),
             )
     }
 
     fun horizontalExit(toRight: Boolean): ExitTransition {
         val sign = if (toRight) 1 else -1
         return fadeOut(tween(EXIT_MS, easing = InfinityMotion.EaseExit)) +
-            slideOutHorizontally(tween(EXIT_MS + 10, easing = InfinityMotion.EaseExit)) { w ->
-                (w * 0.10f * sign).toInt()
-            }
+            slideOutHorizontally(tween(EXIT_MS + 15, easing = InfinityMotion.EaseExit)) { w ->
+                (w * 0.055f * sign).toInt()
+            } +
+            scaleOut(targetScale = 0.985f, animationSpec = tween(EXIT_MS, easing = InfinityMotion.EaseExit))
+    }
+}
+
+/**
+ * GPU-accelerated optical blur-reveal wrapper (RenderEffect blur 10dp -> 0dp + subtle scale settle
+ * on API 31+, crisp alpha settle on older APIs) so top-level tab switches (Home <-> Library <->
+ * Search <-> Settings) feel cohesive with Oxytocin's blur-animated typography.
+ */
+@Composable
+fun OxytocinScreenBlurReveal(
+    revealKey: Any,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val progress = remember { Animatable(1f) }
+    LaunchedEffect(revealKey) {
+        progress.snapTo(1f)
+        progress.animateTo(
+            targetValue = 0f,
+            animationSpec = tween(durationMillis = 240, easing = InfinityMotion.EasePhysical),
+        )
+    }
+    val p = progress.value
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                val s = 1f - p * 0.012f
+                scaleX = s
+                scaleY = s
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && p > 0.015f) {
+                    val px = (p * 10.dp.toPx()).coerceAtLeast(0.5f)
+                    renderEffect = RenderEffect.createBlurEffect(px, px, Shader.TileMode.CLAMP)
+                        .asComposeRenderEffect()
+                }
+            },
+    ) {
+        content()
     }
 }

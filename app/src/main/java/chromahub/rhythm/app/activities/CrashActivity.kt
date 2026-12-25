@@ -207,7 +207,7 @@ class CrashActivity : AppCompatActivity() {
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Image(
-                                        painter = painterResource(id = R.drawable.rhythm_splash_logo),
+                                        painter = painterResource(id = R.drawable.ic_launcher_foreground),
                                         contentDescription = stringResource(R.string.app_name),
                                         modifier = Modifier.size(48.dp)
                                     )
@@ -417,7 +417,7 @@ class CrashActivity : AppCompatActivity() {
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Image(
-                                        painter = painterResource(id = R.drawable.rhythm_splash_logo),
+                                        painter = painterResource(id = R.drawable.ic_launcher_foreground),
                                         contentDescription = stringResource(R.string.app_name),
                                         modifier = Modifier.size(80.dp)
                                     )

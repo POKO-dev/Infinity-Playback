@@ -851,7 +851,7 @@ fun OnboardingScreen(
                         modifier = Modifier.align(Alignment.CenterStart)
                     ) {
                         Image(
-                            painter = painterResource(id = R.drawable.rhythm_splash_logo),
+                            painter = painterResource(id = R.drawable.ic_launcher_foreground),
                             contentDescription = null,
                             modifier = Modifier.size(32.dp)
                         )
@@ -9893,7 +9893,7 @@ private fun AppModeChoiceHeader(
     Layout(
         content = {
             Image(
-                painter = painterResource(id = R.drawable.rhythm_splash_logo),
+                painter = painterResource(id = R.drawable.ic_launcher_foreground),
                 contentDescription = stringResource(R.string.app_name),
                 modifier = Modifier.size(logoSize)
             )

@@ -262,7 +262,7 @@ fun MediaScanLoader(
                         // .scale(breathingScale)
                 ) {
                     Image(
-                        painter = painterResource(id = R.drawable.rhythm_splash_logo),
+                        painter = painterResource(id = R.drawable.ic_launcher_foreground),
                         contentDescription = null,
                         modifier = Modifier.size(76.dp)
                     )

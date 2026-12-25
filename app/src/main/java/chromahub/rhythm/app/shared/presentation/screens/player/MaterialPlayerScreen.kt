@@ -2771,8 +2771,8 @@ private fun MaterialPlayerArtworkOrLyricsStage(
                                         AsyncImage(
                                             model = ImageRequest.Builder(context)
                                                 .data(displaySong.artworkUri)
-                                                .placeholder(R.drawable.rhythm_logo)
-                                                .error(R.drawable.rhythm_logo)
+                                                .placeholder(R.drawable.ic_launcher_foreground)
+                                                .error(R.drawable.ic_launcher_foreground)
                                                 .build(),
                                             contentDescription = stringResource(R.string.album_artwork_description, displaySong.title),
                                             contentScale = ContentScale.Crop,
@@ -2842,7 +2842,7 @@ private fun MaterialPlayerArtworkOrLyricsStage(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
-                                            painter = painterResource(id = R.drawable.rhythm_logo),
+                                            painter = painterResource(id = R.drawable.ic_launcher_foreground),
                                             contentDescription = stringResource(R.string.album_artwork_description, displaySong.title),
                                             tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
                                             modifier = Modifier.size(120.dp)
@@ -2867,7 +2867,7 @@ private fun MaterialPlayerArtworkOrLyricsStage(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    painter = painterResource(id = R.drawable.rhythm_logo),
+                                    painter = painterResource(id = R.drawable.ic_launcher_foreground),
                                     contentDescription = stringResource(R.string.cd_no_song_playing),
                                     tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
                                     modifier = Modifier.size(120.dp)

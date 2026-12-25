@@ -181,7 +181,7 @@ object LyricsShareCardRenderer {
 
     fun loadBrandLogo(context: Context): Bitmap? {
         return try {
-            val drawable = ContextCompat.getDrawable(context, R.drawable.rhythm_splash_logo) ?: return null
+            val drawable = ContextCompat.getDrawable(context, R.drawable.ic_launcher_foreground) ?: return null
             val size = 256
             val bitmap = createBitmap(size, size)
             val canvas = Canvas(bitmap)
