@@ -24,6 +24,7 @@ import coil.compose.AsyncImage
 import coil.compose.AsyncImagePainter
 import coil.request.CachePolicy
 import coil.request.ImageRequest
+import coil.size.Precision
 import chromahub.rhythm.app.shared.presentation.components.common.AlbumPlaceholder
 import chromahub.rhythm.app.shared.presentation.components.common.ArtistPlaceholder
 import chromahub.rhythm.app.shared.presentation.components.common.M3PlaceholderType
@@ -60,6 +61,7 @@ object M3ImageUtils {
         val imageRequest = remember(data, context) {
             ImageRequest.Builder(context)
                 .data(data)
+                .precision(Precision.INEXACT)
                 .crossfade(150)
                 .memoryCachePolicy(CachePolicy.ENABLED)
                 .diskCachePolicy(CachePolicy.ENABLED)

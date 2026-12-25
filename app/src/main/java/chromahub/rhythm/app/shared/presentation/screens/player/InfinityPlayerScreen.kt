@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -95,6 +96,8 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import chromahub.rhythm.app.R
 import chromahub.rhythm.app.features.local.presentation.viewmodel.MusicViewModel
+import chromahub.rhythm.app.infrastructure.audio.OxytocinAudioTelemetry
+import chromahub.rhythm.app.infrastructure.provider.RhythmAlbumArtProvider
 import chromahub.rhythm.app.infrastructure.service.MediaPlaybackService
 import chromahub.rhythm.app.network.CanvasArtwork
 import chromahub.rhythm.app.shared.data.model.AppSettings
@@ -130,6 +133,8 @@ import chromahub.rhythm.app.util.LyricsParser
 import chromahub.rhythm.app.util.M3ImageUtils
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import coil.size.Precision
+import coil.size.Size
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.Dispatchers
@@ -225,6 +230,8 @@ fun InfinityPlayerScreen(
     var showQuickActions by remember { mutableStateOf(false) }
     var showFullMenuOptions by remember { mutableStateOf(false) }
     var showInlineLyricsPeek by remember { mutableStateOf(false) }
+    var isCleanFullScreenMode by remember { mutableStateOf(false) }
+    var artLoadFailed by remember(song?.id) { mutableStateOf(false) }
     var swipeDismissDragY by remember { mutableFloatStateOf(0f) }
     var horizontalSwipeOffset by remember { mutableFloatStateOf(0f) }
     var trackSwitchDirection by remember { mutableIntStateOf(1) }
@@ -235,6 +242,27 @@ fun InfinityPlayerScreen(
     }
     LaunchedEffect(song?.id) {
         showInlineLyricsPeek = false
+        isCleanFullScreenMode = false
+        OxytocinAudioTelemetry.onTrackChanged(song?.id)
+    }
+
+    val highResArtworkUri = remember(song?.id, song?.path, song?.albumId, song?.artworkUri, artLoadFailed) {
+        val s = song ?: return@remember null
+        if (!artLoadFailed &&
+            !s.id.startsWith("streaming_") &&
+            !s.id.startsWith("ytm_") &&
+            !s.id.startsWith("saavn_") &&
+            !s.id.startsWith("piped_")
+        ) {
+            RhythmAlbumArtProvider.buildSongUri(
+                id = s.id,
+                path = s.path,
+                albumId = s.albumId.takeIf { it.isNotBlank() },
+                lossless = true,
+            )
+        } else {
+            s.artworkUri
+        }
     }
 
     val isFullScreenLiveCanvas = appleCanvasEnabled &&
@@ -301,9 +329,13 @@ fun InfinityPlayerScreen(
     val dismissFraction = (swipeDismissDragY / (swipeDismissThresholdPx * 2.2f)).coerceIn(0f, 1f)
     val dismissCornerRadius by animateDpAsState(
         targetValue = if (dismissFraction > 0.02f) (28.dp * dismissFraction + 8.dp) else 0.dp,
-        animationSpec = spring(stiffness = 500f),
+        animationSpec = spring(
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+            stiffness = 500f,
+        ),
         label = "np_dismiss_corner",
     )
+    val safeDismissCorner = dismissCornerRadius.coerceAtLeast(0.dp)
 
     CompositionLocalProvider(LocalInfinityHazeState provides playerHazeState) {
         Box(
@@ -321,7 +353,7 @@ fun InfinityPlayerScreen(
                         renderEffect = null
                     }
                 }
-                .clip(RoundedCornerShape(topStart = dismissCornerRadius, topEnd = dismissCornerRadius))
+                .clip(RoundedCornerShape(topStart = safeDismissCorner, topEnd = safeDismissCorner))
                 .background(animatedDeep)
                 .then(
                     if (swipeToDismissEnabled && !showQuickActions && !lyricsVisible) {
@@ -370,21 +402,33 @@ fun InfinityPlayerScreen(
                 )
             }
 
-            // === Layer 2: Artwork / Live Animated Cover (Portrait Full-Screen OR Seamless DstIn Upper 66%) ===
+            // === Layer 2: Artwork / Live Animated Cover (Portrait Full-Screen OR Uncropped 1:1 with Soft DstIn Dissolves) ===
             AnimatedVisibility(
                 visible = !lyricsVisible,
                 enter = fadeIn(InfinityMotion.baseTween()),
                 exit = fadeOut(InfinityMotion.fastTween()),
                 modifier = Modifier
+                    .align(Alignment.TopCenter)
                     .fillMaxWidth()
                     .then(
                         if (isFullScreenLiveCanvas) Modifier.fillMaxHeight()
-                        else Modifier.fillMaxHeight(0.66f)
+                        else Modifier.aspectRatio(1f)
                     ),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .then(
+                            if (isCleanFullScreenMode) {
+                                Modifier.clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                ) {
+                                    performInfinityHaptic(view, InfinityHapticKind.TICK)
+                                    isCleanFullScreenMode = false
+                                }
+                            } else Modifier
+                        )
                         .then(
                             if (gesturePlayerSwipeTracks) {
                                 Modifier.pointerInput(song?.id) {
@@ -425,10 +469,10 @@ fun InfinityPlayerScreen(
                             if (!isFullScreenLiveCanvas) {
                                 drawRect(
                                     brush = Brush.verticalGradient(
-                                        0.0f to Color.Black,
-                                        0.52f to Color.Black,
-                                        0.74f to Color.Black.copy(alpha = 0.56f),
-                                        0.90f to Color.Black.copy(alpha = 0.16f),
+                                        0.0f to Color.Black.copy(alpha = 0.88f),
+                                        0.08f to Color.Black,
+                                        0.68f to Color.Black,
+                                        0.86f to Color.Black.copy(alpha = 0.42f),
                                         1.0f to Color.Transparent,
                                     ),
                                     blendMode = BlendMode.DstIn,
@@ -446,9 +490,9 @@ fun InfinityPlayerScreen(
                             }
                         },
                 ) {
-                    // Animated modern track switch for static cover art
+                    // Animated modern track switch for static cover art (sharp original resolution, uncropped square)
                     AnimatedContent(
-                        targetState = song?.artworkUri to song?.title,
+                        targetState = highResArtworkUri to song?.title,
                         transitionSpec = {
                             val sign = if (trackSwitchDirection >= 0) 1 else -1
                             (fadeIn(tween(340, easing = InfinityMotion.EasePhysical)) +
@@ -469,10 +513,17 @@ fun InfinityPlayerScreen(
                             AsyncImage(
                                 model = ImageRequest.Builder(context)
                                     .data(artUri)
-                                    .crossfade(280)
+                                    .size(Size.ORIGINAL)
+                                    .precision(Precision.INEXACT)
+                                    .crossfade(260)
                                     .build(),
                                 contentDescription = artTitle,
-                                contentScale = ContentScale.Crop,
+                                contentScale = if (isFullScreenLiveCanvas) ContentScale.Crop else ContentScale.Fit,
+                                onError = {
+                                    if (!artLoadFailed && song?.artworkUri != null && artUri != song.artworkUri) {
+                                        artLoadFailed = true
+                                    }
+                                },
                                 modifier = Modifier.fillMaxSize(),
                             )
                         } else {
@@ -513,7 +564,28 @@ fun InfinityPlayerScreen(
                 }
             }
 
+            // Tap-anywhere restore overlay when Full-Screen Hide-UI mode is active
+            if (isCleanFullScreenMode && !lyricsVisible) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            performInfinityHaptic(view, InfinityHapticKind.TICK)
+                            isCleanFullScreenMode = false
+                        },
+                )
+            }
+
             // === Layer 3: Centered Immersive Controls & Chrome ===
+            AnimatedVisibility(
+                visible = !isCleanFullScreenMode || lyricsVisible,
+                enter = fadeIn(InfinityMotion.baseTween()),
+                exit = fadeOut(InfinityMotion.fastTween()),
+                modifier = Modifier.fillMaxSize(),
+            ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -572,6 +644,7 @@ fun InfinityPlayerScreen(
                         OxytocinGlassCircle(
                             size = 40.dp,
                             fillColor = Color.White.copy(alpha = 0.14f),
+                            useLiveBlur = true,
                             onClick = {
                                 showFullMenuOptions = false
                                 showQuickActions = true
@@ -585,6 +658,7 @@ fun InfinityPlayerScreen(
                         OxytocinGlassCircle(
                             size = 40.dp,
                             fillColor = Color.White.copy(alpha = 0.14f),
+                            useLiveBlur = true,
                             onClick = onToggleLyrics,
                         ) {
                             Icon(
@@ -626,6 +700,7 @@ fun InfinityPlayerScreen(
                         OxytocinGlassCircle(
                             size = 42.dp,
                             fillColor = topChromeFill,
+                            useLiveBlur = true,
                             onClick = onBack,
                         ) {
                             Icon(
@@ -639,6 +714,7 @@ fun InfinityPlayerScreen(
                         OxytocinGlassCircle(
                             size = 42.dp,
                             fillColor = topChromeFill,
+                            useLiveBlur = true,
                             onClick = {
                                 showFullMenuOptions = false
                                 showQuickActions = true
@@ -653,7 +729,7 @@ fun InfinityPlayerScreen(
 
                     Spacer(modifier = Modifier.weight(1f))
 
-                    // Optional inline 3-line lyrics strip revealed by pulling up the bottom Lyrics handle
+                    // Frameless inline 3-line lyrics dissolve in the lower ambient band (never blocks cover art!)
                     AnimatedVisibility(
                         visible = showInlineLyricsPeek,
                         enter = expandVertically(InfinityMotion.tactileSpring()) + fadeIn(InfinityMotion.fastTween()),
@@ -661,16 +737,23 @@ fun InfinityPlayerScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 24.dp)
-                            .padding(bottom = 14.dp),
+                            .padding(bottom = 12.dp),
                     ) {
-                        InfinitySurface(
-                            variant = InfinitySurfaceVariant.CARD,
-                            shape = RoundedCornerShape(22.dp),
-                            customTint = Color.Black.copy(alpha = 0.36f),
-                            borderWidth = 0.5.dp,
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
+                                .background(
+                                    Brush.verticalGradient(
+                                        0.0f to Color.Transparent,
+                                        0.28f to Color.Black.copy(alpha = 0.18f),
+                                        0.72f to Color.Black.copy(alpha = 0.18f),
+                                        1.0f to Color.Transparent,
+                                    )
+                                )
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                ) {
                                     performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
                                     showInlineLyricsPeek = false
                                     onToggleLyrics()
@@ -686,7 +769,7 @@ fun InfinityPlayerScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                                    .padding(horizontal = 12.dp, vertical = 12.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
@@ -694,7 +777,7 @@ fun InfinityPlayerScreen(
                                     Text(
                                         text = prevPeekLyric,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = Color.White.copy(alpha = 0.42f),
+                                        color = Color.White.copy(alpha = 0.44f),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         textAlign = TextAlign.Center,
@@ -704,7 +787,7 @@ fun InfinityPlayerScreen(
                                     text = activePeekLyric
                                         ?: if (lyrics?.hasLyrics() == true) "Listening for synced line…" else "Tap to add or load lyrics",
                                     style = MaterialTheme.typography.titleMedium.copy(
-                                        fontSize = 16.5.sp,
+                                        fontSize = 17.sp,
                                         fontWeight = FontWeight.Bold,
                                     ),
                                     color = Color.White,
@@ -714,7 +797,7 @@ fun InfinityPlayerScreen(
                                     Text(
                                         text = nextPeekLyric,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = Color.White.copy(alpha = 0.48f),
+                                        color = Color.White.copy(alpha = 0.50f),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         textAlign = TextAlign.Center,
@@ -724,7 +807,7 @@ fun InfinityPlayerScreen(
                         }
                     }
 
-                    // === CENTERED Track Title, Artist & Tidal/Dolby Quality Badge ===
+                    // === CENTERED Tidal-Style Quality Badge ABOVE Song Title & Artist ===
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -733,6 +816,51 @@ fun InfinityPlayerScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
+                        if (playerShowAudioQualityBadges && currentPlaybackQuality != null) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                modifier = Modifier.padding(bottom = 2.dp),
+                            ) {
+                                OxytocinAudioQualityBadge(
+                                    qualityInfo = currentPlaybackQuality,
+                                    onClick = {
+                                        performInfinityHaptic(view, InfinityHapticKind.TICK)
+                                        showSpatialStageSheet = true
+                                    },
+                                )
+                                if (isSpatialTrack) {
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(Color.White.copy(alpha = 0.14f), CircleShape)
+                                            .clickable {
+                                                performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
+                                                showSpatialStageSheet = true
+                                            }
+                                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = MaterialSymbolIcon("surround_sound", filled = true),
+                                            contentDescription = "3D Stage",
+                                            tint = Color.White.copy(alpha = 0.92f),
+                                            modifier = Modifier.size(13.dp),
+                                        )
+                                        Text(
+                                            text = "3D Stage",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                            ),
+                                            color = Color.White.copy(alpha = 0.92f),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         OxytocinBlurAnimatedText(
                             text = song?.title ?: stringResource(R.string.unknown_track),
                             style = MaterialTheme.typography.headlineSmall.copy(
@@ -774,51 +902,6 @@ fun InfinityPlayerScreen(
                                     onShowArtist()
                                 },
                         )
-
-                        if (playerShowAudioQualityBadges && currentPlaybackQuality != null) {
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                            ) {
-                                OxytocinAudioQualityBadge(
-                                    qualityInfo = currentPlaybackQuality,
-                                    onClick = {
-                                        performInfinityHaptic(view, InfinityHapticKind.TICK)
-                                        showSpatialStageSheet = true
-                                    },
-                                )
-                                if (isSpatialTrack) {
-                                    Row(
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .background(Color.White.copy(alpha = 0.14f), CircleShape)
-                                            .clickable {
-                                                performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
-                                                showSpatialStageSheet = true
-                                            }
-                                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = MaterialSymbolIcon("surround_sound", filled = true),
-                                            contentDescription = "3D Stage",
-                                            tint = Color.White.copy(alpha = 0.92f),
-                                            modifier = Modifier.size(13.dp),
-                                        )
-                                        Text(
-                                            text = "3D Stage",
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                            ),
-                                            color = Color.White.copy(alpha = 0.92f),
-                                        )
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
 
@@ -907,9 +990,10 @@ fun InfinityPlayerScreen(
 
                         val playCorner by animateDpAsState(
                             targetValue = if (isPlaying) 26.dp else 38.dp,
-                            animationSpec = spring(dampingRatio = 0.68f, stiffness = 420f),
+                            animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
                             label = "np_play_corner",
                         )
+                        val safePlayCorner = playCorner.coerceAtLeast(0.dp)
                         val playSrc = remember { MutableInteractionSource() }
                         val playPressed by playSrc.collectIsPressedAsState()
                         val playScale by animateFloatAsState(
@@ -925,8 +1009,8 @@ fun InfinityPlayerScreen(
                                     scaleX = playScale
                                     scaleY = playScale
                                 }
-                                .clip(RoundedCornerShape(playCorner))
-                                .background(playFill, RoundedCornerShape(playCorner))
+                                .clip(RoundedCornerShape(safePlayCorner))
+                                .background(playFill, RoundedCornerShape(safePlayCorner))
                                 .clickable(interactionSource = playSrc, indication = null) {
                                     performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
                                     onPlayPause()
@@ -1050,7 +1134,7 @@ fun InfinityPlayerScreen(
                             )
                         } else {
                             Icon(
-                                imageVector = RhythmIcons.Player.Lyrics,
+                                imageVector = MaterialSymbolIcon("lyrics", filled = true),
                                 contentDescription = null,
                                 tint = if (activePeekLyric != null) Color.White else Color.White.copy(alpha = 0.72f),
                                 modifier = Modifier.size(18.dp),
@@ -1069,6 +1153,7 @@ fun InfinityPlayerScreen(
                         )
                     }
                 }
+            }
             }
 
             // === Layer 4: 2-Tier 3-Bar Menu Sheet (Essentials first -> Expandable Full Options) ===
@@ -1159,6 +1244,41 @@ fun InfinityPlayerScreen(
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
+                        }
+
+                        // Quick Full-Screen (Hide UI) pill inside 3-bar menu
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                                .clickable {
+                                    performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
+                                    showQuickActions = false
+                                    isCleanFullScreenMode = true
+                                }
+                                .padding(horizontal = 14.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = MaterialSymbolIcon("fullscreen", filled = true),
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(19.dp),
+                            )
+                            Text(
+                                text = "Full-Screen · Hide UI",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "Tap cover to restore",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.54f),
+                            )
                         }
 
                         // Tier 1: Essentials (Like thumbs-up, Queue, FX/Speed, Output)
@@ -1464,6 +1584,7 @@ private fun OxytocinGlassCircle(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     fillColor: Color = Color.White.copy(alpha = 0.14f),
+    useLiveBlur: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val view = LocalView.current
@@ -1473,19 +1594,39 @@ private fun OxytocinGlassCircle(
         animationSpec = InfinityMotion.fastTween(),
         label = "oxy_glass_btn_bg",
     )
-    Box(
-        modifier = modifier
-            .size(size)
-            .infinityPress(src, pressedScale = 0.89f)
-            .clip(CircleShape)
-            .background(bg, CircleShape)
-            .clickable(interactionSource = src, indication = null) {
-                performInfinityHaptic(view, InfinityHapticKind.TICK)
-                onClick()
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        content()
+    if (useLiveBlur) {
+        InfinitySurface(
+            variant = InfinitySurfaceVariant.PILL,
+            shape = CircleShape,
+            customTint = bg,
+            borderWidth = 0.5.dp,
+            modifier = modifier
+                .size(size)
+                .infinityPress(src, pressedScale = 0.89f)
+                .clickable(interactionSource = src, indication = null) {
+                    performInfinityHaptic(view, InfinityHapticKind.TICK)
+                    onClick()
+                },
+        ) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                content()
+            }
+        }
+    } else {
+        Box(
+            modifier = modifier
+                .size(size)
+                .infinityPress(src, pressedScale = 0.89f)
+                .clip(CircleShape)
+                .background(bg, CircleShape)
+                .clickable(interactionSource = src, indication = null) {
+                    performInfinityHaptic(view, InfinityHapticKind.TICK)
+                    onClick()
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            content()
+        }
     }
 }
 

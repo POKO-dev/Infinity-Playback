@@ -383,7 +383,7 @@ fun RhythmAdaptiveModalSheet(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
     ),
-    shape: Shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    shape: Shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
     dialogShape: Shape = RoundedCornerShape(32.dp),
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
@@ -412,10 +412,18 @@ fun RhythmAdaptiveModalSheet(
     )
 
     val palette = InfinityTokens.palette()
-    val resolvedSheetColor = if (containerColor == MaterialTheme.colorScheme.surfaceContainer) {
-        palette.fallbackSheet
+    val resolvedSheetColor = when (containerColor) {
+        MaterialTheme.colorScheme.surfaceContainer,
+        MaterialTheme.colorScheme.surfaceContainerLow,
+        MaterialTheme.colorScheme.surfaceContainerHigh,
+        MaterialTheme.colorScheme.surfaceContainerLowest,
+        MaterialTheme.colorScheme.surface -> palette.fallbackSheet
+        else -> containerColor
+    }
+    val resolvedShape = if (shape == RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
+        RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
     } else {
-        containerColor
+        shape
     }
 
     if (isTablet && adaptiveType != SheetAdaptiveType.BOTTOM_SHEET_ONLY) {
@@ -506,11 +514,11 @@ fun RhythmAdaptiveModalSheet(
                 .widthIn(max = 640.dp)
                 .fillMaxWidth(),
             sheetState = sheetState,
-            shape = shape,
+            shape = resolvedShape,
             containerColor = resolvedSheetColor,
             contentColor = contentColor,
             tonalElevation = 0.dp,
-            scrimColor = scrimColor,
+            scrimColor = scrimColor.copy(alpha = 0.56f),
             dragHandle = {
                 Box(
                     modifier = Modifier

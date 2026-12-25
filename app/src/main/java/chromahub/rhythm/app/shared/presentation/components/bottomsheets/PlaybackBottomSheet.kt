@@ -216,20 +216,16 @@ fun PlaybackBottomSheet(
 
     val lazyListState = rememberLazyListState()
 
+    val palette = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette()
     RhythmAdaptiveModalSheet(
         adaptiveType = SheetAdaptiveType.WIDE_DIALOG,
         lazyListState = lazyListState,
         modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(),
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        dragHandle = { 
-            BottomSheetDefaults.DragHandle(
-                color = MaterialTheme.colorScheme.primary
-            )
-        },
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        contentColor = MaterialTheme.colorScheme.onBackground,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = palette.fallbackSheet,
+        contentColor = palette.foreground,
         tonalElevation = 0.dp
     ) {
         Column(
@@ -418,6 +414,7 @@ private fun PlaybackHeader(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val palette = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette()
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -428,23 +425,24 @@ private fun PlaybackHeader(
         Column {
             Text(
                 text = context.getString(R.string.bottomsheet_playback),
-                style = MaterialTheme.typography.displayMedium,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = palette.foreground
             )
             Box(
                 modifier = Modifier
                     .padding(top = 6.dp)
                     .background(
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        color = palette.fillCard,
                         shape = CircleShape
                     )
+                    .border(0.5.dp, palette.borderSubtle, CircleShape)
             ) {
                 Text(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     style = MaterialTheme.typography.labelLarge,
                     text = context.getString(R.string.audio_settings),
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = palette.mutedForeground
                 )
             }
         }
@@ -514,9 +512,9 @@ private fun VolumeAndDeviceCard(
         else -> "Audio device"
     }
 
-    val primaryVariant = MaterialTheme.colorScheme.onPrimaryContainer
-
     val palette = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette()
+    val primaryVariant = palette.foreground
+
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -728,14 +726,14 @@ private fun PlaybackSpeedAndPitchCard(
     ) {
         Material3SettingsGroup(
             title = context.getString(R.string.player_speed_and_pitch),
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard,
             items = listOf(
                 Material3SettingsItem(
                     icon = MaterialSymbolIcon("sync_alt", filled = true),
                     title = { Text(text = context.getString(R.string.player_sync_speed_pitch)) },
                     description = { Text(text = context.getString(R.string.player_sync_speed_pitch_desc)) },
                     trailingContent = {
-                        chromahub.rhythm.app.shared.presentation.screens.settings.TunerAnimatedSwitch(
+                        chromahub.rhythm.app.shared.presentation.infinity.InfinitySwitch(
                             checked = syncEnabled,
                             onCheckedChange = {
                                 onSyncChange(it)
@@ -1026,7 +1024,7 @@ private fun PlaybackQuickSettingsCard(
         Material3SettingsGroup(
             title = context.getString(R.string.playback_settings),
             items = quickSettingsItems,
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard
         )
     }
 }
@@ -1064,7 +1062,7 @@ private fun StreamingQualityCard(
                     }
                 )
             ),
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard
         )
     }
 }
@@ -1258,7 +1256,7 @@ private fun AnimatedAudioSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    chromahub.rhythm.app.shared.presentation.screens.settings.TunerAnimatedSwitch(
+    chromahub.rhythm.app.shared.presentation.infinity.InfinitySwitch(
         checked = checked,
         onCheckedChange = onCheckedChange,
         enabled = enabled,
@@ -1478,7 +1476,7 @@ private fun AudioEffectsCard(
                 context.getString(R.string.audio_effects)
             },
             items = audioEffectItems,
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard
         )
     }
 }
@@ -1490,6 +1488,7 @@ private fun QualitySelectionBottomSheet(
     onDismiss: () -> Unit,
     onSelect: (String) -> Unit
 ) {
+    val palette = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette()
     val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
     val scrollState = rememberScrollState()
 
@@ -1497,9 +1496,8 @@ private fun QualitySelectionBottomSheet(
         adaptiveType = SheetAdaptiveType.WIDE_DIALOG,
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.primary) },
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = palette.fallbackSheet,
         modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()
     ) {
         StandardBottomSheetHeader(
@@ -1523,12 +1521,16 @@ private fun QualitySelectionBottomSheet(
 
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = groupedBottomSheetItemShape(index, streamingQualityOptions.size),
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(
+                            width = if (isSelected) 1.dp else 0.5.dp,
+                            color = if (isSelected) palette.accent.copy(alpha = 0.45f) else palette.borderSubtle
+                        ),
                         colors = CardDefaults.cardColors(
                             containerColor = if (isSelected) {
-                                MaterialTheme.colorScheme.primaryContainer
+                                palette.accent.copy(alpha = 0.16f)
                             } else {
-                                MaterialTheme.colorScheme.surfaceContainerHigh
+                                palette.fillCard
                             }
                         ),
                         onClick = { onSelect(option.value) }

@@ -5,6 +5,7 @@
 
 package chromahub.rhythm.app.shared.presentation.components.bottomsheets
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -31,6 +32,7 @@ import chromahub.rhythm.app.infrastructure.audio.SignalPathReport
 import chromahub.rhythm.app.shared.presentation.components.common.MarqueeText
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.ui.theme.MusicDimensions
 
 /**
@@ -141,13 +143,15 @@ private fun SignalPathTile(
     passed: Boolean,
     shape: RoundedCornerShape
 ) {
-    val accent = if (passed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
-    val tileColor = lerp(MaterialTheme.colorScheme.surfaceContainer, accent, 0.12f)
+    val palette = InfinityTokens.palette()
+    val accent = if (passed) Color(0xFF4ADE80) else Color(0xFFFBBF24)
+    val tileColor = palette.fillCard
 
     Surface(
         modifier = Modifier.fillMaxWidth().clip(shape),
         shape = shape,
-        color = tileColor
+        color = tileColor,
+        border = BorderStroke(0.5.dp, palette.borderSubtle)
     ) {
         Box(
             modifier = Modifier
@@ -160,7 +164,7 @@ private fun SignalPathTile(
                     filled = true
                 ),
                 contentDescription = null,
-                tint = accent.copy(alpha = MusicDimensions.infoTileWatermarkAlpha),
+                tint = accent.copy(alpha = 0.14f),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .offset(
@@ -174,7 +178,7 @@ private fun SignalPathTile(
                 text = value,
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontSize = 18.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = palette.foreground,
                     fontWeight = FontWeight.Bold
                 ),
                 gradientEdgeColor = tileColor,

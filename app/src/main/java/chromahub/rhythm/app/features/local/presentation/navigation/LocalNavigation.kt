@@ -1854,26 +1854,14 @@ private fun LocalNavigationContent(
                         }
                         initialState.destination.route?.startsWith("library") == true &&
                             targetState.destination.route?.startsWith("home") == true -> {
-                            fadeOut(animationSpec = tween(300)) +
-                                slideOutHorizontally(
-                                    targetOffsetX = { if (swipeEdge == 0) it else -it },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                            chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.horizontalExit(toRight = true)
                         }
                         initialState.destination.route?.startsWith("home") == true &&
                             targetState.destination.route?.startsWith("library") == true -> {
-                            fadeOut(animationSpec = tween(300)) +
-                                slideOutHorizontally(
-                                    targetOffsetX = { if (swipeEdge == 0) it else -it },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                            chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.horizontalExit(toRight = false)
                         }
                         else -> {
-                            fadeOut(animationSpec = tween(300)) +
-                                slideOutVertically(
-                                    targetOffsetY = { it / 4 },
-                                    animationSpec = tween(350, easing = EaseInOutQuart)
-                                )
+                            chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.screenExit()
                         }
                     }
                 }
@@ -1883,17 +1871,11 @@ private fun LocalNavigationContent(
                     enterTransition = {
                         when {
                             initialState.destination.route?.startsWith("library") == true -> {
-                                // Horizontal slide animation when coming from Library
-                                fadeIn(animationSpec = tween(300)) +
-                                        slideInHorizontally(
-                                            initialOffsetX = { -it },
-                                            animationSpec = tween(350, easing = EaseInOutQuart)
-                                        )
+                                chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.horizontalEnter(fromLeft = true)
                             }
 
                             else -> {
-                                // Default animation for other sources
-                                fadeIn(animationSpec = tween(300))
+                                chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.screenEnter()
                             }
                         }
                     },
@@ -1903,17 +1885,11 @@ private fun LocalNavigationContent(
                                 ExitTransition.None
                             }
                             targetState.destination.route?.startsWith("library") == true -> {
-                                // Horizontal slide animation when going to Library
-                                fadeOut(animationSpec = tween(300)) +
-                                        slideOutHorizontally(
-                                            targetOffsetX = { -it },
-                                            animationSpec = tween(350, easing = EaseInOutQuart)
-                                        )
+                                chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.horizontalExit(toRight = false)
                             }
 
                             else -> {
-                                // Default animation for other destinations
-                                fadeOut(animationSpec = tween(300))
+                                chromahub.rhythm.app.shared.presentation.infinity.OxytocinNavMotion.screenExit()
                             }
                         }
                     },
@@ -3744,6 +3720,9 @@ private fun LocalNavigationContent(
                             }
                         },
                         onPlayPause = onPlayPause,
+                        onSettingsClick = {
+                            navController.navigate(Screen.Settings.route)
+                        },
                         onPlayerClick = {
                             navController.navigate(Screen.Player.route)
                         },
@@ -5264,12 +5243,18 @@ fun androidx.compose.animation.AnimatedVisibilityScope.SlideUpCornerWrapper(
 ) {
     val cornerRadius by transition.animateDp(
         label = "slideUpCornerRadius",
-        transitionSpec = { androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow) }
+        transitionSpec = {
+            androidx.compose.animation.core.spring(
+                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+                stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
+            )
+        }
     ) { state ->
         if (state == androidx.compose.animation.EnterExitState.Visible) 0.dp else 32.dp
     }
+    val safeCorner = cornerRadius.coerceAtLeast(0.dp)
     val palette = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette()
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius)
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = safeCorner, topEnd = safeCorner)
     
     androidx.compose.material3.Surface(
         modifier = modifier

@@ -17,6 +17,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -87,6 +88,7 @@ import chromahub.rhythm.app.shared.presentation.components.common.RhythmButtonTy
 import chromahub.rhythm.app.shared.presentation.components.common.RhythmButtonWeighted
 import chromahub.rhythm.app.shared.presentation.components.common.RhythmGroupedButton
 import chromahub.rhythm.app.shared.presentation.components.common.rememberExpressiveShapeFor
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.util.ImageUtils
 import chromahub.rhythm.app.util.HapticUtils
 import chromahub.rhythm.app.util.HapticType
@@ -131,20 +133,16 @@ fun AddToPlaylistBottomSheet(
         sheetState.expand()
     }
 
+    val palette = InfinityTokens.palette()
     RhythmAdaptiveModalSheet(
         adaptiveType = SheetAdaptiveType.AUTO_DIALOG,
         lazyListState = playlistListState,
         modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(),
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        dragHandle = { 
-            BottomSheetDefaults.DragHandle(
-                color = MaterialTheme.colorScheme.primary
-            )
-        },
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        contentColor = MaterialTheme.colorScheme.onBackground,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = palette.fallbackSheet,
+        contentColor = palette.foreground,
         tonalElevation = 0.dp
     ) {
         Column(
@@ -251,6 +249,7 @@ private fun AddToPlaylistHeader(
         fallbackShape = RoundedCornerShape(12.dp)
     )
 
+    val palette = InfinityTokens.palette()
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -258,9 +257,9 @@ private fun AddToPlaylistHeader(
     ) {
         Text(
             text = context.getString(R.string.add_to_playlists),
-            style = MaterialTheme.typography.displayMedium,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            color = palette.foreground
         )
 
         if (totalPlaylists > 0) {
@@ -268,13 +267,14 @@ private fun AddToPlaylistHeader(
             Text(
                 text = pluralStringResource(R.plurals.playlist_count_format, totalPlaylists, totalPlaylists),
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = palette.mutedForeground,
                 modifier = Modifier
                     .background(
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        color = palette.fillCard,
                         shape = CircleShape
                     )
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .border(0.5.dp, palette.borderSubtle, CircleShape)
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
             )
         }
 
@@ -361,6 +361,7 @@ private fun PlaylistCard(
         label = "cardScale"
     )
     
+    val palette = InfinityTokens.palette()
     Card(
         onClick = {
             HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
@@ -373,8 +374,9 @@ private fun PlaylistCard(
                 scaleY = scale
             },
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = palette.fillCard
         ),
+        border = BorderStroke(0.5.dp, palette.borderSubtle),
         shape = itemShape,
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
@@ -386,9 +388,9 @@ private fun PlaylistCard(
         ) {
             Surface(
                 modifier = Modifier.size(56.dp),
-                shape = playlistArtShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                shape = RoundedCornerShape(16.dp),
+                color = palette.foreground.copy(alpha = 0.08f),
+                contentColor = palette.foreground,
                 tonalElevation = 0.dp
             ) {
                 Box(
@@ -455,8 +457,8 @@ private fun PlaylistCard(
             Surface(
                 modifier = Modifier.size(36.dp),
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                color = palette.foreground.copy(alpha = 0.10f),
+                contentColor = palette.foreground,
                 tonalElevation = 0.dp
             ) {
                 Box(contentAlignment = Alignment.Center) {

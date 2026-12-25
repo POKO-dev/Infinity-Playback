@@ -60,6 +60,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -613,11 +614,9 @@ fun HomeScreen(
                 depth = 260.dp,
                 peakAlpha = 0.26f,
             )
-            // Open, calm Home — NO greeting text, NO top Edit/Settings buttons (both live in bottom footer!)
+            // Open, calm Home — full-bleed hero bleeds behind the status bar
             ModernScrollableContent(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding(),
+                modifier = Modifier.fillMaxSize(),
                 featuredContent = featuredContent,
                 albums = albums,
                 topArtists = topArtists,
@@ -1107,19 +1106,9 @@ private fun StreamingHomeBody(
                         Column {
                             ModernSectionTitle(
                                 title = if (isSyncing || isEffectivelyOffline) stringResource(R.string.streaming_downloaded_albums) else context.getString(R.string.home_new_releases),
-                                subtitle = if (isSyncing) {
-                                    stringResource(R.string.streaming_syncing_downloads_subtitle)
-                                } else {
-                                    context.getString(
-                                        R.string.streaming_home_widget_new_releases_subtitle,
-                                        serviceName.ifBlank { context.getString(R.string.streaming_not_selected) }
-                                    )
-                                },
+                                subtitle = null,
                                 onPlayAll = {
                                     playQueueFromMapped(effectiveAlbums.flatMap { it.songs }, 0, false)
-                                },
-                                onShufflePlay = {
-                                    onShuffleQueue(effectiveAlbums.flatMap { it.songs }.mapNotNull { streamingSongById[it.id] })
                                 }
                             )
                             Spacer(modifier = Modifier.height(20.dp))
@@ -1160,7 +1149,7 @@ private fun StreamingHomeBody(
                         Column {
                             ModernSectionTitle(
                                 title = context.getString(R.string.home_top_artists),
-                                subtitle = if (isSyncing) stringResource(R.string.streaming_syncing_downloads_subtitle) else context.getString(R.string.home_top_artists_subtitle),
+                                subtitle = null,
                                 viewAllAction = onViewAllArtists
                             )
                             Spacer(modifier = Modifier.height(16.dp))
@@ -1669,7 +1658,7 @@ private fun ModernScrollableContent(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(26.dp),
             contentPadding = PaddingValues(
-                top = 6.dp,
+                top = 0.dp,
                 bottom = 32.dp + LocalMiniPlayerPadding.current.calculateBottomPadding(),
             )
         ) {
@@ -1703,7 +1692,7 @@ private fun ModernScrollableContent(
                             Column {
                                 ModernSectionTitle(
                                     title = context.getString(R.string.home_artists),
-                                    subtitle = context.getString(R.string.home_explore_musicians),
+                                    subtitle = null,
                                     viewAllAction = onViewAllArtists
                                 )
                                 Spacer(modifier = Modifier.height(20.dp))
@@ -1722,7 +1711,7 @@ private fun ModernScrollableContent(
                         Column {
                             ModernSectionTitle(
                                 title = context.getString(R.string.home_new_releases),
-                                subtitle = context.getString(R.string.home_fresh_music),
+                                subtitle = null,
                                 onPlayAll = {
                                     coroutineScope.launch {
                                         val allNewReleaseSongs = newReleases.flatMap { album ->
@@ -1730,16 +1719,6 @@ private fun ModernScrollableContent(
                                         }
                                         if (allNewReleaseSongs.isNotEmpty()) {
                                             musicViewModel.playSongs(allNewReleaseSongs)
-                                        }
-                                    }
-                                },
-                                onShufflePlay = {
-                                    coroutineScope.launch {
-                                        val allNewReleaseSongs = newReleases.flatMap { album ->
-                                            musicViewModel.getMusicRepository().getSongsForAlbumLocal(album.id)
-                                        }
-                                        if (allNewReleaseSongs.isNotEmpty()) {
-                                            musicViewModel.playShuffled(allNewReleaseSongs)
                                         }
                                     }
                                 }
@@ -1785,15 +1764,10 @@ private fun ModernScrollableContent(
                         Column {
                             ModernSectionTitle(
                                 title = context.getString(R.string.home_recently_added),
-                                subtitle = context.getString(R.string.home_latest_additions),
+                                subtitle = null,
                                 onPlayAll = {
                                     if (recentlyAddedSongs.isNotEmpty()) {
                                         musicViewModel.playSongs(recentlyAddedSongs)
-                                    }
-                                },
-                                onShufflePlay = {
-                                    if (recentlyAddedSongs.isNotEmpty()) {
-                                        musicViewModel.playShuffled(recentlyAddedSongs)
                                     }
                                 }
                             )
@@ -1936,6 +1910,11 @@ private fun ModernScrollableContent(
                 }
             }
         } else {
+            if (!showDiscoverCarousel || currentFeaturedAlbums.isEmpty()) {
+                item(key = "home_status_bar_spacer") {
+                    Spacer(modifier = Modifier.statusBarsPadding())
+                }
+            }
             sectionOrder.forEach { sectionId ->
                 when (sectionId) {
                     "DISCOVER" -> {
@@ -1994,111 +1973,35 @@ private fun ModernScrollableContent(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    AnimatedVisibility(visible = !tutorialShown) {
+                    // Calm centered Edit Home pill (Settings now lives cleanly in Library's top-right)
+                    InfinitySurface(
+                        variant = InfinitySurfaceVariant.PILL,
+                        shape = CircleShape,
+                        borderWidth = 0.5.dp,
+                        modifier = Modifier
+                            .height(44.dp)
+                            .clickable {
+                                performInfinityHaptic(footerView, InfinityHapticKind.TICK)
+                                onEditSectionsClick()
+                            },
+                    ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(footerPalette.fillCard, RoundedCornerShape(18.dp))
-                                .border(BorderStroke(0.5.dp, footerPalette.borderSubtle), RoundedCornerShape(18.dp))
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            modifier = Modifier.padding(horizontal = 24.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Icon(
-                                imageVector = MaterialSymbolIcon("tips_and_updates", filled = true),
-                                contentDescription = null,
-                                tint = footerPalette.accent,
-                                modifier = Modifier.size(18.dp),
+                                imageVector = RhythmIcons.Edit,
+                                contentDescription = context.getString(R.string.cd_reorder_home_sections),
+                                tint = footerPalette.foreground,
+                                modifier = Modifier.size(16.dp),
                             )
                             Text(
-                                text = "Edit Layout and Settings live down here now so Home stays calm and immersive.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = footerPalette.foreground.copy(alpha = 0.88f),
-                                modifier = Modifier.weight(1f),
+                                text = "Edit Home",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = footerPalette.foreground,
                             )
-                            Text(
-                                text = "Got it",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = footerPalette.accent,
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .clickable {
-                                        performInfinityHaptic(footerView, InfinityHapticKind.CONFIRM)
-                                        appSettings.setHomeBottomNavTutorialShown(true)
-                                    }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        InfinitySurface(
-                            variant = InfinitySurfaceVariant.PILL,
-                            shape = CircleShape,
-                            borderWidth = 0.5.dp,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(46.dp)
-                                .clickable {
-                                    performInfinityHaptic(footerView, InfinityHapticKind.TICK)
-                                    onEditSectionsClick()
-                                },
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxSize(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    imageVector = RhythmIcons.Edit,
-                                    contentDescription = context.getString(R.string.cd_reorder_home_sections),
-                                    tint = footerPalette.foreground,
-                                    modifier = Modifier.size(17.dp),
-                                )
-                                Text(
-                                    text = "Edit Home",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = footerPalette.foreground,
-                                )
-                            }
-                        }
-
-                        InfinitySurface(
-                            variant = InfinitySurfaceVariant.PILL,
-                            shape = CircleShape,
-                            borderWidth = 0.5.dp,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(46.dp)
-                                .clickable {
-                                    performInfinityHaptic(footerView, InfinityHapticKind.TICK)
-                                    onSettingsClick()
-                                },
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxSize(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    imageVector = RhythmIcons.Settings,
-                                    contentDescription = context.getString(R.string.home_settings_cd),
-                                    tint = footerPalette.foreground,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Text(
-                                    text = "Settings",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = footerPalette.foreground,
-                                )
-                            }
                         }
                     }
                 }
@@ -2126,18 +2029,11 @@ private fun ModernRecentlyPlayedSection(
     Column {
         ModernSectionTitle(
             title = context.getString(R.string.home_recently_played),
-            subtitle = context.getString(R.string.home_recently_played_subtitle),
+            subtitle = null,
             onPlayAll = {
                 coroutineScope.launch {
                     if (recentlyPlayed.isNotEmpty()) {
                         musicViewModel.playSongs(recentlyPlayed)
-                    }
-                }
-            },
-            onShufflePlay = {
-                coroutineScope.launch {
-                    if (recentlyPlayed.isNotEmpty()) {
-                        musicViewModel.playShuffled(recentlyPlayed)
                     }
                 }
             }
@@ -2338,8 +2234,7 @@ private fun ModernSectionTitle(
     title: String,
     subtitle: String? = null,
     viewAllAction: (() -> Unit)? = null,
-    onPlayAll: (() -> Unit)? = null,
-    onShufflePlay: (() -> Unit)? = null
+    onPlayAll: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -2377,67 +2272,37 @@ private fun ModernSectionTitle(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (onPlayAll != null || onShufflePlay != null) {
+            if (onPlayAll != null) {
                 val palette = InfinityTokens.palette()
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                InfinitySurface(
+                    variant = InfinitySurfaceVariant.PILL,
+                    shape = CircleShape,
+                    customTint = palette.fillCard,
+                    borderWidth = 0.5.dp,
+                    modifier = Modifier
+                        .height(32.dp)
+                        .clickable {
+                            HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
+                            onPlayAll()
+                        },
                 ) {
-                    if (onPlayAll != null) {
-                        InfinitySurface(
-                            variant = InfinitySurfaceVariant.PILL,
-                            shape = CircleShape,
-                            customTint = palette.fillCard,
-                            borderWidth = 0.5.dp,
-                            modifier = Modifier
-                                .height(32.dp)
-                                .clickable {
-                                    HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
-                                    onPlayAll()
-                                },
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Icon(
-                                    imageVector = RhythmIcons.Play,
-                                    contentDescription = context.getString(R.string.action_play),
-                                    tint = palette.foreground,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                                Text(
-                                    text = context.getString(R.string.action_play),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = palette.foreground,
-                                )
-                            }
-                        }
-                    }
-                    if (onShufflePlay != null) {
-                        InfinitySurface(
-                            variant = InfinitySurfaceVariant.PILL,
-                            shape = CircleShape,
-                            customTint = palette.fillCard,
-                            borderWidth = 0.5.dp,
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clickable {
-                                    HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
-                                    onShufflePlay()
-                                },
-                        ) {
-                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = RhythmIcons.Shuffle,
-                                    contentDescription = context.getString(R.string.cd_shuffle),
-                                    tint = palette.foreground,
-                                    modifier = Modifier.size(15.dp),
-                                )
-                            }
-                        }
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = RhythmIcons.Play,
+                            contentDescription = context.getString(R.string.action_play),
+                            tint = palette.foreground,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = context.getString(R.string.action_play),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.foreground,
+                        )
                     }
                 }
             }
@@ -2705,21 +2570,19 @@ private fun ModernFeaturedSection(
         ) {
             HorizontalPager(
                 state = pagerState,
-                contentPadding = PaddingValues(horizontal = 18.dp),
-                pageSpacing = 12.dp,
+                contentPadding = PaddingValues(0.dp),
+                pageSpacing = 0.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(cardHeight),
+                    .height(cardHeight + 36.dp),
             ) { page ->
                 val album = albums[page]
-                val cardShape = RoundedCornerShape(28.dp)
-                val compactMeta = if (showYear && album.year > 0) album.year.toString() else ""
+                val metaSuffix = if (showYear && album.year > 0) " · ${album.year}" else ""
 
+                // Full-bleed edge-to-edge ambient hero dissolving softly into the living wash
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(cardShape)
-                        .background(palette.surfaceBase)
                         .clickable {
                             HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
                             onAlbumClick(album)
@@ -2728,7 +2591,23 @@ private fun ModernFeaturedSection(
                     M3ImageUtils.AlbumArt(
                         imageUrl = album.artworkUri,
                         albumName = album.title,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                            }
+                            .drawWithContent {
+                                drawContent()
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        0.0f to Color.Black,
+                                        0.62f to Color.Black,
+                                        0.86f to Color.Black.copy(alpha = 0.36f),
+                                        1.0f to Color.Transparent,
+                                    ),
+                                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                                )
+                            },
                         applyExpressiveShape = false,
                     )
 
@@ -2738,41 +2617,20 @@ private fun ModernFeaturedSection(
                                 .fillMaxSize()
                                 .background(
                                     Brush.verticalGradient(
-                                        0.0f to Color.Transparent,
-                                        0.40f to Color.Black.copy(alpha = 0.14f),
-                                        0.72f to Color.Black.copy(alpha = 0.62f),
-                                        1.0f to Color.Black.copy(alpha = 0.88f),
+                                        0.0f to Color.Black.copy(alpha = 0.24f),
+                                        0.38f to Color.Transparent,
+                                        0.72f to Color.Black.copy(alpha = 0.56f),
+                                        1.0f to Color.Transparent,
                                     )
                                 ),
                         )
-                    }
-
-                    if (compactMeta.isNotEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(14.dp)
-                                .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.42f))
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                        ) {
-                            Text(
-                                text = compactMeta,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = 0.4.sp,
-                                ),
-                                color = Color.White.copy(alpha = 0.92f),
-                                maxLines = 1,
-                            )
-                        }
                     }
 
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
                             .fillMaxWidth()
-                            .padding(20.dp),
+                            .padding(horizontal = 22.dp, vertical = 22.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -2788,11 +2646,14 @@ private fun ModernFeaturedSection(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            if (showArtistName) {
+                            if (showArtistName || metaSuffix.isNotEmpty()) {
                                 Text(
-                                    text = album.artist,
+                                    text = buildString {
+                                        if (showArtistName) append(album.artist)
+                                        append(metaSuffix)
+                                    }.trimStart(' ', '·'),
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = Color.White.copy(alpha = 0.80f),
+                                    color = Color.White.copy(alpha = 0.82f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -2873,7 +2734,7 @@ private fun ModernArtistsSection(
     Column {
         ModernSectionTitle(
             title = context.getString(R.string.home_top_artists),
-            subtitle = context.getString(R.string.home_top_artists_subtitle),
+            subtitle = null,
             viewAllAction = onViewAllArtists
         )
 
@@ -2947,43 +2808,32 @@ private fun ModernArtistCard(
         modifier = columnModifier,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        val resolvedArtUri = remember(artist.artworkUri, artist.id, artist.name, songs) {
+            artist.artworkUri
+                ?: artist.songs.firstOrNull { it.artworkUri != null }?.artworkUri
+                ?: songs.firstOrNull {
+                    it.artworkUri != null && it.artist.equals(artist.name, ignoreCase = true)
+                }?.artworkUri
+        }
+        val displayArtistName = artist.name.ifBlank { "Unknown Artist" }
+
         Box(modifier = Modifier.size(cardSize)) {
             M3ImageUtils.ArtistImage(
-                imageUrl = artist.artworkUri,
-                artistName = artist.name,
+                imageUrl = resolvedArtUri,
+                artistName = displayArtistName,
+                shape = CircleShape,
+                applyExpressiveShape = false,
                 modifier = Modifier.fillMaxSize()
             )
-
-            ExpressiveFilledIconButton(
-                onClick = {
-                    HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
-                    handleArtistPlayClick(artist)
-                    onClick()
-                },
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                ),
-                modifier = Modifier
-                    .size(40.dp)
-                    .align(Alignment.BottomEnd)
-                    .padding(4.dp)
-            ) {
-                Icon(
-                    imageVector = RhythmIcons.Play,
-                    contentDescription = context.getString(R.string.cd_play_artist, artist.name),
-                    modifier = Modifier.size(20.dp)
-                )
-            }
         }
 
         Spacer(modifier = Modifier.height(10.dp))
 
         Text(
-            text = artist.name,
+            text = displayArtistName,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
-            minLines = 2,
+            minLines = 1,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
@@ -3333,7 +3183,7 @@ private fun ModernRecommendedSection(
     ) {
         ModernSectionTitle(
             title = context.getString(R.string.home_recommended_title),
-            subtitle = context.getString(R.string.home_recommended_subtitle)
+            subtitle = null
         )
 
         Spacer(modifier = Modifier.height(20.dp))

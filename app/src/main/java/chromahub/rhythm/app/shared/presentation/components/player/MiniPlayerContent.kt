@@ -28,9 +28,10 @@ import androidx.compose.ui.unit.sp
 import chromahub.rhythm.app.R
 import chromahub.rhythm.app.shared.data.model.Song
 import chromahub.rhythm.app.shared.presentation.components.common.AutoScrollingTextOnDemand
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinBlurAnimatedText
 
 /**
- * Animated MiniPlayer metadata (Title, Artist, Duration) with elastic spring morph transitions.
+ * Animated MiniPlayer metadata (Title, Artist, Duration) using Oxytocin's crisp glide/blur switch.
  */
 @Composable
 fun MiniPlayerContent(
@@ -46,79 +47,68 @@ fun MiniPlayerContent(
     textColor: Color = MaterialTheme.colorScheme.onSurface,
     subtextColor: Color = MaterialTheme.colorScheme.onSurfaceVariant
 ) {
+    val dirInt = if (direction == TrackChangeDirection.BACKWARD) -1 else 1
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.Center
     ) {
-        AnimatedContent(
-            targetState = song,
-            transitionSpec = {
-                MiniPlayerMotion.createTrackTransition(direction, isExpressive)
-            },
-            label = "miniPlayerContentTransition"
-        ) { currentSong ->
-            if (currentSong != null) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    AutoScrollingTextOnDemand(
-                        text = currentSong.title,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = titleFontSize.sp,
-                            color = textColor
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                        gradientEdgeColor = if (isExpressive) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
-                        enabled = true,
-                        textAlign = TextAlign.Start,
-                        respectGlobalSetting = true
-                    )
+        if (song != null) {
+            OxytocinBlurAnimatedText(
+                text = song.title,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = titleFontSize.sp,
+                ),
+                color = textColor,
+                textAlign = TextAlign.Start,
+                direction = dirInt,
+                durationMs = 220,
+                modifier = Modifier.fillMaxWidth(),
+            )
 
-                    Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(1.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        AutoScrollingTextOnDemand(
-                            text = currentSong.artist,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = artistFontSize.sp,
-                                color = subtextColor
-                            ),
-                            modifier = if (showTime && currentSong.duration > 0) Modifier.weight(1f) else Modifier.fillMaxWidth(),
-                            gradientEdgeColor = if (isExpressive) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
-                            enabled = true,
-                            textAlign = TextAlign.Start,
-                            respectGlobalSetting = true
-                        )
-
-                        if (showTime && currentSong.duration > 0 && progress > 0f) {
-                            Spacer(modifier = Modifier.width(6.dp))
-                            val currentPos = (progress * currentSong.duration).toLong()
-                            Text(
-                                text = "${formatDuration(currentPos, useHoursFormat)} / ${formatDuration(currentSong.duration, useHoursFormat)}",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 10.sp,
-                                    color = subtextColor
-                                ),
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-            } else {
-                Text(
-                    text = stringResource(R.string.miniplayer_no_song),
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = titleFontSize.sp,
-                        color = textColor
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OxytocinBlurAnimatedText(
+                    text = song.artist,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = artistFontSize.sp,
                     ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = subtextColor,
+                    textAlign = TextAlign.Start,
+                    direction = dirInt,
+                    durationMs = 240,
+                    modifier = if (showTime && song.duration > 0) Modifier.weight(1f) else Modifier.fillMaxWidth(),
                 )
+
+                if (showTime && song.duration > 0 && progress > 0f) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    val currentPos = (progress * song.duration).toLong()
+                    Text(
+                        text = "${formatDuration(currentPos, useHoursFormat)} / ${formatDuration(song.duration, useHoursFormat)}",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            color = subtextColor
+                        ),
+                        maxLines = 1
+                    )
+                }
             }
+        } else {
+            Text(
+                text = stringResource(R.string.miniplayer_no_song),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = titleFontSize.sp,
+                    color = textColor
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

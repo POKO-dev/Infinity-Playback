@@ -23,6 +23,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -340,20 +341,16 @@ fun QueueBottomSheet(
 
     val lazyListState = rememberLazyListState()
 
+    val palette = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette()
     RhythmAdaptiveModalSheet(
         adaptiveType = SheetAdaptiveType.WIDE_DIALOG,
         lazyListState = lazyListState,
         modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(),
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        dragHandle = { 
-            BottomSheetDefaults.DragHandle(
-                color = MaterialTheme.colorScheme.primary
-            )
-        },
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        contentColor = MaterialTheme.colorScheme.onBackground,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = palette.fallbackSheet,
+        contentColor = palette.foreground,
         tonalElevation = 0.dp
     ) {
         Column(
@@ -537,7 +534,7 @@ fun QueueBottomSheet(
                     AdaptiveSheetScrollContainer(
                         lazyListState = lazyListState,
                         enableBlend = !hasPlayedSection,
-                        blendColor = MaterialTheme.colorScheme.surfaceContainer,
+                        blendColor = palette.fallbackSheet,
                         scrollBarPaddingEnd = 4.dp,
                         scrollBarPaddingTop = 8.dp,
                         scrollBarPaddingBottom = 8.dp,
@@ -659,6 +656,7 @@ private fun QueueHeader(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val palette = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette()
     
     Row(
         modifier = modifier
@@ -674,9 +672,9 @@ private fun QueueHeader(
             ) {
                 Text(
                     text = context.getString(R.string.bottomsheet_queue),
-                    style = MaterialTheme.typography.displayMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.foreground
                 )
             }
             
@@ -685,9 +683,10 @@ private fun QueueHeader(
                     modifier = Modifier
                         .padding(top = 6.dp)
                         .background(
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            color = palette.fillCard,
                             shape = CircleShape
                         )
+                        .border(0.5.dp, palette.borderSubtle, CircleShape)
                 ) {
                     Text(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -695,7 +694,7 @@ private fun QueueHeader(
                         text = if (queueSize == 1) "1 song" else "$queueSize songs",
                         overflow = TextOverflow.Ellipsis,
                         maxLines = 1,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = palette.mutedForeground
                     )
                 }
             }
@@ -725,13 +724,13 @@ private fun QueueHeader(
                     isLast = false,
                     expandSlotWhenSelected = false,
                     containerColor = if (isShuffleEnabled)
-                        MaterialTheme.colorScheme.primaryContainer
+                        palette.accent.copy(alpha = 0.22f)
                     else
-                        MaterialTheme.colorScheme.surfaceContainerHigh,
+                        palette.fillCard,
                     contentColor = if (isShuffleEnabled)
-                        MaterialTheme.colorScheme.onPrimaryContainer
+                        palette.accent
                     else
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                        palette.mutedForeground
                 )
 
                 val repeatEnabled = repeatMode != Player.REPEAT_MODE_OFF
@@ -755,13 +754,13 @@ private fun QueueHeader(
                     isLast = true,
                     expandSlotWhenSelected = false,
                     containerColor = if (repeatEnabled)
-                        MaterialTheme.colorScheme.primaryContainer
+                        palette.accent.copy(alpha = 0.22f)
                     else
-                        MaterialTheme.colorScheme.surfaceContainerHigh,
+                        palette.fillCard,
                     contentColor = if (repeatEnabled)
-                        MaterialTheme.colorScheme.onPrimaryContainer
+                        palette.accent
                     else
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                        palette.mutedForeground
                 )
             }
 
@@ -773,8 +772,8 @@ private fun QueueHeader(
                         clearAction()
                     },
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer
+                        containerColor = palette.danger.copy(alpha = 0.16f),
+                        contentColor = palette.danger
                     ),
                     modifier = Modifier.size(40.dp)
                 ) {
@@ -862,7 +861,7 @@ private fun NowPlayingCard(
                 Text(
                     text = context.getString(R.string.now_playing),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    color = palette.accent,
                     fontWeight = FontWeight.Bold
                 )
                 
@@ -872,7 +871,7 @@ private fun NowPlayingCard(
                     text = song.title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    color = palette.foreground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -880,7 +879,7 @@ private fun NowPlayingCard(
                 Text(
                     text = "${song.artist} • ${song.album}",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                    color = palette.mutedForeground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -890,7 +889,7 @@ private fun NowPlayingCard(
             Icon(
                 imageVector = RhythmIcons.MusicNote,
                 contentDescription = stringResource(R.string.content_desc_now_playing),
-                tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = pulseAlpha),
+                tint = palette.accent.copy(alpha = pulseAlpha),
                 modifier = Modifier.size(24.dp)
             )
         }
@@ -1284,6 +1283,7 @@ private fun QueueListRowContent(
 @Composable
 private fun QueueSectionHeader(label: QueueSectionLabel) {
     val context = LocalContext.current
+    val palette = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette()
     val text = when (label) {
         QueueSectionLabel.PLAYED -> context.getString(R.string.queue_section_played)
         QueueSectionLabel.UP_NEXT -> context.getString(R.string.bottomsheet_up_next)
@@ -1294,12 +1294,12 @@ private fun QueueSectionHeader(label: QueueSectionLabel) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .background(palette.fallbackSheet)
         ) {
             Text(
                 text = text.uppercase(),
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
+                color = palette.mutedForeground,
                 modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 8.dp)
             )
         }
@@ -1310,7 +1310,7 @@ private fun QueueSectionHeader(label: QueueSectionLabel) {
                 .background(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            MaterialTheme.colorScheme.surfaceContainer,
+                            palette.fallbackSheet,
                             Color.Transparent
                         )
                     )
@@ -1335,9 +1335,11 @@ private fun QueueSettingsInfo(
     ) {
         // Hide played songs info
         if (hidePlayedSongs && queueSize > 0) {
+            val palette = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette()
             Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.tertiaryContainer,
+                shape = RoundedCornerShape(16.dp),
+                color = palette.fillCard,
+                border = BorderStroke(0.5.dp, palette.borderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -1348,13 +1350,13 @@ private fun QueueSettingsInfo(
                     Icon(
                         imageVector = RhythmIcons.Warning,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                        tint = palette.accent,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
                         text = stringResource(R.string.queuebottomsheet_played_songs_are_hidden),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        color = palette.mutedForeground,
                         modifier = Modifier.weight(1f)
                     )
                 }

@@ -8,6 +8,8 @@ package chromahub.rhythm.app.shared.presentation.infinity
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.View
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
@@ -15,6 +17,14 @@ import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
@@ -142,5 +152,48 @@ fun Modifier.infinityPress(
     this.graphicsLayer {
         scaleX = scale
         scaleY = scale
+    }
+}
+
+/**
+ * Unified app-wide glide/scale/fade motion matching Oxytocin's signature track transition.
+ */
+object OxytocinNavMotion {
+    private const val ENTER_MS = 240
+    private const val EXIT_MS = 150
+    private const val DELAY_MS = 40
+
+    fun screenEnter(): EnterTransition =
+        fadeIn(tween(ENTER_MS, delayMillis = DELAY_MS, easing = InfinityMotion.EasePhysical)) +
+            slideInVertically(tween(ENTER_MS + 20, delayMillis = DELAY_MS, easing = InfinityMotion.EasePhysical)) { h ->
+                (h * 0.045f).toInt()
+            } +
+            scaleIn(
+                initialScale = 0.985f,
+                animationSpec = tween(ENTER_MS + 20, delayMillis = DELAY_MS, easing = InfinityMotion.EasePhysical),
+            )
+
+    fun screenExit(): ExitTransition =
+        fadeOut(tween(EXIT_MS, easing = InfinityMotion.EaseExit)) +
+            scaleOut(targetScale = 0.985f, animationSpec = tween(EXIT_MS, easing = InfinityMotion.EaseExit))
+
+    fun horizontalEnter(fromLeft: Boolean): EnterTransition {
+        val sign = if (fromLeft) -1 else 1
+        return fadeIn(tween(ENTER_MS, delayMillis = 35, easing = InfinityMotion.EasePhysical)) +
+            slideInHorizontally(tween(ENTER_MS + 20, delayMillis = 35, easing = InfinityMotion.EasePhysical)) { w ->
+                (w * 0.14f * sign).toInt()
+            } +
+            scaleIn(
+                initialScale = 0.985f,
+                animationSpec = tween(ENTER_MS + 20, delayMillis = 35, easing = InfinityMotion.EasePhysical),
+            )
+    }
+
+    fun horizontalExit(toRight: Boolean): ExitTransition {
+        val sign = if (toRight) 1 else -1
+        return fadeOut(tween(EXIT_MS, easing = InfinityMotion.EaseExit)) +
+            slideOutHorizontally(tween(EXIT_MS + 10, easing = InfinityMotion.EaseExit)) { w ->
+                (w * 0.10f * sign).toInt()
+            }
     }
 }

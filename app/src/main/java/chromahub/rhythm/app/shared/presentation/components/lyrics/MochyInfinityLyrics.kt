@@ -163,6 +163,13 @@ private fun cachedDecalBlur(radiusPx: Float): RenderEffect? {
         .also { BlurEffectCache[step] = it }
 }
 
+private fun needsSpaceAfter(word: EnhancedWord, nextWord: EnhancedWord?): Boolean {
+    if (nextWord == null || word.isPart) return false
+    if (word.text.endsWith(' ') || nextWord.text.startsWith(' ')) return false
+    val firstNext = nextWord.text.firstOrNull() ?: return false
+    return firstNext !in ",.!?;:)]}'\"…"
+}
+
 private fun smoothstep(edge: Float): Float {
     val t = edge.coerceIn(0f, 1f)
     return t * t * (3f - 2f * t)
@@ -250,7 +257,14 @@ fun MochyInfinityLyricsView(
                             add(MochyLyricEntry.Interlude(0L, firstStart, "gap_intro"))
                         }
                         enhancedLines.forEachIndexed { idx, line ->
-                            val plain = line.words.joinToString("") { it.text }.trim()
+                            val plain = buildString {
+                                line.words.forEachIndexed { wIdx, w ->
+                                    append(w.text)
+                                    if (needsSpaceAfter(w, line.words.getOrNull(wIdx + 1))) {
+                                        append(' ')
+                                    }
+                                }
+                            }.trim()
                             if (plain.isNotEmpty()) {
                                 add(MochyLyricEntry.WordLine(line, plain, "w_${idx}_${line.lineTimestamp}"))
                             }
@@ -356,9 +370,10 @@ fun MochyInfinityLyricsView(
         if (activeIndex == lastScrolledIndex) return@LaunchedEffect
         val viewportH = listState.layoutInfo.viewportSize.height
         val targetOffset = if (viewportH > 0) -(viewportH * 0.28f).roundToInt() else 0
+        val jumpedFar = lastScrolledIndex >= 0 && abs(activeIndex - lastScrolledIndex) > 6
         lastScrolledIndex = activeIndex
         runCatching {
-            if (abs(activeIndex - listState.firstVisibleItemIndex) > 8) {
+            if (jumpedFar || abs(activeIndex - listState.firstVisibleItemIndex) > 8) {
                 listState.scrollToItem(index = activeIndex, scrollOffset = targetOffset)
             } else {
                 listState.animateScrollToItem(index = activeIndex, scrollOffset = targetOffset)
@@ -429,7 +444,7 @@ fun MochyInfinityLyricsView(
             else -> {
                 LazyColumn(
                     state = listState,
-                    contentPadding = PaddingValues(top = 72.dp, bottom = 156.dp, start = 24.dp, end = 28.dp),
+                    contentPadding = PaddingValues(top = 72.dp, bottom = 156.dp, start = 18.dp, end = 18.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                     modifier = Modifier
                         .fillMaxSize()
@@ -536,16 +551,18 @@ fun MochyInfinityLyricsView(
                                             enabled = onLyricsSeek != null,
                                         ) {
                                             performInfinityHaptic(view, InfinityHapticKind.TICK)
+                                            userBrowsing = false
+                                            lastScrolledIndex = -2
                                             onLyricsSeek?.invoke(entry.timestampMs)
                                         }
-                                        .padding(vertical = 4.dp, horizontal = 4.dp),
+                                        .padding(vertical = 4.dp, horizontal = 10.dp),
                                     horizontalAlignment = horizontalAlign,
                                 ) {
                                     if (state == MochyLineState.ACTIVE) {
                                         val posMs = livePositionMs.longValue
                                         val annotated = remember(entry.enhanced, posMs) {
                                             buildAnnotatedString {
-                                                entry.enhanced.words.forEach { w ->
+                                                entry.enhanced.words.forEachIndexed { wIdx, w ->
                                                     val spanLen = (w.endtime - w.timestamp).coerceAtLeast(1L).toFloat()
                                                     val wordProgress = ((posMs - w.timestamp).toFloat() / spanLen).coerceIn(0f, 1f)
                                                     val wordAlpha = when {
@@ -568,6 +585,9 @@ fun MochyInfinityLyricsView(
                                                         ),
                                                     ) {
                                                         append(w.text)
+                                                    }
+                                                    if (needsSpaceAfter(w, entry.enhanced.words.getOrNull(wIdx + 1))) {
+                                                        append(" ")
                                                     }
                                                 }
                                             }
@@ -642,9 +662,11 @@ fun MochyInfinityLyricsView(
                                             enabled = onLyricsSeek != null,
                                         ) {
                                             performInfinityHaptic(view, InfinityHapticKind.TICK)
+                                            userBrowsing = false
+                                            lastScrolledIndex = -2
                                             onLyricsSeek?.invoke(entry.timestampMs)
                                         }
-                                        .padding(vertical = 4.dp, horizontal = 4.dp),
+                                        .padding(vertical = 4.dp, horizontal = 10.dp),
                                     horizontalAlignment = horizontalAlign,
                                 ) {
                                     Text(
@@ -701,7 +723,7 @@ fun MochyInfinityLyricsView(
                                     textAlign = textAlignment,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(vertical = 2.dp, horizontal = 4.dp),
+                                        .padding(vertical = 2.dp, horizontal = 10.dp),
                                 )
                             }
                         }

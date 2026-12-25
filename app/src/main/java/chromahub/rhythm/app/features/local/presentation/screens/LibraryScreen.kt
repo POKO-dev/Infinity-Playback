@@ -37,6 +37,12 @@ import java.io.File
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import chromahub.rhythm.app.infrastructure.network.AppleMusicCanvasProvider
+import chromahub.rhythm.app.infrastructure.provider.RhythmAlbumArtProvider
+import chromahub.rhythm.app.shared.presentation.infinity.OxytocinCatEmptyBadge
+import coil.size.Precision
+import coil.size.Size
 import android.app.Activity
 import android.content.pm.PackageManager
 import androidx.core.app.ActivityCompat
@@ -380,7 +386,8 @@ fun LibraryScreen(
     streamingDownloadingSongIds: Set<String> = emptySet(),
     onStreamingToggleDownload: ((Song) -> Unit)? = null,
     unifiedLibraryEnabled: Boolean = false,
-    streamingSongIds: Set<String> = emptySet()
+    streamingSongIds: Set<String> = emptySet(),
+    onSettingsClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val appSettings = remember { AppSettings.getInstance(context) }
@@ -1058,36 +1065,92 @@ fun LibraryScreen(
         topBar = {
             val libPalette = InfinityTokens.palette()
             val appleCanvasEnabled by appSettings.appleCanvasEnabled.collectAsState()
-            val headerCanvasUrl = remember(currentSong?.id, currentSong?.album, appleCanvasEnabled) {
-                if (!appleCanvasEnabled || currentSong == null) null
-                else runCatching {
+            val headerCanvasUrl by produceState<String?>(
+                initialValue = null,
+                currentSong?.id,
+                currentSong?.album,
+                appleCanvasEnabled,
+            ) {
+                value = null
+                val s = currentSong ?: return@produceState
+                if (!appleCanvasEnabled) return@produceState
+                val offline = runCatching {
                     chromahub.rhythm.app.infrastructure.offline.OfflineMediaDownloadManager
                         .getInstance(context)
                         .resolveLocalCanvasFile(
-                            artist = currentSong.artist,
-                            title = currentSong.title,
-                            album = currentSong.album,
-                            songId = currentSong.id,
+                            artist = s.artist,
+                            title = s.title,
+                            album = s.album,
+                            songId = s.id,
                         )?.toURI()?.toString()
                 }.getOrNull()
+                if (offline != null) {
+                    value = offline
+                    return@produceState
+                }
+                val live = runCatching {
+                    AppleMusicCanvasProvider.getBySongArtist(
+                        song = s.title,
+                        artist = s.artist,
+                        album = s.album.takeIf { it.isNotBlank() },
+                    )?.preferredAnimationUrl
+                }.getOrNull()
+                value = live
             }
-            // Non-repetitive sharp header artwork: show contrasting album/track cover (NEVER blur!)
-            val heroArtUri = remember(currentSong?.id, currentSong?.artworkUri, albums, filteredSongs) {
-                val songArt = currentSong?.artworkUri?.toString()
-                val matchingAlbumArt = albums.firstOrNull {
-                    it.title.equals(currentSong?.album, ignoreCase = true)
-                }?.artworkUri
+            // Non-repetitive sharp high-res header artwork: contrasting album/track cover (ZERO blur!)
+            val heroArtUri = remember(currentSong?.id, currentSong?.path, currentSong?.albumId, currentSong?.artworkUri, albums, filteredSongs) {
+                val s = currentSong
+                val songArt = s?.artworkUri?.toString()
+                val matchingAlbum = albums.firstOrNull {
+                    it.title.equals(s?.album, ignoreCase = true)
+                }
+                val matchingAlbumArt = matchingAlbum?.artworkUri
+                val isLocal = s != null && !s.id.startsWith("streaming_") && !s.id.startsWith("ytm_") &&
+                    !s.id.startsWith("saavn_") && !s.id.startsWith("piped_")
                 when {
-                    matchingAlbumArt != null && matchingAlbumArt.toString() != songArt -> matchingAlbumArt
-                    songArt != null -> {
-                        val altAlbum = albums.firstOrNull { it.artworkUri != null && it.artworkUri.toString() != songArt }?.artworkUri
-                        val firstRowArt = filteredSongs.firstOrNull()?.artworkUri?.toString()
-                        if (songArt == firstRowArt && altAlbum != null) altAlbum else currentSong.artworkUri
+                    matchingAlbum != null && matchingAlbumArt != null && matchingAlbumArt.toString() != songArt -> {
+                        if (!matchingAlbum.id.startsWith("streaming_") && !matchingAlbum.id.startsWith("ytm_")) {
+                            RhythmAlbumArtProvider.buildAlbumUri(matchingAlbum.id, lossless = true)
+                        } else matchingAlbumArt
                     }
+                    s != null && isLocal -> {
+                        val altAlbum = albums.firstOrNull { it.artworkUri != null && it.artworkUri.toString() != songArt }
+                        val firstRowArt = filteredSongs.firstOrNull()?.artworkUri?.toString()
+                        if (songArt == firstRowArt && altAlbum != null) {
+                            if (!altAlbum.id.startsWith("streaming_") && !altAlbum.id.startsWith("ytm_")) {
+                                RhythmAlbumArtProvider.buildAlbumUri(altAlbum.id, lossless = true)
+                            } else altAlbum.artworkUri
+                        } else {
+                            RhythmAlbumArtProvider.buildSongUri(
+                                id = s.id,
+                                path = s.path,
+                                albumId = s.albumId.takeIf { it.isNotBlank() },
+                                lossless = true,
+                            )
+                        }
+                    }
+                    songArt != null -> s.artworkUri
                     else -> albums.firstOrNull { it.artworkUri != null }?.artworkUri
                         ?: filteredSongs.firstOrNull()?.artworkUri
                 }
             }
+            val headerTabId = visibleTabIds.getOrNull(selectedTabIndex)
+            val isHeaderCollapsed by remember(headerTabId, albumViewType, playlistViewType) {
+                derivedStateOf {
+                    when (headerTabId) {
+                        "SONGS" -> songsListState.firstVisibleItemIndex > 0 || songsListState.firstVisibleItemScrollOffset > 36
+                        "LIKED" -> likedSongsListState.firstVisibleItemIndex > 0 || likedSongsListState.firstVisibleItemScrollOffset > 36
+                        "ALBUMS" -> (if (albumViewType == AlbumViewType.GRID) albumsGridState.firstVisibleItemIndex else albumsListState.firstVisibleItemIndex) > 0
+                        "PLAYLISTS" -> (if (playlistViewType == PlaylistViewType.GRID) playlistsGridState.firstVisibleItemIndex else playlistsListState.firstVisibleItemIndex) > 0
+                        else -> false
+                    }
+                }
+            }
+            val collapsedFraction by animateFloatAsState(
+                targetValue = if (isHeaderCollapsed) 1f else 0f,
+                animationSpec = tween(220),
+                label = "oxytocin_lib_header_collapse",
+            )
             Box(modifier = Modifier.fillMaxWidth()) {
                 if (headerCanvasUrl != null) {
                     chromahub.rhythm.app.shared.presentation.components.player.CanvasArtworkPlayer(
@@ -1097,20 +1160,22 @@ fun LibraryScreen(
                         alwaysPlay = true,
                         modifier = Modifier
                             .matchParentSize()
-                            .graphicsLayer { alpha = if (libPalette.isDark) 0.56f else 0.34f },
+                            .graphicsLayer { alpha = if (libPalette.isDark) 0.58f else 0.36f },
                     )
                 } else if (heroArtUri != null) {
                     AsyncImage(
                         model = ImageRequest.Builder(context)
                             .data(heroArtUri)
-                            .crossfade(350)
+                            .size(Size.ORIGINAL)
+                            .precision(Precision.INEXACT)
+                            .crossfade(320)
                             .build(),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .matchParentSize()
                             .graphicsLayer {
-                                alpha = if (libPalette.isDark) 0.50f else 0.28f
+                                alpha = if (libPalette.isDark) 0.52f else 0.30f
                             },
                     )
                 }
@@ -1120,64 +1185,95 @@ fun LibraryScreen(
                             .matchParentSize()
                             .background(
                                 Brush.verticalGradient(
-                                    0f to libPalette.background.copy(alpha = 0.20f),
-                                    0.55f to libPalette.background.copy(alpha = 0.68f),
+                                    0f to libPalette.background.copy(alpha = 0.22f),
+                                    0.58f to libPalette.background.copy(alpha = 0.68f),
                                     1f to libPalette.background,
                                 )
                             ),
                     )
                 }
                 Column(
-                    modifier = Modifier.onGloballyPositioned { coordinates ->
-                        if (scrollBehavior.state.heightOffset == 0f || expandedHeaderHeight == 0) {
-                            expandedHeaderHeight = coordinates.size.height - scrollBehavior.state.heightOffset.toInt()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .onGloballyPositioned { coordinates ->
+                            expandedHeaderHeight = coordinates.size.height
                         }
-                    }
+                        .padding(
+                            start = 20.dp,
+                            end = 16.dp,
+                            top = (14f - 6f * collapsedFraction).dp,
+                            bottom = (10f - 4f * collapsedFraction).dp,
+                        ),
                 ) {
-                    Spacer(modifier = Modifier.height(5.dp))
-                
-                LargeTopAppBar(
-                navigationIcon = { },
-                title = {
-                    val collapsedFraction = scrollBehavior.state.collapsedFraction
-                    val fontSize = (24 + (32 - 24) * (1 - collapsedFraction)).sp
-
-                    Column(modifier = Modifier.padding(start = 14.dp)) {
-                        Text(
-                            text = if (isStreamingMode && streamingServiceConnected && streamingServiceName.isNotBlank()) {
-                                "$streamingServiceName ${context.getString(R.string.library_title)}"
-                            } else {
-                                context.getString(R.string.library_title)
-                            },
-                            style = MaterialTheme.typography.headlineLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = fontSize
-                            ),
-                        )
-                        if (collapsedFraction < 0.45f && filteredSongs.isNotEmpty() && visibleTabIds.getOrNull(selectedTabIndex) == "SONGS") {
-                            val totalMin = remember(filteredSongs) {
-                                filteredSongs.sumOf { it.duration.coerceAtLeast(0L) } / 60_000L
-                            }
-                            val hrs = totalMin / 60L
-                            val mins = totalMin % 60L
-                            val durationLabel = if (hrs > 0L) "${hrs}h ${mins}m" else "${mins}m"
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            val titleSize = (32f - 8f * collapsedFraction).sp
                             Text(
-                                text = "${filteredSongs.size} songs  $durationLabel",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = InfinityTokens.palette().mutedForeground,
+                                text = if (isStreamingMode && streamingServiceConnected && streamingServiceName.isNotBlank()) {
+                                    "$streamingServiceName ${context.getString(R.string.library_title)}"
+                                } else {
+                                    context.getString(R.string.library_title)
+                                },
+                                style = MaterialTheme.typography.headlineLarge.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = titleSize,
+                                    letterSpacing = (-0.5).sp,
+                                ),
+                                color = libPalette.foreground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
+                            AnimatedVisibility(
+                                visible = collapsedFraction < 0.45f && filteredSongs.isNotEmpty() && headerTabId == "SONGS",
+                                enter = expandVertically() + fadeIn(),
+                                exit = shrinkVertically() + fadeOut(),
+                            ) {
+                                val totalMin = remember(filteredSongs) {
+                                    filteredSongs.sumOf { it.duration.coerceAtLeast(0L) } / 60_000L
+                                }
+                                val hrs = totalMin / 60L
+                                val mins = totalMin % 60L
+                                val durationLabel = if (hrs > 0L) "${hrs}h ${mins}m" else "${mins}m"
+                                Text(
+                                    text = "${filteredSongs.size} songs · $durationLabel",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = libPalette.mutedForeground,
+                                    modifier = Modifier.padding(top = 2.dp),
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(12.dp))
+
+                        // Frosted glass Settings button moved cleanly to top-right of Library
+                        InfinitySurface(
+                            variant = InfinitySurfaceVariant.PILL,
+                            shape = CircleShape,
+                            customTint = if (libPalette.isDark) Color.White.copy(alpha = 0.14f) else libPalette.fillCard,
+                            borderWidth = 0.5.dp,
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clickable {
+                                    HapticUtils.performHapticFeedback(context, haptics, HapticType.TICK)
+                                    onSettingsClick()
+                                },
+                        ) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = RhythmIcons.Settings,
+                                    contentDescription = context.getString(R.string.home_settings_cd),
+                                    tint = libPalette.foreground,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
                     }
-                },
-                actions = { },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = Color.Transparent
-                ),
-                scrollBehavior = scrollBehavior,
-                modifier = Modifier.padding(horizontal = 8.dp)
-            )
-            }
+                }
             }
         },
         bottomBar = {},
@@ -1319,10 +1415,13 @@ fun LibraryScreen(
                                 DropdownMenu(
                                     expanded = showSortMenu,
                                     onDismissRequest = { showSortMenu = false },
-                                    shape = RhythmSortMenuShape,
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                    shadowElevation = RhythmSortMenuElevation,
-                                    modifier = Modifier.widthIn(min = 250.dp).padding(8.dp),
+                                    shape = RoundedCornerShape(22.dp),
+                                    containerColor = libBarPalette.fallbackSheet,
+                                    shadowElevation = 0.dp,
+                                    modifier = Modifier
+                                        .widthIn(min = 250.dp)
+                                        .border(0.5.dp, libBarPalette.borderSubtle, RoundedCornerShape(22.dp))
+                                        .padding(8.dp),
                                 ) {
                                     val activeSortOrder = pendingSortOrder ?: sortOrder
                                     val currentKey = when (activeSortOrder) {
@@ -1377,10 +1476,13 @@ fun LibraryScreen(
                                 DropdownMenu(
                                     expanded = showPlaylistSortMenu,
                                     onDismissRequest = { showPlaylistSortMenu = false },
-                                    shape = RhythmSortMenuShape,
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                    shadowElevation = RhythmSortMenuElevation,
-                                    modifier = Modifier.widthIn(min = 250.dp).padding(8.dp),
+                                    shape = RoundedCornerShape(22.dp),
+                                    containerColor = libBarPalette.fallbackSheet,
+                                    shadowElevation = 0.dp,
+                                    modifier = Modifier
+                                        .widthIn(min = 250.dp)
+                                        .border(0.5.dp, libBarPalette.borderSubtle, RoundedCornerShape(22.dp))
+                                        .padding(8.dp),
                                 ) {
                                     val cKey = when (playlistSortOrder) {
                                         LibraryPlaylistSortOrder.NAME_ASC, LibraryPlaylistSortOrder.NAME_DESC -> "NAME"
@@ -1416,10 +1518,13 @@ fun LibraryScreen(
                                 DropdownMenu(
                                     expanded = showExplorerSortMenu,
                                     onDismissRequest = { showExplorerSortMenu = false },
-                                    shape = RhythmSortMenuShape,
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                    shadowElevation = RhythmSortMenuElevation,
-                                    modifier = Modifier.widthIn(min = 250.dp).padding(8.dp),
+                                    shape = RoundedCornerShape(22.dp),
+                                    containerColor = libBarPalette.fallbackSheet,
+                                    shadowElevation = 0.dp,
+                                    modifier = Modifier
+                                        .widthIn(min = 250.dp)
+                                        .border(0.5.dp, libBarPalette.borderSubtle, RoundedCornerShape(22.dp))
+                                        .padding(8.dp),
                                 ) {
                                     RhythmSortMenuContent(
                                         selectedKey = explorerSortOrder.key,
@@ -1471,10 +1576,13 @@ fun LibraryScreen(
                             DropdownMenu(
                                 expanded = showViewScaleMenu,
                                 onDismissRequest = { showViewScaleMenu = false },
-                                shape = RhythmSortMenuShape,
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                shadowElevation = RhythmSortMenuElevation,
-                                modifier = Modifier.widthIn(min = 210.dp).padding(8.dp),
+                                shape = RoundedCornerShape(22.dp),
+                                containerColor = libBarPalette.fallbackSheet,
+                                shadowElevation = 0.dp,
+                                modifier = Modifier
+                                    .widthIn(min = 210.dp)
+                                    .border(0.5.dp, libBarPalette.borderSubtle, RoundedCornerShape(22.dp))
+                                    .padding(8.dp),
                             ) {
                                 val scaleOptions = listOf(
                                     LibraryGridScale.LIST to R.string.library_view_list,
@@ -1824,7 +1932,8 @@ fun LibraryScreen(
                                             streamingDownloadingSongIds = streamingDownloadingSongIds,
                                             onStreamingToggleDownload = onStreamingToggleDownload,
                                             unifiedLibraryEnabled = unifiedLibraryEnabled,
-                                            streamingSongIds = streamingSongIds
+                                            streamingSongIds = streamingSongIds,
+                                            filterKey = effectiveCategory
                                         )
                                     }
                                     "LIKED" -> SingleCardSongsContent(
@@ -1891,7 +2000,8 @@ fun LibraryScreen(
                                             streamingDownloadingSongIds = streamingDownloadingSongIds,
                                             onStreamingToggleDownload = onStreamingToggleDownload,
                                             unifiedLibraryEnabled = unifiedLibraryEnabled,
-                                            streamingSongIds = streamingSongIds
+                                            streamingSongIds = streamingSongIds,
+                                            filterKey = "LIKED"
                                         )
                                     "PLAYLISTS" -> SingleCardPlaylistsContent(
                                         playlists = playlists,
@@ -2475,7 +2585,8 @@ fun SingleCardSongsContent(
     streamingDownloadingSongIds: Set<String> = emptySet(),
     onStreamingToggleDownload: ((Song) -> Unit)? = null,
     unifiedLibraryEnabled: Boolean = false,
-    streamingSongIds: Set<String> = emptySet()
+    streamingSongIds: Set<String> = emptySet(),
+    filterKey: String = "All"
 ) {
     val context = LocalContext.current
     val appSettings = remember { AppSettings.getInstance(context) }
@@ -2652,10 +2763,10 @@ fun SingleCardSongsContent(
             ) {
                 itemsIndexed(
                     items = preparedSongs,
-                    key = { _, song -> "song_${song.id}_${song.uri}" },
+                    key = { _, song -> "song_${filterKey}_${song.id}_${song.uri}" },
                     contentType = { _, _ -> "song" }
                 ) { index, song ->
-                    AnimateIn(modifier = Modifier.animateItem()) {
+                    AnimateIn {
                         val isSelected = selectedSongIds.contains(song.id)
                         val selectionIndex = multiSelectionState?.getSelectionIndex(song.id)
                         val rowShape = groupedLibraryItemShape(index, preparedSongs.size)
@@ -3002,7 +3113,7 @@ fun SingleCardPlaylistsContent(
                         key = { _, item -> item.id },
                         contentType = { _, _ -> "playlist" }
                     ) { index, playlist ->
-                        AnimateIn(modifier = Modifier.animateItem()) {
+                        AnimateIn {
                             val shape = getLibraryResponsiveGridItemShape(index, preparedPlaylists.size, columnsCount)
                             PlaylistGridItem(
                                 playlist = playlist,
@@ -3042,7 +3153,7 @@ fun SingleCardPlaylistsContent(
                         key = { _, playlist -> playlist.id },
                         contentType = { _, _ -> "playlist" }
                     ) { index, playlist ->
-                        AnimateIn(modifier = Modifier.animateItem()) {
+                        AnimateIn {
                             PlaylistItem(
                                 playlist = playlist,
                                 onClick = { onPlaylistClick(playlist) },
@@ -3169,7 +3280,7 @@ fun SingleCardAlbumsContent(
                         key = { _, item -> item.id },
                         contentType = { _, _ -> "album" }
                     ) { index, album ->
-                        AnimateIn(modifier = Modifier.animateItem()) {
+                        AnimateIn {
                             val shape = getLibraryResponsiveGridItemShape(index, preparedAlbums.size, columnsCount)
                             AlbumGridItem(
                                 album = album,
@@ -3209,7 +3320,7 @@ fun SingleCardAlbumsContent(
                         key = { _, album -> album.id },
                         contentType = { _, _ -> "album" }
                     ) { index, album ->
-                        AnimateIn(modifier = Modifier.animateItem()) {
+                        AnimateIn {
                             LibraryAlbumItem(
                                 album = album,
                                 onClick = { onAlbumBottomSheetClick(album) },
@@ -3553,12 +3664,12 @@ fun LibrarySongItem(
     )
 
     val moreButtonContainerColor by animateColorAsState(
-        targetValue = if (isCurrentSong && !isSelected) palette.foreground.copy(alpha = 0.10f) else Color.Transparent,
+        targetValue = Color.Transparent,
         animationSpec = tween(220),
         label = "moreButtonContainerColor"
     )
     val moreButtonContentColor by animateColorAsState(
-        targetValue = if (isCurrentSong && !isSelected) palette.foreground else palette.mutedForeground,
+        targetValue = if (isCurrentSong && !isSelected) palette.accent else palette.mutedForeground,
         animationSpec = tween(220),
         label = "moreButtonContentColor"
     )
@@ -3574,11 +3685,11 @@ fun LibrarySongItem(
 
     val containerColorForSelection by animateColorAsState(
         targetValue = when {
-            isSelected -> MaterialTheme.colorScheme.secondaryContainer
-            isCurrentSong -> MaterialTheme.colorScheme.primary
+            isSelected -> palette.accent.copy(alpha = 0.22f)
+            isCurrentSong -> palette.accent.copy(alpha = 0.14f)
             else -> Color.Transparent
         },
-        animationSpec = tween(durationMillis = 300),
+        animationSpec = tween(durationMillis = 240),
         label = "containerColorAnimation"
     )
 
@@ -3586,6 +3697,8 @@ fun LibrarySongItem(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(containerColorForSelection)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -3750,11 +3863,13 @@ fun LibrarySongItem(
                         HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
                         showDropdown = false
                     },
+                    containerColor = palette.fallbackSheet,
+                    shadowElevation = 0.dp,
                     modifier = Modifier
                         .widthIn(min = 220.dp)
-                        .background(MaterialTheme.colorScheme.surface)
+                        .border(0.5.dp, palette.borderSubtle, RoundedCornerShape(22.dp))
                         .padding(4.dp),
-                    shape = RoundedCornerShape(20.dp)
+                    shape = RoundedCornerShape(22.dp)
                 ) {
                     if (customMenuContent != null) {
                         customMenuContent {
@@ -4509,23 +4624,9 @@ fun EmptyState(
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
-    val animatedScale by animateFloatAsState(
-        targetValue = 1f,
-        animationSpec = spring(
-            dampingRatio = 0.6f,
-            stiffness = 100f
-        ),
-        label = "iconScale"
-    )
-    val animatedAlpha by animateFloatAsState(
-        targetValue = 1f,
-        animationSpec = tween(
-            durationMillis = 500,
-            delayMillis = 100
-        ),
-        label = "alphaAnimation"
-    )
-    val cookieShape = rememberExpressiveShape(ExpressiveMaterialShape.COOKIE_12)
+    val appSettings = remember(context) { AppSettings.getInstance(context) }
+    val catsEnabled by appSettings.cuteCatsEnabled.collectAsState()
+    val palette = InfinityTokens.palette()
 
     Box(
         modifier = Modifier
@@ -4534,16 +4635,11 @@ fun EmptyState(
         contentAlignment = Alignment.Center
     ) {
         Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .graphicsLayer {
-                    scaleX = animatedScale
-                    scaleY = animatedScale
-                    alpha = animatedAlpha
-                },
+            modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(28.dp),
+            border = BorderStroke(0.5.dp, palette.borderSubtle),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer
+                containerColor = palette.fillCard
             )
         ) {
             Column(
@@ -4552,33 +4648,37 @@ fun EmptyState(
                     .fillMaxWidth()
                     .padding(horizontal = 28.dp, vertical = 32.dp)
             ) {
-                Surface(
-                    shape = cookieShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(72.dp)
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
+                if (catsEnabled) {
+                    OxytocinCatEmptyBadge(message = message)
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = palette.foreground.copy(alpha = 0.08f),
+                        modifier = Modifier.size(68.dp)
                     ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(34.dp)
-                        )
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = palette.foreground.copy(alpha = 0.85f),
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
                     }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.foreground,
+                        textAlign = TextAlign.Center
+                    )
                 }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center
-                )
 
                 Spacer(modifier = Modifier.height(6.dp))
 
@@ -4618,34 +4718,7 @@ private fun AnimateIn(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    val context = LocalContext.current
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        visible = true
-    }
-
-    val alpha by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(durationMillis = 300, delayMillis = 50),
-        label = "alpha"
-    )
-
-    val scale by animateFloatAsState(
-        targetValue = if (visible) 1f else 0.95f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
-        label = "scale"
-    )
-
-    Box(
-        modifier = modifier.graphicsLayer(
-            alpha = alpha,
-            scaleX = scale,
-            scaleY = scale
-        )
-    ) {
+    Box(modifier = modifier) {
         content()
     }
 }
@@ -5141,7 +5214,7 @@ fun SingleCardArtistsContent(
                         key = { _, item -> "gridartist_${item.id}" },
                         contentType = { _, _ -> "artist" }
                     ) { index, artist ->
-                        AnimateIn(modifier = Modifier.animateItem()) {
+                        AnimateIn {
                             val shape = getLibraryResponsiveGridItemShape(index, sortedArtists.size, columnsCount)
                             Surface(
                                 color = MaterialTheme.colorScheme.surfaceContainer,
@@ -5194,7 +5267,7 @@ fun SingleCardArtistsContent(
                         key = { _, artist -> "listartist_${artist.id}" },
                         contentType = { _, _ -> "artist" }
                     ) { index, artist ->
-                        AnimateIn(modifier = Modifier.animateItem()) {
+                        AnimateIn {
                             ArtistListCard(
                                 artist = artist,
                                 onClick = {
@@ -5346,21 +5419,24 @@ private fun ArtistGridCard(
     columnsCount: Int = LibraryGridScale.DEFAULT_COLUMNS
 ) {
     val context = LocalContext.current
-    val artworkShape = rememberExpressiveShapeFor(ExpressiveShapeTarget.ARTIST_ART)
-    val cardPadding = if (columnsCount >= 3) 10.dp else 20.dp
-    val playButtonSize = if (columnsCount >= 3) 34.dp else 48.dp
-    val playIconSize = if (columnsCount >= 3) 18.dp else 24.dp
+    val palette = InfinityTokens.palette()
+    val cardPadding = if (columnsCount >= 3) 10.dp else 16.dp
+    val resolvedArtUri = remember(artist.artworkUri, artist.songs) {
+        artist.artworkUri ?: artist.songs.firstOrNull { it.artworkUri != null }?.artworkUri
+    }
+    val displayArtistName = artist.name.ifBlank { "Unknown Artist" }
     
     Card(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
+            containerColor = palette.fillCard
         ),
+        border = BorderStroke(0.5.dp, palette.borderSubtle),
         shape = shape,
         elevation = CardDefaults.cardElevation(
             defaultElevation = 0.dp,
-            pressedElevation = 4.dp
+            pressedElevation = 0.dp
         )
     ) {
         Column(
@@ -5369,77 +5445,37 @@ private fun ArtistGridCard(
                 .padding(cardPadding),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Surface(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(1f),
-                tonalElevation = 0.dp,
-                color = Color.Transparent
+                    .aspectRatio(1f)
+                    .clip(CircleShape)
+                    .background(palette.foreground.copy(alpha = 0.08f)),
+                contentAlignment = Alignment.Center
             ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    // Image area - clipped to the expressive shape
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(
-                                rememberExpressiveShapeFor(
-                                    ExpressiveShapeTarget.ARTIST_ART,
-                                    fallbackShape = RoundedCornerShape(if (columnsCount >= 3) 12.dp else 16.dp)
-                                )
-                            )
-                            .background(
-                                if (artist.artworkUri != null) Color.Transparent
-                                else MaterialTheme.colorScheme.secondaryContainer
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        M3ImageUtils.ArtistImage(
-                            imageUrl = artist.artworkUri,
-                            artistName = artist.name,
-                            modifier = Modifier.fillMaxSize(),
-                            applyExpressiveShape = false
-                        )
-                    }
-                    
-                    // Play button - NOT clipped and no shadow
-                    Surface(
-                        onClick = onPlayClick,
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .size(playButtonSize)
-                            .align(Alignment.BottomEnd)
-                            .padding(if (columnsCount >= 3) 2.dp else 4.dp)
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            Icon(
-                                imageVector = RhythmIcons.Play,
-                                contentDescription = stringResource(R.string.play_artist, artist.name),
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(playIconSize)
-                            )
-                        }
-                    }
-                }
+                M3ImageUtils.ArtistImage(
+                    imageUrl = resolvedArtUri,
+                    artistName = displayArtistName,
+                    modifier = Modifier.fillMaxSize(),
+                    shape = CircleShape,
+                    applyExpressiveShape = false
+                )
             }
             
-            Spacer(modifier = Modifier.height(if (columnsCount >= 3) 8.dp else 16.dp))
+            Spacer(modifier = Modifier.height(if (columnsCount >= 3) 8.dp else 12.dp))
             
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(60.dp)
+                    .heightIn(min = 48.dp)
             ) {
                 Text(
-                    text = artist.name,
+                    text = displayArtistName,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    color = palette.foreground,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
@@ -5517,30 +5553,37 @@ private fun ArtistListCard(
     itemShape: RoundedCornerShape = RoundedCornerShape(20.dp),
     horizontalPadding: androidx.compose.ui.unit.Dp = 0.dp
 ) {
+    val palette = InfinityTokens.palette()
+    val resolvedArtUri = remember(artist.artworkUri, artist.songs) {
+        artist.artworkUri ?: artist.songs.firstOrNull { it.artworkUri != null }?.artworkUri
+    }
+    val displayArtistName = artist.name.ifBlank { "Unknown Artist" }
     Surface(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = horizontalPadding, vertical = 2.dp),
         shape = itemShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = palette.fillCard,
+        border = BorderStroke(0.5.dp, palette.borderSubtle),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             M3ImageUtils.ArtistImage(
-                imageUrl = artist.artworkUri,
-                artistName = artist.name,
-                modifier = Modifier
-                    .size(68.dp)
+                imageUrl = resolvedArtUri,
+                artistName = displayArtistName,
+                shape = CircleShape,
+                applyExpressiveShape = false,
+                modifier = Modifier.size(60.dp)
             )
 
-            Spacer(modifier = Modifier.width(18.dp))
+            Spacer(modifier = Modifier.width(16.dp))
 
             Column(
                 modifier = Modifier
@@ -5548,10 +5591,10 @@ private fun ArtistListCard(
                     .padding(end = 8.dp)
             ) {
                 Text(
-                    text = artist.name,
+                    text = displayArtistName,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = palette.foreground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -6976,7 +7019,7 @@ fun YearGroupedSongsContent(
         ) {
             songsByYear.forEach { (yearLabel, yearSongs) ->
                 item(key = "header_$yearLabel", contentType = "yearHeader") {
-                    AnimateIn(modifier = Modifier.animateItem()) {
+                    AnimateIn {
                         Text(
                             text = "$yearLabel (${yearSongs.size})",
                             style = MaterialTheme.typography.titleMedium,
@@ -6991,7 +7034,7 @@ fun YearGroupedSongsContent(
                     key = { _, song -> "datesong_${song.id}" },
                     contentType = { _, _ -> "song" }
                 ) { index, song ->
-                    AnimateIn(modifier = Modifier.animateItem()) {
+                    AnimateIn {
                         val isSelected = selectedSongIds.contains(song.id)
                         val selectionIndex = multiSelectionState?.getSelectionIndex(song.id)
 

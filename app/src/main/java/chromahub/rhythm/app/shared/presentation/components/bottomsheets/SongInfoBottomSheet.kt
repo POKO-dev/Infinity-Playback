@@ -785,6 +785,7 @@ fun SongInfoBottomSheet(
         }
     } else {
         val infoListState = rememberLazyListState()
+        val palette = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette()
 
         RhythmAdaptiveModalSheet(
             adaptiveType = SheetAdaptiveType.TWO_PANE_DIALOG,
@@ -792,13 +793,9 @@ fun SongInfoBottomSheet(
             modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(),
             onDismissRequest = onDismiss,
             sheetState = sheetState,
-            dragHandle = { 
-                BottomSheetDefaults.DragHandle(
-                    color = MaterialTheme.colorScheme.primary
-                )
-            },
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            contentColor = MaterialTheme.colorScheme.onSurface,
+            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            containerColor = palette.fallbackSheet,
+            contentColor = palette.foreground,
             tonalElevation = 0.dp
         ) {
             Column(
@@ -855,9 +852,9 @@ fun SongInfoBottomSheet(
                         MarqueeText(
                             text = displaySong.artist,
                             style = MaterialTheme.typography.titleMedium.copy(
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = palette.mutedForeground
                             ),
-                            gradientEdgeColor = MaterialTheme.colorScheme.surface,
+                            gradientEdgeColor = palette.fallbackSheet,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -903,13 +900,13 @@ fun SongInfoBottomSheet(
                                     else -> stringResource(R.string.streaming_download)
                                 },
                                 containerColor = if (isDownloaded)
-                                    MaterialTheme.colorScheme.primaryContainer
+                                    palette.accent.copy(alpha = 0.20f)
                                 else
-                                    MaterialTheme.colorScheme.secondaryContainer,
+                                    palette.fillCard,
                                 contentColor = if (isDownloaded)
-                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                    palette.accent
                                 else
-                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                    palette.foreground
                             )
                         }
                     }
@@ -937,8 +934,8 @@ fun SongInfoBottomSheet(
                                     icon = RhythmIcons.Edit,
                                     iconSize = 16.dp,
                                     text = stringResource(R.string.bottomsheet_timer_edit),
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    containerColor = palette.accent.copy(alpha = 0.18f),
+                                    contentColor = palette.accent
                                 )
                             }
 
@@ -957,13 +954,13 @@ fun SongInfoBottomSheet(
                                 iconSize = 16.dp,
                                 text = stringResource(R.string.bottomsheet_track),
                                 containerColor = if (isBlacklisted)
-                                    MaterialTheme.colorScheme.errorContainer
+                                    palette.danger.copy(alpha = 0.18f)
                                 else
-                                    MaterialTheme.colorScheme.secondaryContainer,
+                                    palette.fillCard,
                                 contentColor = if (isBlacklisted)
-                                    MaterialTheme.colorScheme.onErrorContainer
+                                    palette.danger
                                 else
-                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                    palette.foreground
                             )
 
                             if (folderPath != null) {
@@ -982,13 +979,13 @@ fun SongInfoBottomSheet(
                                     iconSize = 16.dp,
                                     text = stringResource(R.string.cd_folder),
                                     containerColor = if (isInBlacklistedFolder)
-                                        MaterialTheme.colorScheme.errorContainer
+                                        palette.danger.copy(alpha = 0.18f)
                                     else
-                                        MaterialTheme.colorScheme.secondaryContainer,
+                                        palette.fillCard,
                                     contentColor = if (isInBlacklistedFolder)
-                                        MaterialTheme.colorScheme.onErrorContainer
+                                        palette.danger
                                     else
-                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                        palette.foreground
                                 )
                             }
                         }
@@ -1382,18 +1379,16 @@ private fun InfoGridItem(
     tint: Color = MaterialTheme.colorScheme.primary,
     tintContainer: Color = MaterialTheme.colorScheme.primaryContainer
 ) {
-    val tileColor = lerp(
-        MaterialTheme.colorScheme.surfaceContainer,
-        tintContainer,
-        0.35f
-    )
+    val palette = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette()
+    val tileColor = palette.fillCard
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .height(MusicDimensions.infoTileHeight)
             .clip(shape),
         shape = shape,
-        color = tileColor
+        color = tileColor,
+        border = androidx.compose.foundation.BorderStroke(0.5.dp, palette.borderSubtle)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             when (val icon = item.icon) {

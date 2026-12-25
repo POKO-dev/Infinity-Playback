@@ -8,8 +8,10 @@
 package chromahub.rhythm.app.shared.presentation.screens.settings
 
 import android.content.Context
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -20,7 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import chromahub.rhythm.app.R
-import chromahub.rhythm.app.ui.theme.ActiveItemShape
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.data.model.AppSettings
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.AdaptiveSheetScrollContainer
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.RhythmAdaptiveModalSheet
@@ -40,6 +42,7 @@ fun AudioRoutingDialog(
     context: Context,
     haptic: HapticFeedback
 ) {
+    val palette = InfinityTokens.palette()
     val routingMode by appSettings.audioRoutingMode.collectAsState()
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
@@ -51,12 +54,8 @@ fun AudioRoutingDialog(
         modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(),
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        dragHandle = {
-            BottomSheetDefaults.DragHandle(
-                color = MaterialTheme.colorScheme.primary
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.surfaceContainer
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = palette.fallbackSheet
     ) {
         StandardBottomSheetHeader(
             title = context.getString(R.string.settings_audio_routing_mode),
@@ -106,11 +105,15 @@ fun AudioRoutingDialog(
                         },
                         colors = CardDefaults.cardColors(
                             containerColor = if (isSelected)
-                                MaterialTheme.colorScheme.primaryContainer
+                                palette.accent.copy(alpha = 0.16f)
                             else
-                                MaterialTheme.colorScheme.surfaceContainerHigh
+                                palette.fillCard
                         ),
-                        shape = if (isSelected) ActiveItemShape else groupedBottomSheetItemShape(index, routingOptions.size),
+                        border = BorderStroke(
+                            width = if (isSelected) 1.dp else 0.5.dp,
+                            color = if (isSelected) palette.accent.copy(alpha = 0.45f) else palette.borderSubtle
+                        ),
+                        shape = RoundedCornerShape(22.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -123,10 +126,10 @@ fun AudioRoutingDialog(
                                 imageVector = icon,
                                 contentDescription = null,
                                 tint = if (isSelected)
-                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                    palette.accent
                                 else
-                                    MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(if (isSelected) 30.dp else 26.dp)
+                                    palette.mutedForeground,
+                                modifier = Modifier.size(if (isSelected) 28.dp else 24.dp)
                             )
 
                             Spacer(modifier = Modifier.width(16.dp))
@@ -136,18 +139,12 @@ fun AudioRoutingDialog(
                                     text = title,
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (isSelected)
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    else
-                                        MaterialTheme.colorScheme.onSurface
+                                    color = palette.foreground
                                 )
                                 Text(
                                     text = description,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = if (isSelected)
-                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                                    else
-                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = palette.mutedForeground
                                 )
                             }
 
@@ -155,8 +152,8 @@ fun AudioRoutingDialog(
                                 Icon(
                                     imageVector = RhythmIcons.CheckCircle,
                                     contentDescription = context.getString(R.string.cd_selected),
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(24.dp)
+                                    tint = palette.accent,
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
                         }

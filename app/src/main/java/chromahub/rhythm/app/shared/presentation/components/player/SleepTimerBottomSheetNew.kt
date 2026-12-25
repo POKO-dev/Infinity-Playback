@@ -24,6 +24,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.widthIn
@@ -58,6 +59,7 @@ import chromahub.rhythm.app.shared.presentation.components.common.InfinityLinear
 import chromahub.rhythm.app.shared.presentation.components.common.RhythmGroupedButton
 import chromahub.rhythm.app.shared.presentation.components.common.RhythmButtonWeighted
 import chromahub.rhythm.app.shared.presentation.components.common.RhythmButtonSize
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -173,17 +175,15 @@ fun SleepTimerBottomSheetNew(
         }
     }
 
+    val palette = InfinityTokens.palette()
     val bottomSheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
 
     RhythmAdaptiveModalSheet(
         adaptiveType = SheetAdaptiveType.WIDE_DIALOG,
         onDismissRequest = onDismiss,
         sheetState = bottomSheetState,
-        dragHandle = {
-            BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.primary)
-        },
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = palette.fallbackSheet,
         modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()
     ) {
         val isErrorState = !isPlaying || !serviceConnected || currentSong == null
@@ -250,10 +250,11 @@ fun SleepTimerBottomSheetNew(
                                             .padding(horizontal = 24.dp, vertical = 12.dp),
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        // Timer Status Card — accent (primaryContainer) background
+                                        // Timer Status Card — Oxytocin smoked-glass accent card
                                         Card(
-                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                                        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 8.dp, bottomEnd = 8.dp),
+                                        colors = CardDefaults.cardColors(containerColor = palette.fillCard),
+                                        border = BorderStroke(0.5.dp, palette.accent.copy(alpha = 0.35f)),
+                                        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 10.dp, bottomEnd = 10.dp),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Box(
@@ -279,7 +280,7 @@ fun SleepTimerBottomSheetNew(
                                                             text = statusMessage,
                                                             style = MaterialTheme.typography.headlineLarge,
                                                             fontWeight = FontWeight.Bold,
-                                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                                            color = palette.foreground
                                                         )
                                                     }
                                                 } else {
@@ -308,7 +309,7 @@ fun SleepTimerBottomSheetNew(
                                                                 text = timerText,
                                                                 style = MaterialTheme.typography.displayLarge.copy(fontSize = fittedSizeSp.sp),
                                                                 fontWeight = FontWeight.Bold,
-                                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                                color = palette.foreground,
                                                                 textAlign = TextAlign.End,
                                                                 maxLines = 1
                                                             )
@@ -325,8 +326,8 @@ fun SleepTimerBottomSheetNew(
                                                         InfinityLinearProgressBar(
                                                             progress = animatedProgress,
                                                             modifier = Modifier.fillMaxWidth(),
-                                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                            trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.2f),
+                                                            color = palette.accent,
+                                                            trackColor = palette.foreground.copy(alpha = 0.14f),
                                                             height = 6.dp,
                                                         )
                                                     }
@@ -337,8 +338,9 @@ fun SleepTimerBottomSheetNew(
 
                                     // Quick Adjust Controls Card
                                     Card(
-                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                                        shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 24.dp, bottomEnd = 24.dp),
+                                        colors = CardDefaults.cardColors(containerColor = palette.fillCard),
+                                        border = BorderStroke(0.5.dp, palette.borderSubtle),
+                                        shape = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 26.dp, bottomEnd = 26.dp),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         RhythmGroupedButton(
@@ -425,8 +427,9 @@ fun SleepTimerBottomSheetNew(
                                 ) {
                                     // Quick Presets
                                     Card(
-                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                                        shape = RoundedCornerShape(20.dp),
+                                        colors = CardDefaults.cardColors(containerColor = palette.fillCard),
+                                        border = BorderStroke(0.5.dp, palette.borderSubtle),
+                                        shape = RoundedCornerShape(26.dp),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Column(modifier = Modifier.padding(20.dp)) {
@@ -466,8 +469,10 @@ fun SleepTimerBottomSheetNew(
                                                     Card(
                                                         onClick = { if (isTimerAvailable) startTimer(option.minutes) },
                                                         modifier = Modifier.size(width = 80.dp, height = 84.dp),
+                                                        shape = RoundedCornerShape(18.dp),
+                                                        border = BorderStroke(0.5.dp, palette.borderSubtle),
                                                         colors = CardDefaults.cardColors(
-                                                            containerColor = if (isTimerAvailable) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.4f)
+                                                            containerColor = if (isTimerAvailable) palette.foreground.copy(alpha = 0.08f) else palette.foreground.copy(alpha = 0.03f)
                                                         ),
                                                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                                                     ) {
@@ -500,8 +505,9 @@ fun SleepTimerBottomSheetNew(
 
                                     // Custom Timer
                                     Card(
-                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                                        shape = RoundedCornerShape(20.dp),
+                                        colors = CardDefaults.cardColors(containerColor = palette.fillCard),
+                                        border = BorderStroke(0.5.dp, palette.borderSubtle),
+                                        shape = RoundedCornerShape(26.dp),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Column(modifier = Modifier.padding(20.dp)) {
@@ -583,7 +589,7 @@ fun SleepTimerBottomSheetNew(
             if (sheetState == SheetContentState.Active) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    color = palette.fallbackSheet,
                 ) {
                     RhythmGroupedButton(
                         modifier = Modifier
@@ -621,9 +627,11 @@ private fun ActionSelectionCard(
     onActionSelected: (SleepAction) -> Unit,
     context: android.content.Context
 ) {
+    val palette = InfinityTokens.palette()
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = palette.fillCard),
+        border = BorderStroke(0.5.dp, palette.borderSubtle),
+        shape = RoundedCornerShape(26.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
@@ -661,9 +669,13 @@ private fun ActionSelectionCard(
                     Card(
                         onClick = { onActionSelected(action) },
                         colors = CardDefaults.cardColors(
-                            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest
+                            containerColor = if (isSelected) palette.accent.copy(alpha = 0.16f) else palette.foreground.copy(alpha = 0.06f)
                         ),
-                        shape = if (isSelected) ActiveItemShape else CardDefaults.shape,
+                        border = BorderStroke(
+                            width = if (isSelected) 1.dp else 0.5.dp,
+                            color = if (isSelected) palette.accent.copy(alpha = 0.45f) else palette.borderSubtle
+                        ),
+                        shape = RoundedCornerShape(18.dp),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -674,7 +686,7 @@ private fun ActionSelectionCard(
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
-                                tint = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = if (isSelected) palette.accent else palette.mutedForeground,
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(12.dp))
@@ -682,14 +694,14 @@ private fun ActionSelectionCard(
                                 text = label,
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (isSelected) palette.foreground else palette.mutedForeground,
                                 modifier = Modifier.weight(1f)
                             )
                             if (isSelected) {
                                 Icon(
                                     imageVector = RhythmIcons.CheckCircle,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = palette.accent,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }

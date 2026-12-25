@@ -13,13 +13,13 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -31,11 +31,11 @@ import chromahub.rhythm.app.R
 import chromahub.rhythm.app.shared.data.model.PlaybackQualityInfo
 import chromahub.rhythm.app.shared.data.model.Song
 import chromahub.rhythm.app.shared.presentation.components.common.MarqueeText
-import chromahub.rhythm.app.shared.presentation.components.common.RhythmButtonType
-import chromahub.rhythm.app.shared.presentation.components.common.RhythmDetailActionButton
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityPillButton
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.ui.theme.MusicDimensions
 import chromahub.rhythm.app.util.AudioQualityDetector
 
@@ -94,11 +94,21 @@ fun PlaybackQualityBottomSheet(
         }
     }
 
+    val palette = InfinityTokens.palette()
+    val qualityAccent = when {
+        quality.isDolby -> Color(0xFF93C5FD)
+        quality.isHiRes -> Color(0xFFFFD166)
+        quality.isLossless -> Color(0xFF5EEAD4)
+        else -> palette.accent
+    }
+
     RhythmAdaptiveModalSheet(
         adaptiveType = SheetAdaptiveType.TWO_PANE_DIALOG,
         modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth(),
         onDismissRequest = onDismissRequest,
-        sheetState = sheetState
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = palette.fallbackSheet
     ) {
         Column(
             modifier = Modifier
@@ -118,7 +128,7 @@ fun PlaybackQualityBottomSheet(
                     painter = painterResource(id = quality.iconResId),
                     contentDescription = quality.qualityLabel,
                     modifier = Modifier.size(64.dp),
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = qualityAccent
                 )
 
                 Text(
@@ -126,7 +136,7 @@ fun PlaybackQualityBottomSheet(
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = palette.foreground
                 )
 
                 val subheading = quality.displaySubheading
@@ -135,7 +145,7 @@ fun PlaybackQualityBottomSheet(
                         text = subheading,
                         style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = palette.mutedForeground
                     )
                 }
             }
@@ -190,8 +200,8 @@ fun PlaybackQualityBottomSheet(
                 title = stringResource(R.string.playback_quality_decoded_stream),
                 icon = MaterialSymbolIcon("graphic_eq", filled = true),
                 items = decodedStreamItems,
-                tint = MaterialTheme.colorScheme.primary,
-                tintContainer = MaterialTheme.colorScheme.primaryContainer
+                tint = qualityAccent,
+                tintContainer = palette.fillCard
             )
 
             val outputDeviceIcon: Any = when {
@@ -259,8 +269,8 @@ fun PlaybackQualityBottomSheet(
                 title = stringResource(R.string.playback_quality_output_pipeline),
                 icon = MaterialSymbolIcon("speaker_group", filled = true),
                 items = outputPipelineItems,
-                tint = MaterialTheme.colorScheme.secondary,
-                tintContainer = MaterialTheme.colorScheme.secondaryContainer
+                tint = palette.foreground.copy(alpha = 0.88f),
+                tintContainer = palette.fillCard
             )
 
             val appContext = androidx.compose.ui.platform.LocalContext.current
@@ -278,57 +288,56 @@ fun PlaybackQualityBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                RhythmDetailActionButton(
+                InfinityPillButton(
                     onClick = { showSignalPathDialog = true },
-                    weight = 1f,
-                    height = 48.dp,
-                    isFirst = true,
-                    isLast = onRouteAudio == null && onViewSongInfo == null,
-                    type = RhythmButtonType.Tonal,
-                    icon = MaterialSymbolIcon("route", filled = true),
-                    iconSize = 18.dp,
-                    text = "Signal Path",
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                )
+                    modifier = Modifier.weight(1f).height(48.dp)
+                ) {
+                    Icon(
+                        imageVector = MaterialSymbolIcon("route", filled = true),
+                        contentDescription = null,
+                        tint = qualityAccent,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Signal", maxLines = 1, fontWeight = FontWeight.SemiBold, color = palette.foreground)
+                }
                 if (onRouteAudio != null) {
-                    RhythmDetailActionButton(
+                    InfinityPillButton(
                         onClick = {
                             onDismissRequest()
                             onRouteAudio()
                         },
-                        weight = 1f,
-                        height = 48.dp,
-                        isFirst = false,
-                        isLast = onViewSongInfo == null,
-                        type = RhythmButtonType.Tonal,
-                        icon = MaterialSymbolIcon("speaker_group", filled = true),
-                        iconSize = 18.dp,
-                        text = stringResource(R.string.playback_quality_audio_output),
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = MaterialSymbolIcon("speaker_group", filled = true),
+                            contentDescription = null,
+                            tint = palette.foreground,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Routing", maxLines = 1, fontWeight = FontWeight.SemiBold, color = palette.foreground)
+                    }
                 }
-
                 if (onViewSongInfo != null) {
-                    RhythmDetailActionButton(
+                    InfinityPillButton(
                         onClick = {
                             onDismissRequest()
                             onViewSongInfo()
                         },
-                        weight = 1f,
-                        height = 48.dp,
-                        isFirst = false,
-                        isLast = true,
-                        type = RhythmButtonType.Tonal,
-                        icon = RhythmIcons.Info,
-                        iconSize = 18.dp,
-                        text = stringResource(R.string.playback_quality_view_full_metadata),
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = RhythmIcons.Info,
+                            contentDescription = null,
+                            tint = palette.foreground,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Info", maxLines = 1, fontWeight = FontWeight.SemiBold, color = palette.foreground)
+                    }
                 }
             }
 
@@ -473,11 +482,8 @@ private fun QualityInfoGridItem(
     tint: Color = MaterialTheme.colorScheme.primary,
     tintContainer: Color = MaterialTheme.colorScheme.primaryContainer
 ) {
-    val tileColor = lerp(
-        MaterialTheme.colorScheme.surfaceContainer,
-        tintContainer,
-        0.35f
-    )
+    val palette = InfinityTokens.palette()
+    val tileColor = palette.fillCard
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -485,7 +491,8 @@ private fun QualityInfoGridItem(
             .clip(shape)
             .then(if (item.onClick != null) Modifier.clickable(onClick = item.onClick) else Modifier),
         shape = shape,
-        color = tileColor
+        color = tileColor,
+        border = BorderStroke(0.5.dp, palette.borderSubtle)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             when (val icon = item.icon) {

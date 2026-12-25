@@ -50,6 +50,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
 import chromahub.rhythm.app.network.AppleMusicCanvasProvider
 import java.io.File
@@ -144,7 +145,16 @@ fun CanvasArtworkPlayer(
             setEnableDecoderFallback(true)
         }
 
+        val trackSelector = DefaultTrackSelector(context.applicationContext).apply {
+            parameters = buildUponParameters()
+                .setForceHighestSupportedBitrate(true)
+                .setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE)
+                .setPreferredVideoMimeType(MimeTypes.VIDEO_H264)
+                .build()
+        }
+
         ExoPlayer.Builder(context.applicationContext, renderersFactory)
+            .setTrackSelector(trackSelector)
             .setLoadControl(loadControl)
             .build()
             .apply {
@@ -205,12 +215,12 @@ fun CanvasArtworkPlayer(
 
     LaunchedEffect(currentUrl) {
         val normalized = currentUrl.trim()
-        val isLocalFile = normalized.startsWith("file://", ignoreCase = true) ||
+        val isLocal = normalized.startsWith("file://", ignoreCase = true) ||
             normalized.startsWith("content://", ignoreCase = true)
         val isM3u8 = normalized.contains(".m3u8", ignoreCase = true) ||
             normalized.lowercase(Locale.ROOT).substringBefore("?").endsWith(".m3u8")
         val mimeType = when {
-            isLocalFile || normalized.lowercase(Locale.ROOT).substringBefore("?").endsWith(".mp4") -> MimeTypes.VIDEO_MP4
+            isLocal || normalized.lowercase(Locale.ROOT).substringBefore("?").endsWith(".mp4") -> MimeTypes.VIDEO_MP4
             isM3u8 -> MimeTypes.APPLICATION_M3U8
             else -> MimeTypes.APPLICATION_M3U8
         }
@@ -220,7 +230,7 @@ fun CanvasArtworkPlayer(
             .setMimeType(mimeType)
             .build()
 
-        val source = if (isLocalFile) {
+        val source = if (isLocal) {
             localMediaSourceFactory.createMediaSource(mediaItem)
         } else {
             mediaSourceFactory.createMediaSource(mediaItem)

@@ -525,11 +525,11 @@ fun SettingsScreen(
                     .padding(horizontal = if (isTablet) 32.dp else 24.dp)
             )
         } else {
-            // Main settings list
+            // Main settings list (transparent so BPM-reactive header glow shines through)
             Box(
                 modifier = modifier
                     .fillMaxSize()
-                    .background(InfinityTokens.palette().background)
+                    .background(Color.Transparent)
             ) {
                 LazyColumn(
                     state = lazyListState,

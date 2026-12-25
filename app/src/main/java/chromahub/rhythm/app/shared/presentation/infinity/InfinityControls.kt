@@ -527,7 +527,7 @@ private fun InfinityDockActionPill(
         label = "dock_action_bg",
     )
     val iconTint by animateColorAsState(
-        targetValue = if (selected) palette.primary else palette.foreground.copy(alpha = 0.88f),
+        targetValue = if (selected) palette.accent else palette.foreground.copy(alpha = 0.88f),
         animationSpec = InfinityMotion.fastTween(),
         label = "dock_action_tint",
     )
@@ -535,6 +535,7 @@ private fun InfinityDockActionPill(
     InfinitySurface(
         variant = InfinitySurfaceVariant.BAR,
         shape = CircleShape,
+        customTint = palette.fillBar,
         borderWidth = 0.5.dp,
         modifier = Modifier
             .size(size)

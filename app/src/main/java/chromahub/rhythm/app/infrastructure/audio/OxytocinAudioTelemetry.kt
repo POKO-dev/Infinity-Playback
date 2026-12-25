@@ -21,6 +21,9 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
+import kotlin.math.ln
+import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
@@ -38,8 +41,28 @@ data class ListenerPovConfig(
 )
 
 /**
+ * Live 3D soundstage vector computed from actual PCM energy, L/R panning,
+ * Mid/Side directness, and spectral height (unique to every song and moment).
+ *
+ * Coordinate space:
+ * - x: -1f (stage left) .. +1f (stage right)
+ * - y:  0f (floor) .. +1f (overhead canopy)
+ * - z: -1f (rear/ambient) .. +1f (front/stage edge)
+ */
+@Immutable
+data class StageSourceVector(
+    val id: String,
+    val label: String,
+    val x: Float,
+    val y: Float,
+    val z: Float,
+    val energy: Float,
+    val spread: Float,
+)
+
+/**
  * Snapshot emitted at ~30 Hz when UI observers are attached.
- * Zone mapping for [zoneEnergies] (size 7):
+ * Zone mapping for [zoneEnergies] (size 7, retained for compatibility):
  *   0 = Vocals (front center presence)
  *   1 = Bass / Sub (center low)
  *   2 = Drums / Punch (transient mid-low)
@@ -51,11 +74,14 @@ data class ListenerPovConfig(
 @Immutable
 data class OxytocinAudioTelemetrySnapshot(
     val beatPulse: Float = 0f,
-    val estimatedBpm: Float = 116f,
+    val estimatedBpm: Float = 0f,
+    val bpmConfidence: Float = 0f,
     val overallEnergy: Float = 0f,
     val isMultichannel: Boolean = false,
     val channelCount: Int = 2,
+    val activeTrackId: String? = null,
     val zoneEnergies: List<Float> = DEFAULT_ZONES,
+    val sources: List<StageSourceVector> = emptyList(),
 ) {
     companion object {
         val DEFAULT_ZONES = listOf(0f, 0f, 0f, 0f, 0f, 0f, 0f)
@@ -64,10 +90,19 @@ data class OxytocinAudioTelemetrySnapshot(
 
 /**
  * Zero-permission, bit-identical PCM analysis hub fed from [MusicHapticsTapProcessor].
- * Computes beat onset pulses, estimated BPM (60–180), and 7-zone soundstage energy only
- * when at least one UI surface is actively observing (zero overhead when backgrounded).
+ * Computes:
+ * - Multi-band spectral-flux onset envelope + 6-second normalized autocorrelation BPM (68–176 BPM)
+ * - Per-song live 3D source positions from L/R pan, Mid/Side directness, and spectral elevation
+ * - Discrete multichannel positions (FL/FR/FC/LFE/SL/SR/RL/RR + overhead height) for Atmos/surround
+ * Runs only while at least one UI observer is attached (zero CPU overhead when backgrounded).
  */
 object OxytocinAudioTelemetry {
+    private const val ONSET_FRAME_MS = 25L // 40 Hz onset envelope
+    private const val ONSET_HZ = 40.0
+    private const val ONSET_RING_SIZE = 240 // 6.0 seconds
+    private const val MIN_FRAMES_FOR_BPM = 96 // 2.4 seconds
+    private const val BPM_UPDATE_INTERVAL_MS = 450L
+
     private val observerCount = AtomicInteger(0)
 
     private val _state = MutableStateFlow(OxytocinAudioTelemetrySnapshot())
@@ -105,28 +140,97 @@ object OxytocinAudioTelemetry {
 
     fun hasObservers(): Boolean = observerCount.get() > 0
 
-    // Lightweight 1-pole filter states (audio thread only, guarded by lock for reset)
+    // Audio-thread analysis state (guarded by lock for thread-safe track changes & resets)
     private val lock = Any()
-    private var lpBass = 0.0
-    private var lpMidLow = 0.0
-    private var lpPresence = 0.0
-    private var bassAvg = 0.02
+    private var activeTrackId: String? = null
+
+    // Separate L/R 1-pole crossover filters: 130 Hz (sub), 380 Hz (punch), 1800 Hz (vocals), 4500 Hz (presence/air)
+    private var lpSubL = 0.0
+    private var lpSubR = 0.0
+    private var lpPunchL = 0.0
+    private var lpPunchR = 0.0
+    private var lpVocalL = 0.0
+    private var lpVocalR = 0.0
+    private var lpAirL = 0.0
+    private var lpAirR = 0.0
+
+    // Spectral flux onset ring buffer (~40 Hz x 6s)
+    private var prevLogSub = 0.0
+    private var prevLogPunch = 0.0
+    private var prevLogVocal = 0.0
+    private var fluxAccum = 0.0
+    private var fluxAccumCount = 0
+    private var fluxAvg = 0.08
+    private var lastOnsetSampleMs = 0L
+    private var lastBpmEvalMs = 0L
+    private val onsetRing = FloatArray(ONSET_RING_SIZE)
+    private var onsetWriteIdx = 0
+    private var onsetFilled = 0
+
     private var lastBeatMs = 0L
     private var lastEmitMs = 0L
     private var beatPulse = 0f
-    private var estimatedBpm = 116f
+    private var estimatedBpm = 0f
+    private var bpmConfidence = 0f
+    private var bpmSeeded = false
+
     private val smoothZones = FloatArray(7)
+
+    // Smoothed 3D source coordinates so each song organically settles into its own unique stage geometry
+    private val srcCountMax = 8
+    private val srcX = FloatArray(srcCountMax)
+    private val srcY = FloatArray(srcCountMax)
+    private val srcZ = FloatArray(srcCountMax)
+    private val srcE = FloatArray(srcCountMax)
+    private val srcSpread = FloatArray(srcCountMax)
+    private var srcInitialized = false
+
+    fun onTrackChanged(trackId: String?, metadataBpm: Float? = null) {
+        synchronized(lock) {
+            if (trackId != null && trackId == activeTrackId && metadataBpm == null) return
+            activeTrackId = trackId
+            resetFiltersAndBuffersLocked()
+            val validMeta = metadataBpm?.takeIf { it in 58f..210f }
+            if (validMeta != null) {
+                estimatedBpm = validMeta
+                bpmConfidence = 0.72f
+                bpmSeeded = true
+            } else {
+                estimatedBpm = 0f
+                bpmConfidence = 0f
+                bpmSeeded = false
+            }
+            _state.value = OxytocinAudioTelemetrySnapshot(
+                estimatedBpm = estimatedBpm,
+                bpmConfidence = bpmConfidence,
+                activeTrackId = activeTrackId,
+            )
+        }
+    }
 
     fun resetAnalysis() {
         synchronized(lock) {
-            lpBass = 0.0
-            lpMidLow = 0.0
-            lpPresence = 0.0
-            bassAvg = 0.02
-            lastBeatMs = 0L
-            beatPulse = 0f
-            smoothZones.fill(0f)
+            resetFiltersAndBuffersLocked()
+            estimatedBpm = 0f
+            bpmConfidence = 0f
+            bpmSeeded = false
         }
+    }
+
+    private fun resetFiltersAndBuffersLocked() {
+        lpSubL = 0.0; lpSubR = 0.0
+        lpPunchL = 0.0; lpPunchR = 0.0
+        lpVocalL = 0.0; lpVocalR = 0.0
+        lpAirL = 0.0; lpAirR = 0.0
+        prevLogSub = 0.0; prevLogPunch = 0.0; prevLogVocal = 0.0
+        fluxAccum = 0.0; fluxAccumCount = 0; fluxAvg = 0.08
+        lastOnsetSampleMs = 0L; lastBpmEvalMs = 0L
+        onsetRing.fill(0f)
+        onsetWriteIdx = 0; onsetFilled = 0
+        lastBeatMs = 0L; beatPulse = 0f
+        smoothZones.fill(0f)
+        srcInitialized = false
+        srcE.fill(0f)
     }
 
     fun analyzeInterleaved(
@@ -140,71 +244,83 @@ object OxytocinAudioTelemetry {
         if (frames <= 0) return
 
         val nowMs = SystemClock.elapsedRealtime()
-        val dtBass = 1.0 - exp(-2.0 * PI * 150.0 / sampleRate)
-        val dtMidLow = 1.0 - exp(-2.0 * PI * 520.0 / sampleRate)
-        val dtPresence = 1.0 - exp(-2.0 * PI * 2600.0 / sampleRate)
+        val dtSub = 1.0 - exp(-2.0 * PI * 130.0 / sampleRate)
+        val dtPunch = 1.0 - exp(-2.0 * PI * 380.0 / sampleRate)
+        val dtVocal = 1.0 - exp(-2.0 * PI * 1800.0 / sampleRate)
+        val dtAir = 1.0 - exp(-2.0 * PI * 4500.0 / sampleRate)
 
-        var sumBass = 0.0
-        var sumMidLow = 0.0
-        var sumVocal = 0.0
-        var sumLeft = 0.0
-        var sumRight = 0.0
-        var sumSurroundL = 0.0
-        var sumSurroundR = 0.0
+        var sumSubL = 0.0; var sumSubR = 0.0
+        var sumPunchL = 0.0; var sumPunchR = 0.0
+        var sumVocalL = 0.0; var sumVocalR = 0.0
+        var sumPresL = 0.0; var sumPresR = 0.0
+        var sumAirL = 0.0; var sumAirR = 0.0
+        var sumMidSub = 0.0; var sumSideSub = 0.0
+        var sumMidPunch = 0.0; var sumSidePunch = 0.0
+        var sumMidVocal = 0.0; var sumSideVocal = 0.0
+        var sumMidAir = 0.0; var sumSideAir = 0.0
         var sumTotal = 0.0
+
+        // Discrete surround accumulators when channelCount >= 6
+        var sumFc = 0.0; var sumLfe = 0.0
+        var sumFl = 0.0; var sumFr = 0.0
+        var sumSl = 0.0; var sumSr = 0.0
+        var sumRl = 0.0; var sumRr = 0.0
 
         synchronized(lock) {
             val stride = if (frames > 512) 2 else 1
             var processed = 0
-
             var frame = 0
             while (frame < frames) {
                 val base = frame * channelCount
                 val fl = samples[base]
                 val fr = if (channelCount >= 2) samples[base + 1] else fl
+
+                lpSubL += dtSub * (fl - lpSubL)
+                lpSubR += dtSub * (fr - lpSubR)
+                lpPunchL += dtPunch * (fl - lpPunchL)
+                lpPunchR += dtPunch * (fr - lpPunchR)
+                lpVocalL += dtVocal * (fl - lpVocalL)
+                lpVocalR += dtVocal * (fr - lpVocalR)
+                lpAirL += dtAir * (fl - lpAirL)
+                lpAirR += dtAir * (fr - lpAirR)
+
+                val subL = lpSubL; val subR = lpSubR
+                val punchL = lpPunchL - lpSubL; val punchR = lpPunchR - lpSubR
+                val vocalL = lpVocalL - lpPunchL; val vocalR = lpVocalR - lpPunchR
+                val presL = lpAirL - lpVocalL; val presR = lpAirR - lpVocalR
+                val airL = fl - lpAirL; val airR = fr - lpAirR
+
+                sumSubL += subL * subL; sumSubR += subR * subR
+                sumPunchL += punchL * punchL; sumPunchR += punchR * punchR
+                sumVocalL += vocalL * vocalL; sumVocalR += vocalR * vocalR
+                sumPresL += presL * presL; sumPresR += presR * presR
+                sumAirL += airL * airL; sumAirR += airR * airR
+
+                val mSub = (subL + subR) * 0.5; val sSub = (subL - subR) * 0.5
+                val mPunch = (punchL + punchR) * 0.5; val sPunch = (punchL - punchR) * 0.5
+                val mVocal = (vocalL + vocalR) * 0.5; val sVocal = (vocalL - vocalR) * 0.5
+                val mAir = (airL + airR) * 0.5; val sAir = (airL - airR) * 0.5
+                sumMidSub += mSub * mSub; sumSideSub += sSub * sSub
+                sumMidPunch += mPunch * mPunch; sumSidePunch += sPunch * sPunch
+                sumMidVocal += mVocal * mVocal; sumSideVocal += sVocal * sVocal
+                sumMidAir += mAir * mAir; sumSideAir += sAir * sAir
+
                 val mid = (fl + fr) * 0.5
-                val side = (fl - fr) * 0.5
-
-                lpBass += dtBass * (mid - lpBass)
-                lpMidLow += dtMidLow * (mid - lpMidLow)
-                lpPresence += dtPresence * (mid - lpPresence)
-
-                val bassBand = lpBass
-                val midLowBand = lpMidLow - lpBass
-                val vocalBand = lpPresence - lpMidLow
-                val airBand = mid - lpPresence
-
-                sumBass += bassBand * bassBand
-                sumMidLow += midLowBand * midLowBand
-                sumVocal += vocalBand * vocalBand
                 sumTotal += mid * mid
 
                 if (channelCount >= 6) {
-                    // Discrete surround layout (FL, FR, FC, LFE, SL/RL, SR/RR, ...)
                     val fc = samples[base + 2]
                     val lfe = samples[base + 3]
                     val sl = samples[base + 4]
                     val sr = samples[base + 5]
-                    sumVocal += fc * fc * 0.65
-                    sumBass += lfe * lfe * 1.4
-                    sumLeft += fl * fl
-                    sumRight += fr * fr
-                    sumSurroundL += sl * sl
-                    sumSurroundR += sr * sr
+                    sumFl += fl * fl; sumFr += fr * fr
+                    sumFc += fc * fc; sumLfe += lfe * lfe
+                    sumSl += sl * sl; sumSr += sr * sr
                     if (channelCount >= 8) {
                         val rl = samples[base + 6]
                         val rr = samples[base + 7]
-                        sumSurroundL += rl * rl * 0.75
-                        sumSurroundR += rr * rr * 0.75
+                        sumRl += rl * rl; sumRr += rr * rr
                     }
-                } else {
-                    val leftE = fl * fl + side * side * 0.35
-                    val rightE = fr * fr + side * side * 0.35
-                    sumLeft += leftE
-                    sumRight += rightE
-                    val sideAbs = abs(side)
-                    sumSurroundL += (sideAbs * sideAbs * (if (side >= 0) 1.0 else 0.45)) + airBand * airBand * 0.4
-                    sumSurroundR += (sideAbs * sideAbs * (if (side < 0) 1.0 else 0.45)) + airBand * airBand * 0.4
                 }
 
                 processed++
@@ -212,59 +328,315 @@ object OxytocinAudioTelemetry {
             }
 
             if (processed <= 0) return
-
             val inv = 1.0 / processed
+
             val rmsTotal = sqrt(sumTotal * inv).toFloat()
-            val rmsBass = sqrt(sumBass * inv)
-            val rmsMidLow = sqrt(sumMidLow * inv).toFloat()
-            val rmsVocal = sqrt(sumVocal * inv).toFloat()
-            val rmsLeft = sqrt(sumLeft * inv).toFloat()
-            val rmsRight = sqrt(sumRight * inv).toFloat()
-            val rmsSurL = sqrt(sumSurroundL * inv).toFloat()
-            val rmsSurR = sqrt(sumSurroundR * inv).toFloat()
+            val rmsSubL = sqrt(sumSubL * inv); val rmsSubR = sqrt(sumSubR * inv)
+            val rmsPunchL = sqrt(sumPunchL * inv); val rmsPunchR = sqrt(sumPunchR * inv)
+            val rmsVocalL = sqrt(sumVocalL * inv); val rmsVocalR = sqrt(sumVocalR * inv)
+            val rmsPresL = sqrt(sumPresL * inv); val rmsPresR = sqrt(sumPresR * inv)
+            val rmsAirL = sqrt(sumAirL * inv); val rmsAirR = sqrt(sumAirR * inv)
 
-            // Adaptive onset detection -> beat pulse & smoothed BPM
-            bassAvg = bassAvg * 0.90 + rmsBass * 0.10
-            val sinceBeat = nowMs - lastBeatMs
-            if (rmsBass > 0.032 && rmsBass > bassAvg * 1.32 && sinceBeat in 260..1400) {
-                val instantBpm = (60_000f / sinceBeat.toFloat()).coerceIn(60f, 180f)
-                estimatedBpm = if (lastBeatMs == 0L) instantBpm else estimatedBpm * 0.78f + instantBpm * 0.22f
-                lastBeatMs = nowMs
-                beatPulse = 1f
-            } else if (rmsBass > 0.035 && rmsBass > bassAvg * 1.38 && sinceBeat > 1400) {
-                lastBeatMs = nowMs
-                beatPulse = 0.85f
+            val rmsSub = (rmsSubL + rmsSubR) * 0.5
+            val rmsPunch = (rmsPunchL + rmsPunchR) * 0.5
+            val rmsVocal = (rmsVocalL + rmsVocalR) * 0.5
+            val rmsAir = (rmsAirL + rmsAirR) * 0.5
+
+            // Log-compressed positive spectral flux for accurate onset detection across genres
+            val logSub = ln(1.0 + 40.0 * rmsSub)
+            val logPunch = ln(1.0 + 48.0 * rmsPunch)
+            val logVocal = ln(1.0 + 52.0 * rmsVocal)
+            val flux = max(0.0, logSub - prevLogSub) * 0.50 +
+                max(0.0, logPunch - prevLogPunch) * 0.34 +
+                max(0.0, logVocal - prevLogVocal) * 0.16
+            prevLogSub = logSub
+            prevLogPunch = logPunch
+            prevLogVocal = logVocal
+
+            // Push into 40 Hz onset ring buffer
+            fluxAccum += flux
+            fluxAccumCount++
+            if (lastOnsetSampleMs == 0L || nowMs - lastOnsetSampleMs >= ONSET_FRAME_MS) {
+                val frameFlux = (fluxAccum / max(1, fluxAccumCount)).toFloat()
+                onsetRing[onsetWriteIdx] = frameFlux
+                onsetWriteIdx = (onsetWriteIdx + 1) % ONSET_RING_SIZE
+                if (onsetFilled < ONSET_RING_SIZE) onsetFilled++
+                fluxAccum = 0.0
+                fluxAccumCount = 0
+                lastOnsetSampleMs = nowMs
+
+                // Adaptive visual beat trigger driven by multi-band onset flux
+                fluxAvg = fluxAvg * 0.90 + frameFlux * 0.10
+                val sinceBeat = nowMs - lastBeatMs
+                if (frameFlux > 0.045f && frameFlux > fluxAvg * 1.48f && sinceBeat >= 250L) {
+                    lastBeatMs = nowMs
+                    beatPulse = (0.72f + (frameFlux / (fluxAvg + 0.01f) - 1.2f) * 0.25f).coerceIn(0.65f, 1f)
+                } else {
+                    beatPulse = (beatPulse * 0.84f).coerceAtLeast(0f)
+                }
             } else {
-                beatPulse = (beatPulse * 0.84f).coerceAtLeast(0f)
+                beatPulse = (beatPulse * 0.93f).coerceAtLeast(0f)
             }
 
-            // Normalize zone levels into pleasant 0..1 visual range
-            val targets = floatArrayOf(
-                (rmsVocal * 4.2f).coerceIn(0f, 1f),
-                (rmsBass.toFloat() * 3.1f).coerceIn(0f, 1f),
-                (rmsMidLow * 4.0f).coerceIn(0f, 1f),
-                (rmsLeft * 2.8f).coerceIn(0f, 1f),
-                (rmsRight * 2.8f).coerceIn(0f, 1f),
-                (rmsSurL * 4.6f).coerceIn(0f, 1f),
-                (rmsSurR * 4.6f).coerceIn(0f, 1f),
-            )
-            for (i in 0..6) {
-                val alpha = if (targets[i] > smoothZones[i]) 0.42f else 0.18f
-                smoothZones[i] = smoothZones[i] + (targets[i] - smoothZones[i]) * alpha
+            // Re-evaluate normalized autocorrelation BPM every ~450 ms once buffer warms up
+            if (onsetFilled >= MIN_FRAMES_FOR_BPM && nowMs - lastBpmEvalMs >= BPM_UPDATE_INTERVAL_MS) {
+                lastBpmEvalMs = nowMs
+                evaluateAutocorrelationBpmLocked()
             }
 
-            // Throttle StateFlow updates to ~30 Hz for smooth, low-power Compose frames
+            // Compute live Mid/Side directness and L/R pan for dynamic 3D source mapping
+            val panSub = panOf(rmsSubL, rmsSubR)
+            val panPunch = panOf(rmsPunchL, rmsPunchR)
+            val panVocal = panOf(rmsVocalL, rmsVocalR)
+            val panAir = panOf(rmsAirL, rmsAirR)
+
+            val directSub = directnessOf(sumMidSub, sumSideSub)
+            val directPunch = directnessOf(sumMidPunch, sumSidePunch)
+            val directVocal = directnessOf(sumMidVocal, sumSideVocal)
+            val directAir = directnessOf(sumMidAir, sumSideAir)
+
+            val energySub = (rmsSub.toFloat() * 3.2f).coerceIn(0f, 1f)
+            val energyPunch = (rmsPunch.toFloat() * 4.2f).coerceIn(0f, 1f)
+            val energyVocal = (rmsVocal.toFloat() * 4.6f).coerceIn(0f, 1f)
+            val energyInstrL = (((rmsVocalL + rmsPresL) * 0.5).toFloat() * 3.8f).coerceIn(0f, 1f)
+            val energyInstrR = (((rmsVocalR + rmsPresR) * 0.5).toFloat() * 3.8f).coerceIn(0f, 1f)
+            val energyAir = (rmsAir.toFloat() * 5.6f).coerceIn(0f, 1f)
+
+            val sourcesList: List<StageSourceVector>
+            val isMultich = channelCount >= 6
+            if (isMultich) {
+                val eFl = (sqrt(sumFl * inv).toFloat() * 3.2f).coerceIn(0f, 1f)
+                val eFr = (sqrt(sumFr * inv).toFloat() * 3.2f).coerceIn(0f, 1f)
+                val eFc = (sqrt(sumFc * inv).toFloat() * 3.8f).coerceIn(0f, 1f)
+                val eLfe = (sqrt(sumLfe * inv).toFloat() * 3.6f).coerceIn(0f, 1f)
+                val eSl = (sqrt(sumSl * inv).toFloat() * 4.2f).coerceIn(0f, 1f)
+                val eSr = (sqrt(sumSr * inv).toFloat() * 4.2f).coerceIn(0f, 1f)
+                val eHeight = (energyAir * 0.7f + (eSl + eSr) * 0.15f).coerceIn(0f, 1f)
+
+                val targets = arrayOf(
+                    floatArrayOf(-0.68f + (eFr - eFl) * 0.08f, 0.24f + eFl * 0.18f, 0.62f, eFl, 0.35f), // FL
+                    floatArrayOf(0.68f + (eFr - eFl) * 0.08f, 0.24f + eFr * 0.18f, 0.62f, eFr, 0.35f),  // FR
+                    floatArrayOf(0f, 0.34f + eFc * 0.20f, 0.80f, eFc, 0.26f),                             // FC
+                    floatArrayOf(panSub * 0.25f, 0.08f + eLfe * 0.12f, 0.45f, eLfe, 0.60f),               // LFE
+                    floatArrayOf(-0.84f, 0.28f + eSl * 0.24f, -0.14f, eSl, 0.48f),                        // SL
+                    floatArrayOf(0.84f, 0.28f + eSr * 0.24f, -0.14f, eSr, 0.48f),                         // SR
+                    floatArrayOf(-0.42f + panAir * 0.15f, 0.78f + eHeight * 0.16f, 0.10f, eHeight, 0.58f),// HL
+                    floatArrayOf(0.42f + panAir * 0.15f, 0.78f + eHeight * 0.16f, 0.10f, eHeight, 0.58f), // HR
+                )
+                smoothSourcesLocked(targets)
+                sourcesList = listOf(
+                    StageSourceVector("fl", "FL", srcX[0], srcY[0], srcZ[0], srcE[0], srcSpread[0]),
+                    StageSourceVector("fr", "FR", srcX[1], srcY[1], srcZ[1], srcE[1], srcSpread[1]),
+                    StageSourceVector("fc", "Center", srcX[2], srcY[2], srcZ[2], srcE[2], srcSpread[2]),
+                    StageSourceVector("lfe", "LFE", srcX[3], srcY[3], srcZ[3], srcE[3], srcSpread[3]),
+                    StageSourceVector("sl", "SL", srcX[4], srcY[4], srcZ[4], srcE[4], srcSpread[4]),
+                    StageSourceVector("sr", "SR", srcX[5], srcY[5], srcZ[5], srcE[5], srcSpread[5]),
+                    StageSourceVector("hl", "Height L", srcX[6], srcY[6], srcZ[6], srcE[6], srcSpread[6]),
+                    StageSourceVector("hr", "Height R", srcX[7], srcY[7], srcZ[7], srcE[7], srcSpread[7]),
+                )
+
+                val zoneTargets = floatArrayOf(eFc, eLfe, energyPunch, eFl, eFr, eSl, eSr)
+                updateZonesLocked(zoneTargets)
+            } else {
+                // Live stereo per-song stage geometry driven by real pan, M/S width, and spectral height
+                val spreadVocal = (1f - directVocal).coerceIn(0.1f, 1f)
+                val spreadPunch = (1f - directPunch).coerceIn(0.1f, 1f)
+                val spreadAir = (1f - directAir).coerceIn(0.15f, 1f)
+                val airRatioL = (rmsAirL / (rmsVocalL + rmsAirL + 0.001)).toFloat().coerceIn(0f, 1f)
+                val airRatioR = (rmsAirR / (rmsVocalR + rmsAirR + 0.001)).toFloat().coerceIn(0f, 1f)
+
+                val targets = arrayOf(
+                    floatArrayOf(panSub * 0.45f, 0.08f + energySub * 0.14f, 0.30f + directSub * 0.42f, energySub, 0.62f),
+                    floatArrayOf(panPunch * 0.62f, 0.20f + energyPunch * 0.22f, 0.36f + directPunch * 0.38f, energyPunch, spreadPunch * 0.55f + 0.2f),
+                    floatArrayOf(panVocal * 0.52f, 0.38f + energyVocal * 0.24f, 0.48f + directVocal * 0.38f, energyVocal, spreadVocal * 0.45f + 0.18f),
+                    floatArrayOf((-0.42f - spreadVocal * 0.42f).coerceIn(-0.92f, -0.22f), 0.24f + airRatioL * 0.38f, 0.06f + directVocal * 0.46f, energyInstrL, 0.42f),
+                    floatArrayOf((0.42f + spreadVocal * 0.42f).coerceIn(0.22f, 0.92f), 0.24f + airRatioR * 0.38f, 0.06f + directVocal * 0.46f, energyInstrR, 0.42f),
+                    floatArrayOf(panAir * 0.68f, 0.64f + energyAir * 0.26f, -0.44f + directAir * 0.52f, energyAir, spreadAir * 0.65f + 0.25f),
+                )
+                smoothSourcesLocked(targets)
+                sourcesList = listOf(
+                    StageSourceVector("sub", "Sub", srcX[0], srcY[0], srcZ[0], srcE[0], srcSpread[0]),
+                    StageSourceVector("drums", "Drums", srcX[1], srcY[1], srcZ[1], srcE[1], srcSpread[1]),
+                    StageSourceVector("vocals", "Vocals", srcX[2], srcY[2], srcZ[2], srcE[2], srcSpread[2]),
+                    StageSourceVector("instr_l", "Inst L", srcX[3], srcY[3], srcZ[3], srcE[3], srcSpread[3]),
+                    StageSourceVector("instr_r", "Inst R", srcX[4], srcY[4], srcZ[4], srcE[4], srcSpread[4]),
+                    StageSourceVector("air", "Air", srcX[5], srcY[5], srcZ[5], srcE[5], srcSpread[5]),
+                )
+
+                val zoneTargets = floatArrayOf(
+                    energyVocal,
+                    energySub,
+                    energyPunch,
+                    energyInstrL,
+                    energyInstrR,
+                    (energyAir * (if (panAir <= 0f) 1f else 0.72f)).coerceIn(0f, 1f),
+                    (energyAir * (if (panAir >= 0f) 1f else 0.72f)).coerceIn(0f, 1f),
+                )
+                updateZonesLocked(zoneTargets)
+            }
+
             if (nowMs - lastEmitMs >= 32L) {
                 lastEmitMs = nowMs
                 _state.value = OxytocinAudioTelemetrySnapshot(
                     beatPulse = beatPulse,
                     estimatedBpm = estimatedBpm,
+                    bpmConfidence = bpmConfidence,
                     overallEnergy = (rmsTotal * 2.8f).coerceIn(0f, 1f),
-                    isMultichannel = channelCount > 2,
+                    isMultichannel = isMultich,
                     channelCount = channelCount,
+                    activeTrackId = activeTrackId,
                     zoneEnergies = List(7) { smoothZones[it] },
+                    sources = sourcesList,
                 )
             }
+        }
+    }
+
+    private fun panOf(leftRms: Double, rightRms: Double): Float {
+        val denom = leftRms + rightRms
+        if (denom <= 1e-6) return 0f
+        return ((rightRms - leftRms) / denom).toFloat().coerceIn(-1f, 1f)
+    }
+
+    private fun directnessOf(midSq: Double, sideSq: Double): Float {
+        val total = midSq + sideSq
+        if (total <= 1e-9) return 0.5f
+        return (midSq / total).toFloat().coerceIn(0f, 1f)
+    }
+
+    private fun smoothSourcesLocked(targets: Array<FloatArray>) {
+        if (!srcInitialized) {
+            for (i in targets.indices) {
+                val t = targets[i]
+                srcX[i] = t[0]
+                srcY[i] = t[1]
+                srcZ[i] = t[2]
+                srcE[i] = t[3]
+                srcSpread[i] = t[4]
+            }
+            srcInitialized = true
+            return
+        }
+        for (i in targets.indices) {
+            val t = targets[i]
+            // Position drifts gently so each song breathes without jittering
+            val posAlpha = 0.08f
+            srcX[i] += (t[0] - srcX[i]) * posAlpha
+            srcY[i] += (t[1] - srcY[i]) * posAlpha
+            srcZ[i] += (t[2] - srcZ[i]) * posAlpha
+            srcSpread[i] += (t[4] - srcSpread[i]) * 0.10f
+            // Energy reacts rapidly on attack and decays smoothly
+            val eAlpha = if (t[3] > srcE[i]) 0.44f else 0.18f
+            srcE[i] += (t[3] - srcE[i]) * eAlpha
+        }
+    }
+
+    private fun updateZonesLocked(targets: FloatArray) {
+        for (i in 0..6) {
+            val alpha = if (targets[i] > smoothZones[i]) 0.42f else 0.18f
+            smoothZones[i] += (targets[i] - smoothZones[i]) * alpha
+        }
+    }
+
+    /**
+     * Normalized autocorrelation comb filter over the 6s onset flux ring buffer.
+     * Evaluates lags covering 68..176 BPM with harmonic/sub-harmonic reinforcement
+     * and a gentle perceptual Gaussian octave prior around 118 BPM.
+     */
+    private fun evaluateAutocorrelationBpmLocked() {
+        val n = onsetFilled
+        if (n < MIN_FRAMES_FOR_BPM) return
+
+        // Linearize newest `n` onset values & subtract mean
+        val seq = FloatArray(n)
+        val start = (onsetWriteIdx - n + ONSET_RING_SIZE) % ONSET_RING_SIZE
+        var mean = 0.0
+        for (i in 0 until n) {
+            val v = onsetRing[(start + i) % ONSET_RING_SIZE]
+            seq[i] = v
+            mean += v
+        }
+        mean /= n
+        var variance = 0.0
+        for (i in 0 until n) {
+            val d = seq[i] - mean
+            seq[i] = d.toFloat()
+            variance += d * d
+        }
+        if (variance < 1e-4) return
+
+        val minLag = (ONSET_HZ * 60.0 / 176.0).roundToInt().coerceAtLeast(10) // ~14 frames
+        val maxLag = (ONSET_HZ * 60.0 / 68.0).roundToInt().coerceAtMost(n / 2 - 1) // ~35 frames
+        if (maxLag <= minLag) return
+
+        fun normCorr(lag: Int): Double {
+            if (lag <= 0 || lag >= n - 8) return 0.0
+            var num = 0.0
+            var eA = 0.0
+            var eB = 0.0
+            val count = n - lag
+            for (i in 0 until count) {
+                val a = seq[i].toDouble()
+                val b = seq[i + lag].toDouble()
+                num += a * b
+                eA += a * a
+                eB += b * b
+            }
+            val denom = sqrt(eA * eB)
+            return if (denom > 1e-8) max(0.0, num / denom) else 0.0
+        }
+
+        val rawScores = DoubleArray(maxLag - minLag + 1)
+        var bestIdx = -1
+        var bestScore = -1.0
+        var sumScore = 0.0
+        for (lag in minLag..maxLag) {
+            val bpm = (ONSET_HZ * 60.0) / lag
+            val r1 = normCorr(lag)
+            val r2 = normCorr(lag * 2)
+            val rHalf = normCorr((lag / 2).coerceAtLeast(1))
+            val combined = r1 * 0.62 + r2 * 0.24 + rHalf * 0.14
+            // Perceptual tempo prior centered at 118 BPM in log2 octave space
+            val octDist = ln(bpm / 118.0) / ln(2.0)
+            val prior = exp(-(octDist * octDist) / (2.0 * 0.62 * 0.62))
+            val score = combined * (0.68 + 0.32 * prior)
+            val idx = lag - minLag
+            rawScores[idx] = score
+            sumScore += score
+            if (score > bestScore) {
+                bestScore = score
+                bestIdx = idx
+            }
+        }
+        if (bestIdx < 0 || bestScore <= 0.08) return
+
+        val avgScore = sumScore / rawScores.size
+        val conf = ((bestScore - avgScore) / (bestScore + 1e-4)).toFloat().coerceIn(0f, 1f)
+        if (conf < 0.24f) return
+
+        // Parabolic peak interpolation around best lag for sub-frame BPM accuracy
+        val bestLag = minLag + bestIdx
+        val leftS = if (bestIdx > 0) rawScores[bestIdx - 1] else bestScore
+        val rightS = if (bestIdx < rawScores.lastIndex) rawScores[bestIdx + 1] else bestScore
+        val denom = leftS - 2.0 * bestScore + rightS
+        val shift = if (abs(denom) > 1e-6) (0.5 * (leftS - rightS) / denom).coerceIn(-0.48, 0.48) else 0.0
+        val refinedLag = (bestLag + shift).coerceAtLeast(minLag.toDouble())
+        val detectedBpm = ((ONSET_HZ * 60.0) / refinedLag).toFloat().coerceIn(68f, 176f)
+
+        if (estimatedBpm <= 0f || (!bpmSeeded && bpmConfidence < 0.28f)) {
+            estimatedBpm = detectedBpm
+            bpmConfidence = conf
+        } else {
+            val blend = if (conf > 0.50f) 0.28f else 0.16f
+            // Guard against spurious half/double jumps when current lock is confident
+            val ratio = detectedBpm / estimatedBpm
+            val candidate = when {
+                ratio in 1.88f..2.12f && estimatedBpm in 68f..104f -> estimatedBpm
+                ratio in 0.47f..0.53f && estimatedBpm in 118f..176f -> estimatedBpm
+                else -> detectedBpm
+            }
+            estimatedBpm = estimatedBpm * (1f - blend) + candidate * blend
+            bpmConfidence = bpmConfidence * 0.72f + conf * 0.28f
         }
     }
 }

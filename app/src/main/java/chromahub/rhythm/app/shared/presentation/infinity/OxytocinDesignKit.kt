@@ -407,43 +407,54 @@ fun OxytocinBlurAnimatedText(
     textAlign: TextAlign = TextAlign.Center,
     overflow: TextOverflow = TextOverflow.Ellipsis,
     direction: Int = 1,
-    durationMs: Int = 340,
+    durationMs: Int = 240,
 ) {
     val blurProgress = remember { Animatable(0f) }
     LaunchedEffect(text) {
         blurProgress.snapTo(1f)
         blurProgress.animateTo(
             targetValue = 0f,
-            animationSpec = tween(durationMillis = durationMs, easing = InfinityMotion.EasePhysical),
+            animationSpec = tween(durationMillis = (durationMs * 0.85f).toInt().coerceAtLeast(160), easing = InfinityMotion.EasePhysical),
         )
+    }
+
+    val align = when (textAlign) {
+        TextAlign.Center -> Alignment.Center
+        TextAlign.End -> Alignment.CenterEnd
+        else -> Alignment.CenterStart
     }
 
     AnimatedContent(
         targetState = text,
+        contentAlignment = align,
         transitionSpec = {
             val slideSign = if (direction >= 0) 1 else -1
+            val enterDur = durationMs.coerceAtLeast(180)
+            val exitDur = (durationMs * 0.45f).toInt().coerceIn(90, 120)
             val transform: ContentTransform = (
-                fadeIn(tween(durationMs, easing = InfinityMotion.EasePhysical)) +
-                    slideInVertically(tween(durationMs, easing = InfinityMotion.EasePhysical)) { h ->
-                        (h * 0.28f * slideSign).toInt()
+                fadeIn(tween(enterDur, delayMillis = 60, easing = InfinityMotion.EasePhysical)) +
+                    slideInVertically(tween(enterDur + 20, delayMillis = 50, easing = InfinityMotion.EasePhysical)) { h ->
+                        (h * 0.22f * slideSign).toInt()
                     } +
-                    scaleIn(initialScale = 0.96f, animationSpec = tween(durationMs, easing = InfinityMotion.EasePhysical))
+                    scaleIn(
+                        initialScale = 0.975f,
+                        animationSpec = tween(enterDur + 20, delayMillis = 50, easing = InfinityMotion.EasePhysical),
+                    )
                 ) togetherWith (
-                fadeOut(tween((durationMs * 0.65f).toInt(), easing = InfinityMotion.EaseExit)) +
-                    slideOutVertically(tween((durationMs * 0.65f).toInt(), easing = InfinityMotion.EaseExit)) { h ->
-                        (-h * 0.24f * slideSign).toInt()
-                    } +
-                    scaleOut(targetScale = 0.97f, animationSpec = tween((durationMs * 0.65f).toInt(), easing = InfinityMotion.EaseExit))
+                fadeOut(tween(exitDur, easing = InfinityMotion.EaseExit)) +
+                    slideOutVertically(tween(exitDur + 10, easing = InfinityMotion.EaseExit)) { h ->
+                        (-h * 0.16f * slideSign).toInt()
+                    }
                 )
             transform
         },
         modifier = modifier.graphicsLayer {
             val bp = blurProgress.value
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && bp > 0.04f) {
-                val radiusPx = (bp * 12f * density).coerceAtLeast(0.1f)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && bp > 0.06f) {
+                val radiusPx = (bp * 3.5f * density).coerceAtLeast(0.1f)
                 renderEffect = RenderEffect.createBlurEffect(
                     radiusPx,
-                    radiusPx * 0.55f,
+                    radiusPx * 0.45f,
                     Shader.TileMode.DECAL,
                 ).asComposeRenderEffect()
             } else {
