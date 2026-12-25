@@ -87,20 +87,15 @@ object OxytocinIcons {
         Canvas(modifier = modifier) {
             val w = size.width
             val h = size.height
-            val path = Path().apply {
-                // Soft rounded organic play triangle shifted slightly right for optical center
-                moveTo(w * 0.28f, h * 0.16f)
-                lineTo(w * 0.84f, h * 0.50f)
-                lineTo(w * 0.28f, h * 0.84f)
-                close()
-            }
-            val radius = minOf(w, h) * 0.13f
-            drawPath(
-                path = path,
-                color = tint,
-                style = Stroke(width = radius * 1.4f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+            val tri = roundedPolygonPath(
+                points = listOf(
+                    Offset(w * 0.28f, h * 0.19f),
+                    Offset(w * 0.82f, h * 0.50f),
+                    Offset(w * 0.28f, h * 0.81f),
+                ),
+                cornerRadius = minOf(w, h) * 0.085f,
             )
-            drawPath(path = path, color = tint)
+            drawPath(path = tri, color = tint)
         }
     }
 
@@ -112,19 +107,19 @@ object OxytocinIcons {
         Canvas(modifier = modifier) {
             val w = size.width
             val h = size.height
-            val barW = w * 0.22f
-            val barH = h * 0.66f
-            val top = (h - barH) / 2f
-            val cr = CornerRadius(barW * 0.48f, barW * 0.48f)
+            val barW = w * 0.19f
+            val barH = h * 0.60f
+            val top = (h - barH) * 0.5f
+            val cr = CornerRadius(barW * 0.5f, barW * 0.5f)
             drawRoundRect(
                 color = tint,
-                topLeft = Offset(w * 0.21f, top),
+                topLeft = Offset(w * 0.25f, top),
                 size = Size(barW, barH),
                 cornerRadius = cr,
             )
             drawRoundRect(
                 color = tint,
-                topLeft = Offset(w * 0.57f, top),
+                topLeft = Offset(w * 0.56f, top),
                 size = Size(barW, barH),
                 cornerRadius = cr,
             )
@@ -147,35 +142,32 @@ object OxytocinIcons {
             val h = size.height
             if (progress < 0.5f) {
                 val p = 1f - progress * 2f
-                val path = Path().apply {
-                    moveTo(w * (0.28f + (1f - p) * 0.05f), h * 0.17f)
-                    lineTo(w * (0.83f - (1f - p) * 0.2f), h * 0.50f)
-                    lineTo(w * (0.28f + (1f - p) * 0.05f), h * 0.83f)
-                    close()
-                }
-                val r = minOf(w, h) * 0.12f
-                drawPath(
-                    path = path,
-                    color = tint.copy(alpha = (0.3f + 0.7f * p).coerceIn(0f, 1f)),
-                    style = Stroke(width = r * 1.35f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                val tri = roundedPolygonPath(
+                    points = listOf(
+                        Offset(w * (0.28f + (1f - p) * 0.05f), h * 0.19f),
+                        Offset(w * (0.82f - (1f - p) * 0.18f), h * 0.50f),
+                        Offset(w * (0.28f + (1f - p) * 0.05f), h * 0.81f),
+                    ),
+                    cornerRadius = minOf(w, h) * 0.085f,
                 )
-                drawPath(path = path, color = tint.copy(alpha = p.coerceIn(0f, 1f)))
+                drawPath(path = tri, color = tint.copy(alpha = (tint.alpha * p).coerceIn(0f, 1f)))
             } else {
                 val p = (progress - 0.5f) * 2f
-                val barW = w * 0.21f
-                val barH = h * (0.42f + 0.24f * p)
-                val top = (h - barH) / 2f
+                val barW = w * 0.19f
+                val barH = h * (0.40f + 0.20f * p)
+                val top = (h - barH) * 0.5f
                 val spread = (1f - p) * w * 0.08f
                 val cr = CornerRadius(barW * 0.5f, barW * 0.5f)
+                val a = (tint.alpha * p).coerceIn(0f, 1f)
                 drawRoundRect(
-                    color = tint.copy(alpha = p.coerceIn(0f, 1f)),
-                    topLeft = Offset(w * 0.21f + spread, top),
+                    color = tint.copy(alpha = a),
+                    topLeft = Offset(w * 0.25f + spread, top),
                     size = Size(barW, barH),
                     cornerRadius = cr,
                 )
                 drawRoundRect(
-                    color = tint.copy(alpha = p.coerceIn(0f, 1f)),
-                    topLeft = Offset(w * 0.58f - spread, top),
+                    color = tint.copy(alpha = a),
+                    topLeft = Offset(w * 0.56f - spread, top),
                     size = Size(barW, barH),
                     cornerRadius = cr,
                 )
@@ -191,25 +183,21 @@ object OxytocinIcons {
         Canvas(modifier = modifier) {
             val w = size.width
             val h = size.height
-            val tri = Path().apply {
-                moveTo(w * 0.18f, h * 0.24f)
-                lineTo(w * 0.62f, h * 0.50f)
-                lineTo(w * 0.18f, h * 0.76f)
-                close()
-            }
-            val r = minOf(w, h) * 0.10f
-            drawPath(
-                path = tri,
-                color = tint,
-                style = Stroke(width = r * 1.15f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+            val tri = roundedPolygonPath(
+                points = listOf(
+                    Offset(w * 0.20f, h * 0.23f),
+                    Offset(w * 0.64f, h * 0.50f),
+                    Offset(w * 0.20f, h * 0.77f),
+                ),
+                cornerRadius = minOf(w, h) * 0.065f,
             )
             drawPath(path = tri, color = tint)
 
-            val barW = w * 0.125f
-            val barH = h * 0.56f
+            val barW = w * 0.12f
+            val barH = h * 0.54f
             drawRoundRect(
                 color = tint,
-                topLeft = Offset(w * 0.72f, (h - barH) / 2f),
+                topLeft = Offset(w * 0.70f, h * 0.23f),
                 size = Size(barW, barH),
                 cornerRadius = CornerRadius(barW * 0.5f, barW * 0.5f),
             )
@@ -224,25 +212,21 @@ object OxytocinIcons {
         Canvas(modifier = modifier) {
             val w = size.width
             val h = size.height
-            val barW = w * 0.125f
-            val barH = h * 0.56f
+            val barW = w * 0.12f
+            val barH = h * 0.54f
             drawRoundRect(
                 color = tint,
-                topLeft = Offset(w * 0.155f, (h - barH) / 2f),
+                topLeft = Offset(w * 0.18f, h * 0.23f),
                 size = Size(barW, barH),
                 cornerRadius = CornerRadius(barW * 0.5f, barW * 0.5f),
             )
-            val tri = Path().apply {
-                moveTo(w * 0.82f, h * 0.24f)
-                lineTo(w * 0.38f, h * 0.50f)
-                lineTo(w * 0.82f, h * 0.76f)
-                close()
-            }
-            val r = minOf(w, h) * 0.10f
-            drawPath(
-                path = tri,
-                color = tint,
-                style = Stroke(width = r * 1.15f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+            val tri = roundedPolygonPath(
+                points = listOf(
+                    Offset(w * 0.80f, h * 0.23f),
+                    Offset(w * 0.36f, h * 0.50f),
+                    Offset(w * 0.80f, h * 0.77f),
+                ),
+                cornerRadius = minOf(w, h) * 0.065f,
             )
             drawPath(path = tri, color = tint)
         }
@@ -256,16 +240,14 @@ object OxytocinIcons {
         Canvas(modifier = modifier) {
             val w = size.width
             val h = size.height
-            val stroke = h * 0.105f
-            // Subtle asymmetric 3-bar capsule rhythm feels far more modern than rigid bars
-            val ys = floatArrayOf(0.27f, 0.50f, 0.73f)
-            val lefts = floatArrayOf(0.14f, 0.14f, 0.28f)
-            val rights = floatArrayOf(0.86f, 0.86f, 0.86f)
+            val stroke = minOf(w, h) * 0.078f
+            val ys = floatArrayOf(0.28f, 0.50f, 0.72f)
+            val lefts = floatArrayOf(0.18f, 0.18f, 0.34f)
             for (i in 0..2) {
                 drawLine(
                     color = tint,
                     start = Offset(w * lefts[i], h * ys[i]),
-                    end = Offset(w * rights[i], h * ys[i]),
+                    end = Offset(w * 0.82f, h * ys[i]),
                     strokeWidth = stroke,
                     cap = StrokeCap.Round,
                 )
@@ -355,8 +337,8 @@ object OxytocinIcons {
     }
 
     /**
-     * Softly-rounded staggered horizontal lyrics lines glyph
-     * (replaces bundled Material "lyrics" symbol which renders as a flag).
+     * Softly-rounded quote/speech bubble with two horizontal lyric bars inside
+     * (synced with OxytocinIconSet and clearly distinct from Menu3Bars).
      */
     @Composable
     fun Lyrics(
@@ -366,22 +348,27 @@ object OxytocinIcons {
         Canvas(modifier = modifier) {
             val w = size.width
             val h = size.height
-            val barH = h * 0.135f
-            val cr = CornerRadius(barH * 0.5f, barH * 0.5f)
-            val left = w * 0.12f
-            val specs = arrayOf(
-                Triple(0.24f, 0.76f, 0.96f),
-                Triple(0.50f, 0.54f, 1.00f),
-                Triple(0.76f, 0.66f, 0.78f),
-            )
-            for ((cyFrac, widthFrac, alphaFrac) in specs) {
-                drawRoundRect(
-                    color = tint.copy(alpha = tint.alpha * alphaFrac),
-                    topLeft = Offset(left, h * cyFrac - barH * 0.5f),
-                    size = Size(w * widthFrac, barH),
-                    cornerRadius = cr,
-                )
+            val m = minOf(w, h)
+            val bubble = Path().apply {
+                moveTo(w * 0.26f, h * 0.18f)
+                lineTo(w * 0.74f, h * 0.18f)
+                quadraticTo(w * 0.86f, h * 0.18f, w * 0.86f, h * 0.30f)
+                lineTo(w * 0.86f, h * 0.59f)
+                quadraticTo(w * 0.86f, h * 0.71f, w * 0.74f, h * 0.71f)
+                lineTo(w * 0.38f, h * 0.71f)
+                lineTo(w * 0.23f, h * 0.83f)
+                quadraticTo(w * 0.18f, h * 0.86f, w * 0.18f, h * 0.80f)
+                lineTo(w * 0.18f, h * 0.69f)
+                quadraticTo(w * 0.14f, h * 0.66f, w * 0.14f, h * 0.59f)
+                lineTo(w * 0.14f, h * 0.30f)
+                quadraticTo(w * 0.14f, h * 0.18f, w * 0.26f, h * 0.18f)
+                close()
             }
+            val thin = Stroke(width = m * 0.073f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            val barSw = m * 0.068f
+            drawPath(bubble, color = tint, style = thin)
+            drawLine(tint, Offset(w * 0.30f, h * 0.38f), Offset(w * 0.70f, h * 0.38f), barSw, StrokeCap.Round)
+            drawLine(tint, Offset(w * 0.30f, h * 0.53f), Offset(w * 0.58f, h * 0.53f), barSw, StrokeCap.Round)
         }
     }
 
@@ -399,30 +386,30 @@ object OxytocinIcons {
         Canvas(modifier = modifier) {
             val w = size.width
             val h = size.height
-            val sw = minOf(w, h) * 0.082f
+            val sw = minOf(w, h) * 0.080f
             val house = Path().apply {
-                moveTo(w * 0.15f, h * 0.45f)
-                quadraticTo(w * 0.15f, h * 0.39f, w * 0.21f, h * 0.34f)
-                lineTo(w * 0.44f, h * 0.165f)
-                quadraticTo(w * 0.50f, h * 0.12f, w * 0.56f, h * 0.165f)
-                lineTo(w * 0.79f, h * 0.34f)
-                quadraticTo(w * 0.85f, h * 0.39f, w * 0.85f, h * 0.45f)
-                lineTo(w * 0.85f, h * 0.72f)
-                quadraticTo(w * 0.85f, h * 0.86f, w * 0.71f, h * 0.86f)
-                lineTo(w * 0.29f, h * 0.86f)
-                quadraticTo(w * 0.15f, h * 0.86f, w * 0.15f, h * 0.72f)
+                moveTo(w * 0.16f, h * 0.44f)
+                quadraticTo(w * 0.16f, h * 0.385f, w * 0.215f, h * 0.34f)
+                lineTo(w * 0.445f, h * 0.165f)
+                quadraticTo(w * 0.50f, h * 0.125f, w * 0.555f, h * 0.165f)
+                lineTo(w * 0.785f, h * 0.34f)
+                quadraticTo(w * 0.84f, h * 0.385f, w * 0.84f, h * 0.44f)
+                lineTo(w * 0.84f, h * 0.725f)
+                quadraticTo(w * 0.84f, h * 0.855f, w * 0.71f, h * 0.855f)
+                lineTo(w * 0.29f, h * 0.855f)
+                quadraticTo(w * 0.16f, h * 0.855f, w * 0.16f, h * 0.725f)
                 close()
             }
             if (filled) {
                 val door = Path().apply {
                     addRoundRect(
                         androidx.compose.ui.geometry.RoundRect(
-                            left = w * 0.405f,
-                            top = h * 0.56f,
-                            right = w * 0.595f,
+                            left = w * 0.415f,
+                            top = h * 0.565f,
+                            right = w * 0.585f,
                             bottom = h * 0.88f,
-                            topLeftCornerRadius = CornerRadius(w * 0.095f, w * 0.095f),
-                            topRightCornerRadius = CornerRadius(w * 0.095f, w * 0.095f),
+                            topLeftCornerRadius = CornerRadius(w * 0.085f, w * 0.085f),
+                            topRightCornerRadius = CornerRadius(w * 0.085f, w * 0.085f),
                             bottomLeftCornerRadius = CornerRadius.Zero,
                             bottomRightCornerRadius = CornerRadius.Zero,
                         )
@@ -439,24 +426,24 @@ object OxytocinIcons {
                     style = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round),
                 )
                 val doorArch = Path().apply {
-                    moveTo(w * 0.415f, h * 0.855f)
-                    lineTo(w * 0.415f, h * 0.65f)
-                    quadraticTo(w * 0.415f, h * 0.565f, w * 0.50f, h * 0.565f)
-                    quadraticTo(w * 0.585f, h * 0.565f, w * 0.585f, h * 0.65f)
-                    lineTo(w * 0.585f, h * 0.855f)
+                    moveTo(w * 0.42f, h * 0.85f)
+                    lineTo(w * 0.42f, h * 0.655f)
+                    quadraticTo(w * 0.42f, h * 0.575f, w * 0.50f, h * 0.575f)
+                    quadraticTo(w * 0.58f, h * 0.575f, w * 0.58f, h * 0.655f)
+                    lineTo(w * 0.58f, h * 0.85f)
                 }
                 drawPath(
                     path = doorArch,
                     color = tint,
-                    style = Stroke(width = sw * 0.92f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    style = Stroke(width = minOf(w, h) * 0.073f, cap = StrokeCap.Round, join = StrokeJoin.Round),
                 )
             }
         }
     }
 
     /**
-     * Softly-rounded Oxytocin Library dock icon (layered rounded vinyl sleeves with true vector
-     * compound cutout — zero BlendMode.Clear holes over glass/blur backgrounds).
+     * Softly-rounded Oxytocin Library dock icon (layered card with crisp centered eighth-note).
+     * Uses true vector [PathOperation.Difference] — zero BlendMode.Clear holes over glass/blur.
      */
     @Composable
     fun DockLibrary(
@@ -467,76 +454,62 @@ object OxytocinIcons {
         Canvas(modifier = modifier) {
             val w = size.width
             val h = size.height
-            val sw = minOf(w, h) * 0.082f
-            val frontRect = androidx.compose.ui.geometry.RoundRect(
-                left = w * 0.14f,
-                top = h * 0.27f,
-                right = w * 0.75f,
-                bottom = h * 0.86f,
-                cornerRadius = CornerRadius(w * 0.145f, w * 0.145f),
-            )
-            // Harmonious peeking back sleeve curve
-            val backPath = Path().apply {
-                moveTo(w * 0.28f, h * 0.17f)
-                lineTo(w * 0.72f, h * 0.17f)
-                cubicTo(w * 0.82f, h * 0.17f, w * 0.86f, h * 0.21f, w * 0.86f, h * 0.31f)
-                lineTo(w * 0.86f, h * 0.72f)
+            val sw = minOf(w, h) * 0.080f
+            val st = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            val cap = Path().apply {
+                moveTo(w * 0.26f, h * 0.175f)
+                lineTo(w * 0.74f, h * 0.175f)
             }
-            drawPath(
-                path = backPath,
-                color = tint.copy(alpha = if (filled) tint.alpha * 0.72f else tint.alpha * 0.76f),
-                style = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round),
-            )
-            val frontPath = Path().apply { addRoundRect(frontRect) }
+            drawPath(path = cap, color = tint.copy(alpha = tint.alpha * 0.68f), style = st)
+            val front = Path().apply {
+                addRoundRect(
+                    androidx.compose.ui.geometry.RoundRect(
+                        rect = Rect(w * 0.15f, h * 0.29f, w * 0.85f, h * 0.86f),
+                        cornerRadius = CornerRadius(w * 0.15f, w * 0.15f),
+                    )
+                )
+            }
             if (filled) {
-                // Subtract clean centered notehead + vertical bar + angled flag using PathOperation.Difference
                 val noteCut = Path().apply {
-                    addOval(Rect(w * 0.305f, h * 0.595f, w * 0.455f, h * 0.735f))
+                    addOval(Rect(w * 0.355f, h * 0.60f, w * 0.515f, h * 0.74f))
                     addRoundRect(
                         androidx.compose.ui.geometry.RoundRect(
-                            left = w * 0.425f,
-                            top = h * 0.42f,
-                            right = w * 0.495f,
-                            bottom = h * 0.68f,
-                            cornerRadius = CornerRadius(w * 0.035f, w * 0.035f),
+                            rect = Rect(w * 0.485f, h * 0.41f, w * 0.55f, h * 0.68f),
+                            cornerRadius = CornerRadius(w * 0.032f, w * 0.032f),
                         )
                     )
                     addPath(
                         Path().apply {
-                            moveTo(w * 0.435f, h * 0.425f)
-                            lineTo(w * 0.575f, h * 0.465f)
-                            quadraticTo(w * 0.605f, h * 0.475f, w * 0.59f, h * 0.51f)
-                            quadraticTo(w * 0.58f, h * 0.535f, w * 0.55f, h * 0.525f)
-                            lineTo(w * 0.435f, h * 0.495f)
+                            moveTo(w * 0.49f, h * 0.41f)
+                            lineTo(w * 0.635f, h * 0.45f)
+                            quadraticTo(w * 0.665f, h * 0.46f, w * 0.65f, h * 0.495f)
+                            quadraticTo(w * 0.64f, h * 0.52f, w * 0.61f, h * 0.51f)
+                            lineTo(w * 0.49f, h * 0.478f)
                             close()
                         }
                     )
                 }
-                val combined = Path().apply { op(frontPath, noteCut, PathOperation.Difference) }
+                val combined = Path().apply { op(front, noteCut, PathOperation.Difference) }
                 drawPath(path = combined, color = tint)
             } else {
-                drawPath(
-                    path = frontPath,
-                    color = tint,
-                    style = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round),
-                )
+                drawPath(path = front, color = tint, style = st)
                 drawOval(
                     color = tint,
-                    topLeft = Offset(w * 0.315f, h * 0.60f),
-                    size = Size(w * 0.14f, h * 0.13f),
+                    topLeft = Offset(w * 0.36f, h * 0.605f),
+                    size = Size(w * 0.15f, h * 0.13f),
                 )
                 drawLine(
                     color = tint,
-                    start = Offset(w * 0.438f, h * 0.66f),
-                    end = Offset(w * 0.438f, h * 0.45f),
-                    strokeWidth = sw * 0.86f,
+                    start = Offset(w * 0.49f, h * 0.665f),
+                    end = Offset(w * 0.49f, h * 0.445f),
+                    strokeWidth = sw * 0.88f,
                     cap = StrokeCap.Round,
                 )
                 drawLine(
                     color = tint,
-                    start = Offset(w * 0.438f, h * 0.45f),
-                    end = Offset(w * 0.56f, h * 0.485f),
-                    strokeWidth = sw * 0.86f,
+                    start = Offset(w * 0.49f, h * 0.445f),
+                    end = Offset(w * 0.62f, h * 0.485f),
+                    strokeWidth = sw * 0.88f,
                     cap = StrokeCap.Round,
                 )
             }
@@ -544,7 +517,7 @@ object OxytocinIcons {
     }
 
     /**
-     * Softly-rounded Oxytocin Search dock icon (sculpted lens + rounded handle).
+     * Softly-rounded Oxytocin Search dock icon (crisp lens + exact 45-degree tangent handle).
      */
     @Composable
     fun DockSearch(
@@ -555,13 +528,10 @@ object OxytocinIcons {
         Canvas(modifier = modifier) {
             val w = size.width
             val h = size.height
-            val sw = minOf(w, h) * (if (filled) 0.108f else 0.084f)
-            val center = Offset(w * 0.445f, h * 0.445f)
-            val radius = w * 0.275f
-            if (filled) {
-                drawCircle(color = tint.copy(alpha = tint.alpha * 0.16f), radius = radius, center = center)
-                drawCircle(color = tint.copy(alpha = tint.alpha * 0.22f), radius = radius * 0.56f, center = center, style = Stroke(width = sw * 0.45f))
-            }
+            val m = minOf(w, h)
+            val sw = m * (if (filled) 0.095f else 0.080f)
+            val center = Offset(w * 0.435f, h * 0.435f)
+            val radius = m * 0.275f
             drawCircle(
                 color = tint,
                 radius = radius,
@@ -570,8 +540,8 @@ object OxytocinIcons {
             )
             drawLine(
                 color = tint,
-                start = Offset(w * 0.66f, h * 0.66f),
-                end = Offset(w * 0.84f, h * 0.84f),
+                start = Offset(center.x + radius * 0.707f, center.y + radius * 0.707f),
+                end = Offset(w * 0.835f, h * 0.835f),
                 strokeWidth = sw,
                 cap = StrokeCap.Round,
             )

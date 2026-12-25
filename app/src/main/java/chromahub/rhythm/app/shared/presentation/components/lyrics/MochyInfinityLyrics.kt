@@ -29,6 +29,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -166,8 +167,75 @@ private fun cachedDecalBlur(radiusPx: Float): RenderEffect? {
 private fun needsSpaceAfter(word: EnhancedWord, nextWord: EnhancedWord?): Boolean {
     if (nextWord == null || word.isPart) return false
     if (word.text.endsWith(' ') || nextWord.text.startsWith(' ')) return false
-    val firstNext = nextWord.text.firstOrNull() ?: return false
-    return firstNext !in ",.!?;:)]}'\"…"
+    val nextText = nextWord.text
+    val firstNext = nextText.firstOrNull() ?: return false
+    if (firstNext in ",.!?;:)]}…") return false
+    if ((firstNext == '"' || firstNext == '\'') && nextText.length == 1) return false
+    return true
+}
+
+/**
+ * Normalizes enhanced word timestamps monotonically within a line so words always
+ * illuminate strictly left-to-right even when upstream LRC files contain out-of-order,
+ * missing, or slightly drifted word start times.
+ */
+private fun normalizeWordTimings(
+    line: EnhancedLyricLine,
+    nextLineStart: Long?,
+): EnhancedLyricLine {
+    if (line.words.isEmpty()) return line
+    val lineStart = line.lineTimestamp.coerceAtLeast(0L)
+    val fallbackEnd = lineStart + (line.words.size * 380L).coerceAtLeast(1_600L)
+    val lineEnd = when {
+        line.lineEndtime > lineStart -> line.lineEndtime
+        nextLineStart != null && nextLineStart > lineStart -> nextLineStart
+        else -> fallbackEnd
+    }
+    val count = line.words.size
+    val starts = LongArray(count) { -1L }
+    var lastValid = -1L
+    for (i in 0 until count) {
+        val rawTs = line.words[i].timestamp
+        if (rawTs >= lineStart - 150L && rawTs <= lineEnd + 500L && (lastValid < 0L || rawTs >= lastValid)) {
+            val clamped = rawTs.coerceAtLeast(lineStart)
+            starts[i] = clamped
+            lastValid = clamped
+        }
+    }
+    var i = 0
+    while (i < count) {
+        if (starts[i] < 0L) {
+            val runStart = i
+            while (i < count && starts[i] < 0L) i++
+            val runEnd = i // exclusive
+            val prevAnchor = if (runStart > 0) starts[runStart - 1] else lineStart
+            val nextAnchor = if (runEnd < count) starts[runEnd] else lineEnd
+            val span = (nextAnchor - prevAnchor).coerceAtLeast((runEnd - runStart + 1) * 90L)
+            val steps = (runEnd - runStart + 1).toFloat()
+            for (k in runStart until runEnd) {
+                val frac = (k - runStart + 1) / steps
+                val interp = prevAnchor + (span * frac).toLong()
+                starts[k] = if (k > 0) interp.coerceAtLeast(starts[k - 1]) else interp.coerceAtLeast(lineStart)
+            }
+        } else {
+            if (i > 0 && starts[i] < starts[i - 1]) {
+                starts[i] = starts[i - 1]
+            }
+            i++
+        }
+    }
+    val normalizedWords = line.words.mapIndexed { idx, word ->
+        val ts = starts[idx]
+        val nextTs = if (idx + 1 < count) starts[idx + 1] else lineEnd
+        val rawEnd = word.endtime
+        val end = if (rawEnd > ts && rawEnd <= nextTs + 250L) {
+            rawEnd
+        } else {
+            nextTs.coerceAtLeast(ts + 110L)
+        }
+        word.copy(timestamp = ts, endtime = end)
+    }
+    return line.copy(lineTimestamp = lineStart, lineEndtime = lineEnd, words = normalizedWords)
 }
 
 private fun smoothstep(edge: Float): Float {
@@ -261,7 +329,8 @@ fun MochyInfinityLyricsView(
                         if (firstStart >= MIN_INTERLUDE_GAP_MS) {
                             add(MochyLyricEntry.Interlude(0L, firstStart, "gap_intro"))
                         }
-                        enhancedLines.forEachIndexed { idx, line ->
+                        enhancedLines.forEachIndexed { idx, rawLine ->
+                            val line = normalizeWordTimings(rawLine, enhancedLines.getOrNull(idx + 1)?.lineTimestamp)
                             val plain = buildString {
                                 line.words.forEachIndexed { wIdx, w ->
                                     append(w.text)
@@ -373,10 +442,11 @@ fun MochyInfinityLyricsView(
         }
     }
 
-    // Track user scrolling: sharpen blur IMMEDIATELY on scroll, restore smoothly ~2.2s after
+    // Track true user drag (programmatic auto-scroll must NOT unblur or flash surrounding lines!)
+    val isUserDragging by listState.interactionSource.collectIsDraggedAsState()
     var userBrowsing by remember { mutableStateOf(false) }
-    LaunchedEffect(listState.isScrollInProgress) {
-        if (listState.isScrollInProgress) {
+    LaunchedEffect(isUserDragging) {
+        if (isUserDragging) {
             userBrowsing = true
         } else if (userBrowsing) {
             delay(2_200L)
@@ -423,6 +493,8 @@ fun MochyInfinityLyricsView(
 
     val baseFontSize = (26f * textSizeMultiplier.coerceIn(0.82f, 1.3f)).sp
     val baseLineHeight = (34f * textSizeMultiplier.coerceIn(0.82f, 1.3f)).sp
+    val topFadePx = with(density) { 56.dp.toPx() }
+    val bottomFadePx = with(density) { 72.dp.toPx() }
 
     Box(modifier = modifier.fillMaxSize()) {
         when {
@@ -555,7 +627,17 @@ fun MochyInfinityLyricsView(
                                         .fillMaxWidth()
                                         .padding(vertical = 10.dp)
                                         .graphicsLayer {
-                                            this.alpha = alpha
+                                            val layout = listState.layoutInfo
+                                            val info = layout.visibleItemsInfo.firstOrNull { it.index == index }
+                                            val edgeFactor = if (info != null && layout.viewportSize.height > 0) {
+                                                val topVis = ((info.offset + info.size * 0.6f) / topFadePx).coerceIn(0f, 1f)
+                                                val distBottom = layout.viewportEndOffset - (info.offset + info.size * 0.4f)
+                                                val botVis = (distBottom / bottomFadePx).coerceIn(0f, 1f)
+                                                smoothstep(topVis) * smoothstep(botVis)
+                                            } else {
+                                                1f
+                                            }
+                                            this.alpha = alpha * edgeFactor
                                             scaleX = scale
                                             scaleY = scale
                                             translationY = dropDp.toPx()
@@ -633,7 +715,17 @@ fun MochyInfinityLyricsView(
                                         .fillMaxWidth()
                                         .padding(vertical = 10.dp)
                                         .graphicsLayer {
-                                            this.alpha = alpha
+                                            val layout = listState.layoutInfo
+                                            val info = layout.visibleItemsInfo.firstOrNull { it.index == index }
+                                            val edgeFactor = if (info != null && layout.viewportSize.height > 0) {
+                                                val topVis = ((info.offset + info.size * 0.6f) / topFadePx).coerceIn(0f, 1f)
+                                                val distBottom = layout.viewportEndOffset - (info.offset + info.size * 0.4f)
+                                                val botVis = (distBottom / bottomFadePx).coerceIn(0f, 1f)
+                                                smoothstep(topVis) * smoothstep(botVis)
+                                            } else {
+                                                1f
+                                            }
+                                            this.alpha = alpha * edgeFactor
                                             scaleX = scale
                                             scaleY = scale
                                             translationY = dropDp.toPx()
@@ -710,6 +802,19 @@ fun MochyInfinityLyricsView(
                                     textAlign = textAlignment,
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .graphicsLayer {
+                                            val layout = listState.layoutInfo
+                                            val info = layout.visibleItemsInfo.firstOrNull { it.index == index }
+                                            val edgeFactor = if (info != null && layout.viewportSize.height > 0) {
+                                                val topVis = ((info.offset + info.size * 0.6f) / topFadePx).coerceIn(0f, 1f)
+                                                val distBottom = layout.viewportEndOffset - (info.offset + info.size * 0.4f)
+                                                val botVis = (distBottom / bottomFadePx).coerceIn(0f, 1f)
+                                                smoothstep(topVis) * smoothstep(botVis)
+                                            } else {
+                                                1f
+                                            }
+                                            this.alpha = edgeFactor
+                                        }
                                         .padding(vertical = 10.dp, horizontal = 10.dp),
                                 )
                             }
@@ -725,7 +830,7 @@ fun MochyInfinityLyricsView(
                                 .background(
                                     Brush.verticalGradient(
                                         0f to edgeFadeColor,
-                                        1f to Color.Transparent,
+                                        1f to edgeFadeColor.copy(alpha = 0f),
                                     )
                                 ),
                         )
@@ -736,7 +841,7 @@ fun MochyInfinityLyricsView(
                                 .align(Alignment.BottomCenter)
                                 .background(
                                     Brush.verticalGradient(
-                                        0f to Color.Transparent,
+                                        0f to edgeFadeColor.copy(alpha = 0f),
                                         1f to edgeFadeColor,
                                     )
                                 ),
@@ -772,8 +877,8 @@ private fun ActiveWordLineText(
                 val wordProgress = ((posMs - w.timestamp).toFloat() / spanLen).coerceIn(0f, 1f)
                 val wordAlpha = when {
                     posMs >= effectiveEnd -> 1f
-                    posMs < w.timestamp -> 0.38f
-                    else -> 0.38f + 0.62f * smoothstep(wordProgress)
+                    posMs < w.timestamp -> 0.36f
+                    else -> 0.36f + 0.64f * smoothstep(wordProgress)
                 }
                 val glowing = posMs in w.timestamp..effectiveEnd
                 withStyle(

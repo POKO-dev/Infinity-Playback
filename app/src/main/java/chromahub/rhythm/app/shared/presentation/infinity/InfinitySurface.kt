@@ -22,7 +22,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -33,14 +33,15 @@ import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
 
 /**
- * Shape-adaptive optical studio light catch for Enhanced Textures (OFF by default).
- * - Wide bars, docks, mini-player & segmented rails: reproduces the clean v2.10.0 soft top-edge highlight.
- * - Circular / compact square buttons (e.g. Search circle, frosted action circles): smooth curved upper-rim
- *   crescent arc following the exact circle contour — zero awkward straight flat stripe on top.
- * - Cards & sheets: restrained, thinner top lip catch tailored to taller surfaces.
+ * Curvature-wrapping optical studio light catch for Enhanced Textures (OFF by default).
+ * Uses `drawOutline` with a smooth 4-stop ease-out gradient fading to `topLight.copy(alpha = 0f)`
+ * (matching ColorSpace in HDR and SDR so `LinearGradient` never crashes on wide-gamut panels).
  *
- * Zero full-outline border ring, zero milky full-height wash, zero accent tint muddying.
- * When HDR is active, promotes the top highlight into true `ColorSpaces.ExtendedSrgb` luminance.
+ * - Bottom bar, mini-player & Search circle (`BOTTOM_BAR`): wraps continuously around the rounded
+ *   pill/circle shoulders and dissolves cleanly before reaching the vertical sides or bottom.
+ * - Cards & sheets outside the bottom bar: subtle architectural diagonal sheen + whisper-soft
+ *   curved top-corner bevel (distinct from the bright dock glass).
+ * - Other pills, segmented rails & action circles: sleek, restrained curved top-shoulder bevel.
  */
 @Composable
 fun Modifier.oxytocinGlassSheen(
@@ -63,77 +64,107 @@ fun Modifier.oxytocinGlassSheen(
     } else {
         rawTopLight
     }
+    val topTransparent = topLight.copy(alpha = 0f)
 
     return this
         .clip(shape)
         .drawWithContent {
             drawContent()
             if (size.width <= 1f || size.height <= 1f) return@drawWithContent
-
-            if (size.width < size.height * 1.45f) {
-                // Branch A: Circular / compact near-square buttons — curved top-rim lens crescent
-                val strokePx = (if (subtle) 1.0.dp else 1.2.dp).toPx()
-                val inset = strokePx * 0.65f
-                val circleAlpha = when {
-                    palette.isDark -> if (subtle) 0.14f else 0.22f
-                    else -> if (subtle) 0.34f else 0.52f
-                }
-                drawArc(
-                    brush = Brush.verticalGradient(
-                        0.0f to topLight.copy(alpha = circleAlpha),
-                        1.0f to Color.Transparent,
-                        startY = 0f,
-                        endY = size.height * 0.36f,
-                    ),
-                    startAngle = -142f,
-                    sweepAngle = 104f,
-                    useCenter = false,
-                    topLeft = Offset(inset, inset),
-                    size = Size(
-                        (size.width - inset * 2f).coerceAtLeast(1f),
-                        (size.height - inset * 2f).coerceAtLeast(1f),
-                    ),
-                    style = Stroke(width = strokePx, cap = StrokeCap.Round),
-                )
-            } else if (
-                variant == InfinitySurfaceVariant.CARD ||
+            val outline = shape.createOutline(size, layoutDirection, this)
+            val isCircular = size.width < size.height * 1.45f
+            val isBottomDock = textureTarget == InfinityTextureTarget.BOTTOM_BAR
+            val isCardOrSheet = variant == InfinitySurfaceVariant.CARD ||
                 variant == InfinitySurfaceVariant.SHEET ||
                 size.height > 110.dp.toPx()
-            ) {
-                // Branch B: Cards & sheets — gentler, thinner top edge catch
-                val sheenHeightPx = 1.25.dp.toPx()
-                val cardAlpha = when {
-                    variant == InfinitySurfaceVariant.SHEET && palette.isDark -> 0.11f
-                    variant == InfinitySurfaceVariant.SHEET -> 0.26f
-                    palette.isDark -> if (subtle) 0.10f else 0.14f
-                    else -> if (subtle) 0.24f else 0.34f
+
+            when {
+                isBottomDock -> {
+                    // Bottom bar, mini-player & Search circle — continuous curved shoulder wrap
+                    val strokePx = if (isCircular) {
+                        2.3.dp.toPx()
+                    } else {
+                        (if (subtle) 1.8.dp else 2.5.dp).toPx()
+                    }
+                    val fadeDepthPx = if (isCircular) size.height * 0.40f else size.height * 0.44f
+                    val peakAlpha = when {
+                        isCircular && palette.isDark -> 0.26f
+                        isCircular -> 0.52f
+                        palette.isDark -> if (subtle) 0.16f else 0.28f
+                        else -> if (subtle) 0.34f else 0.56f
+                    }
+                    drawOutline(
+                        outline = outline,
+                        brush = Brush.verticalGradient(
+                            0.00f to topLight.copy(alpha = peakAlpha),
+                            0.32f to topLight.copy(alpha = peakAlpha * 0.52f),
+                            0.70f to topLight.copy(alpha = peakAlpha * 0.14f),
+                            1.00f to topTransparent,
+                            startY = 0f,
+                            endY = fadeDepthPx,
+                        ),
+                        style = Stroke(width = strokePx),
+                    )
                 }
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0.0f to topLight.copy(alpha = cardAlpha),
-                        1.0f to Color.Transparent,
-                        startY = 0f,
-                        endY = sheenHeightPx,
-                    ),
-                    size = size.copy(height = sheenHeightPx),
-                )
-            } else {
-                // Branch C: Wide bars, docks, mini-player & segmented rails — exact clean v2.10.0 top light catch
-                val compactPill = size.height < 44.dp.toPx()
-                val sheenHeightPx = (if (subtle || compactPill) 1.25.dp else 1.5.dp).toPx()
-                val barAlpha = when {
-                    palette.isDark -> if (subtle) 0.15f else if (compactPill) 0.19f else 0.24f
-                    else -> if (subtle) 0.30f else if (compactPill) 0.36f else 0.42f
+
+                isCardOrSheet -> {
+                    // Cards & sheets — subtle architectural diagonal sheen + whisper-soft curved top bevel
+                    val sheenAlpha = if (palette.isDark) 0.032f else 0.085f
+                    drawOutline(
+                        outline = outline,
+                        brush = Brush.linearGradient(
+                            0.00f to topLight.copy(alpha = sheenAlpha),
+                            0.55f to topTransparent,
+                            start = Offset.Zero,
+                            end = Offset(size.width * 0.65f, size.height * 0.55f),
+                        ),
+                    )
+                    val strokePx = 1.6.dp.toPx()
+                    val fadeDepthPx = minOf(size.height * 0.30f, 22.dp.toPx())
+                    val peakAlpha = when {
+                        palette.isDark && variant == InfinitySurfaceVariant.SHEET -> 0.10f
+                        palette.isDark -> 0.12f
+                        else -> 0.28f
+                    }
+                    drawOutline(
+                        outline = outline,
+                        brush = Brush.verticalGradient(
+                            0.00f to topLight.copy(alpha = peakAlpha),
+                            0.32f to topLight.copy(alpha = peakAlpha * 0.52f),
+                            0.70f to topLight.copy(alpha = peakAlpha * 0.14f),
+                            1.00f to topTransparent,
+                            startY = 0f,
+                            endY = fadeDepthPx,
+                        ),
+                        style = Stroke(width = strokePx),
+                    )
                 }
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0.0f to topLight.copy(alpha = barAlpha),
-                        1.0f to Color.Transparent,
-                        startY = 0f,
-                        endY = sheenHeightPx,
-                    ),
-                    size = size.copy(height = sheenHeightPx),
-                )
+
+                else -> {
+                    // Other pills, segmented rails, search bars & action circles — restrained curved shoulder bevel
+                    val strokePx = (if (subtle) 1.4.dp else 1.75.dp).toPx()
+                    val fadeDepthPx = if (isCircular) {
+                        size.height * 0.38f
+                    } else {
+                        minOf(size.height * 0.36f, 18.dp.toPx())
+                    }
+                    val peakAlpha = when {
+                        palette.isDark -> if (subtle) 0.12f else 0.16f
+                        else -> if (subtle) 0.26f else 0.36f
+                    }
+                    drawOutline(
+                        outline = outline,
+                        brush = Brush.verticalGradient(
+                            0.00f to topLight.copy(alpha = peakAlpha),
+                            0.32f to topLight.copy(alpha = peakAlpha * 0.52f),
+                            0.70f to topLight.copy(alpha = peakAlpha * 0.14f),
+                            1.00f to topTransparent,
+                            startY = 0f,
+                            endY = fadeDepthPx,
+                        ),
+                        style = Stroke(width = strokePx),
+                    )
+                }
             }
         }
 }

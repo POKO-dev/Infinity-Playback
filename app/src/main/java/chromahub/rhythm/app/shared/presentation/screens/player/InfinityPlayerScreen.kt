@@ -130,6 +130,7 @@ import chromahub.rhythm.app.shared.presentation.infinity.OxytocinBlurAnimatedTex
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinIcons
 import chromahub.rhythm.app.shared.presentation.infinity.infinityPress
 import chromahub.rhythm.app.shared.presentation.infinity.isDolbyAtmosOrSpatial
+import chromahub.rhythm.app.shared.presentation.infinity.oxytocinGlassSheen
 import chromahub.rhythm.app.shared.presentation.infinity.performInfinityHaptic
 import chromahub.rhythm.app.shared.presentation.infinity.rememberLivingAmbientPalette
 import chromahub.rhythm.app.shared.presentation.screens.settings.AudioRoutingDialog
@@ -808,7 +809,7 @@ fun InfinityPlayerScreen(
                         showRomanization = showLyricsRomanization,
                         textAlignment = lyricsAlign,
                         textSizeMultiplier = playerLyricsTextSize,
-                        edgeFadeColor = animatedDeep,
+                        edgeFadeColor = Color.Transparent,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
@@ -1320,7 +1321,7 @@ fun InfinityPlayerScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.52f))
+                        .background(Color.Black.copy(alpha = 0.42f))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -1343,25 +1344,35 @@ fun InfinityPlayerScreen(
             ) {
                 InfinitySurface(
                     variant = InfinitySurfaceVariant.SHEET,
-                    shape = RoundedCornerShape(30.dp),
-                    customTint = Color(0xFF141722).copy(alpha = 0.93f),
+                    shape = RoundedCornerShape(32.dp),
+                    customTint = animatedChromeTint.copy(alpha = 0.58f),
                     borderWidth = 0.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(18.dp),
+                            .padding(horizontal = 18.dp, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .size(width = 36.dp, height = 4.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.26f), CircleShape),
+                        )
+
                         // Hidden album shortcut sits cleanly at top of the 3-bar menu
                         val albumName = song?.album
                         if (!albumName.isNullOrBlank() && !albumName.equals("<unknown>", ignoreCase = true)) {
+                            val albumRowShape = RoundedCornerShape(20.dp)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .background(Color.White.copy(alpha = 0.07f), RoundedCornerShape(18.dp))
+                                    .clip(albumRowShape)
+                                    .background(Color.White.copy(alpha = 0.09f), albumRowShape)
+                                    .oxytocinGlassSheen(shape = albumRowShape, subtle = true)
                                     .clickable {
                                         showQuickActions = false
                                         performInfinityHaptic(view, InfinityHapticKind.TICK)
@@ -1403,11 +1414,13 @@ fun InfinityPlayerScreen(
                         }
 
                         // Quick Full-Screen (Hide UI) pill inside 3-bar menu
+                        val fullScreenShape = RoundedCornerShape(20.dp)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                                .clip(fullScreenShape)
+                                .background(Color.White.copy(alpha = 0.09f), fullScreenShape)
+                                .oxytocinGlassSheen(shape = fullScreenShape, subtle = true)
                                 .clickable {
                                     performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
                                     showQuickActions = false
@@ -1797,18 +1810,19 @@ private fun OxytocinMenuTile(
 ) {
     val palette = InfinityTokens.palette()
     val src = remember { MutableInteractionSource() }
-    val tileShape = RoundedCornerShape(InfinityTokens.RadiusControl)
+    val tileShape = RoundedCornerShape(22.dp)
     val tint = if (active) palette.accent else Color.White
     Column(
         modifier = modifier
             .infinityPress(src)
             .clip(tileShape)
             .background(
-                if (active) palette.accent.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f),
+                if (active) palette.accent.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.095f),
                 tileShape,
             )
+            .oxytocinGlassSheen(shape = tileShape, subtle = true)
             .clickable(interactionSource = src, indication = null, onClick = onClick)
-            .padding(vertical = 14.dp, horizontal = 4.dp),
+            .padding(vertical = 13.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -1817,9 +1831,9 @@ private fun OxytocinMenuTile(
         }
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
             fontWeight = FontWeight.SemiBold,
-            color = if (active) palette.accent else Color.White.copy(alpha = 0.90f),
+            color = if (active) Color.White else Color.White.copy(alpha = 0.90f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -1836,17 +1850,18 @@ private fun QuickActionTile(
 ) {
     val palette = InfinityTokens.palette()
     val src = remember { MutableInteractionSource() }
-    val tileShape = RoundedCornerShape(InfinityTokens.RadiusControl)
+    val tileShape = RoundedCornerShape(22.dp)
     Column(
         modifier = modifier
             .infinityPress(src)
             .clip(tileShape)
             .background(
-                if (active) palette.accent.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.08f),
+                if (active) palette.accent.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.095f),
                 tileShape,
             )
+            .oxytocinGlassSheen(shape = tileShape, subtle = true)
             .clickable(interactionSource = src, indication = null, onClick = onClick)
-            .padding(vertical = 14.dp, horizontal = 4.dp),
+            .padding(vertical = 13.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -1859,9 +1874,9 @@ private fun QuickActionTile(
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
             fontWeight = FontWeight.SemiBold,
-            color = if (active) palette.accent else Color.White.copy(alpha = 0.90f),
+            color = if (active) Color.White else Color.White.copy(alpha = 0.90f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

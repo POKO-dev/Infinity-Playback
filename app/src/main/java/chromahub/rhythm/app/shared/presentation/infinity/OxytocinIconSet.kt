@@ -61,7 +61,7 @@ private fun capsuleSegment(ax: Float, ay: Float, bx: Float, by: Float, r: Float)
  * Constructs a closed polygon with true quadratic-bezier rounded vertices clamped safely
  * to each adjacent edge length, eliminating thick-stroke triangle bloat.
  */
-private fun roundedPolygonPath(points: List<Offset>, cornerRadius: Float): Path {
+internal fun roundedPolygonPath(points: List<Offset>, cornerRadius: Float): Path {
     val path = Path()
     val count = points.size
     if (count < 3) return path
