@@ -3486,8 +3486,8 @@
     <string name="action_skip">Skip</string>
     <string name="rhythm_theme_doom_title">Doom</string>
     <string name="rhythm_theme_winter_title">Winter</string>
-    <string name="exp_section_rhythm_themes">Rhythm Themes</string>
-    <string name="exp_rhythm_themes">Rhythm Themes</string>
+    <string name="exp_section_rhythm_themes">Dynamic Themes</string>
+    <string name="exp_rhythm_themes">Dynamic Themes</string>
     <string name="rhythm_themes_configuration">Theme Configuration</string>
     <string name="rhythm_themes_mode_title">Activation Mode</string>
     <string name="rhythm_themes_mode_desc">Activate automatically on scheduled dates or pin a pack manually</string>
@@ -3509,7 +3509,7 @@
     <string name="exp_rhythm_themes_effects">Theme Visual Effects</string>
     <string name="exp_rhythm_themes_effects_desc">Show ambient animations and reactive visual effects when active</string>
     <string name="exp_rhythm_themes_effects_battery_saver">Paused while Battery Saver is enabled</string>
-    <string name="search_index_rhythm_themes_title">Rhythm Themes</string>
+    <string name="search_index_rhythm_themes_title">Dynamic Themes</string>
     <string name="search_index_rhythm_themes_desc">Configure automatic or manual seasonal and event theme packs</string>
     <string name="search_index_rhythm_themes_blend_title">Theme Blend Style</string>
     <string name="search_index_rhythm_themes_blend_desc">Choose Full Palette or Tint Existing color blending</string>

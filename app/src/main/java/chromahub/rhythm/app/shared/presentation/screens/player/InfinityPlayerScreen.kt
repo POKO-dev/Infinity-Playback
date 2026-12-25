@@ -1245,7 +1245,8 @@ fun InfinityPlayerScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         // Hidden album shortcut sits cleanly at top of the 3-bar menu
-                        if (!song?.album.isNullOrBlank() && !song!!.album.equals("<unknown>", ignoreCase = true)) {
+                        val albumName = song?.album
+                        if (!albumName.isNullOrBlank() && !albumName.equals("<unknown>", ignoreCase = true)) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()

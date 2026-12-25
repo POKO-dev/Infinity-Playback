@@ -152,7 +152,7 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
         downloadedFile != null -> "Ready to install"
         isChecking -> "Checking for updates..."
         !errorMessage.isNullOrBlank() -> "Check failed"
-        updateAvailable && latestVersion != null -> "Update available: ${latestVersion!!.versionName}"
+        updateAvailable && latestVersion != null -> latestVersion?.let { "Update available: ${it.versionName}" } ?: "Update available"
         else -> "Up to date"
     }
 

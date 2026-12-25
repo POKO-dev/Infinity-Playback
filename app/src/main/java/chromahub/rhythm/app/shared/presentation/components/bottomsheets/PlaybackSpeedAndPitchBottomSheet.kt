@@ -328,7 +328,7 @@ fun PlaybackSpeedAndPitchBottomSheet(
             topStart = InfinityTokens.RadiusSheet,
             topEnd = InfinityTokens.RadiusSheet,
         ),
-        containerColor = if (palette.isDark) InfinityColors.ObsidianSurface else InfinityColors.FrostSurface,
+        containerColor = palette.surfaceBase,
         modifier = Modifier.fillMaxWidth(),
     ) {
         val scrollState = rememberScrollState()
@@ -618,7 +618,7 @@ fun PlaybackSpeedAndPitchBottomSheet(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(if (palette.isDark) InfinityColors.ObsidianSurface else InfinityColors.FrostSurface)
+                    .background(palette.surfaceBase)
                     .padding(horizontal = 16.dp, vertical = 14.dp)
                     .navigationBarsPadding(),
             ) {

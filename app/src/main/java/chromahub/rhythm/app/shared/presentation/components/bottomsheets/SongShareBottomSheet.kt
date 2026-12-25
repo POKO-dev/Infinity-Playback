@@ -419,40 +419,7 @@ fun SongShareBottomSheet(
     }
 }
 
-private fun shareGridItemShape(index: Int, totalItems: Int): RoundedCornerShape {
-    if (totalItems <= 1) return RoundedCornerShape(24.dp)
-    if (totalItems == 2) {
-        return if (index == 0) {
-            RoundedCornerShape(topStart = 24.dp, topEnd = 8.dp, bottomStart = 24.dp, bottomEnd = 8.dp)
-        } else {
-            RoundedCornerShape(topStart = 8.dp, topEnd = 24.dp, bottomStart = 8.dp, bottomEnd = 24.dp)
-        }
-    }
-
-    val totalRows = (totalItems + 1) / 2
-    val row = index / 2
-    val column = index % 2
-
-    return when {
-        row == 0 -> {
-            if (column == 0) {
-                RoundedCornerShape(topStart = 24.dp, topEnd = 8.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
-            } else {
-                RoundedCornerShape(topStart = 8.dp, topEnd = 24.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
-            }
-        }
-        row == totalRows - 1 -> {
-            if (index == totalItems - 1 && column == 0) {
-                RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
-            } else if (column == 0) {
-                RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 24.dp, bottomEnd = 8.dp)
-            } else {
-                RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 8.dp, bottomEnd = 24.dp)
-            }
-        }
-        else -> RoundedCornerShape(8.dp)
-    }
-}
+private fun shareGridItemShape(index: Int, totalItems: Int): RoundedCornerShape = RoundedCornerShape(18.dp)
 
 @Composable
 private fun SongShareGridItem(

@@ -78,40 +78,7 @@ private data class ControlAction(
     val onClick: () -> Unit
 )
 
-private fun getGridItemShape(index: Int, totalItems: Int): RoundedCornerShape {
-    if (totalItems <= 1) return RoundedCornerShape(24.dp)
-    if (totalItems == 2) {
-        return if (index == 0) {
-            RoundedCornerShape(topStart = 24.dp, topEnd = 8.dp, bottomStart = 24.dp, bottomEnd = 8.dp)
-        } else {
-            RoundedCornerShape(topStart = 8.dp, topEnd = 24.dp, bottomStart = 8.dp, bottomEnd = 24.dp)
-        }
-    }
-    
-    val totalRows = (totalItems + 1) / 2
-    val r = index / 2
-    val c = index % 2
-    
-    return when {
-        r == 0 -> {
-            if (c == 0) {
-                RoundedCornerShape(topStart = 24.dp, topEnd = 8.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
-            } else {
-                RoundedCornerShape(topStart = 8.dp, topEnd = 24.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
-            }
-        }
-        r == totalRows - 1 -> {
-            if (index == totalItems - 1 && c == 0) {
-                RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
-            } else if (c == 0) {
-                RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 24.dp, bottomEnd = 8.dp)
-            } else {
-                RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 8.dp, bottomEnd = 24.dp)
-            }
-        }
-        else -> RoundedCornerShape(8.dp)
-    }
-}
+private fun getGridItemShape(index: Int, totalItems: Int): RoundedCornerShape = RoundedCornerShape(18.dp)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

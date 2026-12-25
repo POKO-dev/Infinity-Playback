@@ -1833,8 +1833,9 @@ fun LibraryScreen(
                                             .padding(vertical = 2.dp),
                                     )
                                 } else if (currentTabId == "EXPLORER" && explorerPath != null) {
+                                    explorerPath?.let { pathVal ->
                                     ExplorerBreadcrumb(
-                                        path = explorerPath!!,
+                                        path = pathVal,
                                         onNavigateTo = { newPath ->
                                             HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
                                             explorerPath = newPath
@@ -1845,6 +1846,7 @@ fun LibraryScreen(
                                         },
                                         scrollState = breadcrumbScrollState
                                     )
+                                    }
                                 }
                             }
                         }
@@ -2415,7 +2417,7 @@ fun LibraryScreen(
                 )
             },
             title = { Text(stringResource(R.string.updates_status_error)) },
-            text = { Text(operationError!!) },
+            text = { Text(operationError ?: "") },
             confirmButton = {
                 Button(onClick = { operationError = null }) {
                     Icon(
@@ -2444,8 +2446,9 @@ fun LibraryScreen(
             },
             title = { Text(stringResource(R.string.import_complete_title)) },
             text = {
-                val (count, message) = importResult!!
-                Text(pluralStringResource(R.plurals.playlist_import_success, count, count, message))
+                importResult?.let { (count, message) ->
+                    Text(pluralStringResource(R.plurals.playlist_import_success, count, count, message))
+                }
             },
             confirmButton = {
                 Button(onClick = {
@@ -2844,8 +2847,7 @@ fun SingleCardSongsContent(
         }
     }
 
-    if (songForOverflow != null) {
-        val targetSong = songForOverflow!!
+    songForOverflow?.let { targetSong ->
         val targetIsStreaming = isStreamingMode || (unifiedLibraryEnabled && UnifiedLibraryMerger.isStreamingSong(targetSong, streamingSongIds))
         SongOverflowBottomSheet(
             song = targetSong,
@@ -6914,8 +6916,7 @@ fun YearGroupedSongsContent(
         )
     }
 
-    if (songForOverflow != null) {
-        val targetSong = songForOverflow!!
+    songForOverflow?.let { targetSong ->
         val targetIsStreaming = isStreamingMode || (unifiedLibraryEnabled && UnifiedLibraryMerger.isStreamingSong(targetSong, streamingSongIds))
         SongOverflowBottomSheet(
             song = targetSong,

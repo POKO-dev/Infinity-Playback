@@ -337,7 +337,7 @@ fun Material3SettingsGroup(
             variant = InfinitySurfaceVariant.CARD,
             shape = RoundedCornerShape(26.dp),
             customTint = groupTint,
-            borderWidth = 0.5.dp,
+            borderWidth = 0.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .animateContentSize(),

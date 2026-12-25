@@ -626,33 +626,6 @@ fun ThemeCustomizationSettingsScreen(
                         onToggleChange = { appSettings.setInfinityBlurEnabled(it) }
                     )
                 )
-            ),
-            SettingGroup(
-                title = context.getString(R.string.settings_floating_navigation),
-                items = listOf(
-                    SettingItem(
-                        MaterialSymbolIcon("dock_to_left"),
-                        context.getString(R.string.settings_floating_navigation),
-                        context.getString(R.string.settings_floating_navigation_desc),
-                        toggleState = floatingNavigationBar,
-                        onToggleChange = { appSettings.setFloatingNavigationBar(it) }
-                    ),
-                    SettingItem(
-                        MaterialSymbolIcon("label_off"),
-                        context.getString(R.string.settings_bottom_nav_icon_only),
-                        context.getString(R.string.settings_bottom_nav_icon_only_desc),
-                        toggleState = bottomNavIconOnly,
-                        onToggleChange = { appSettings.setBottomNavIconOnly(it) }
-                    ),
-                    SettingItem(
-                        MaterialSymbolIcon("dock_to_right"),
-                        context.getString(R.string.settings_floating_nav_search_left),
-                        context.getString(R.string.settings_floating_nav_search_left_desc),
-                        toggleState = floatingNavSearchLeft,
-                        onToggleChange = { appSettings.setFloatingNavSearchLeft(it) },
-                        enabled = floatingNavigationBar
-                    )
-                )
             )
         )
 

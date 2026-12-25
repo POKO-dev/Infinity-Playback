@@ -1234,14 +1234,15 @@ fun UniversalSearchScreen(
             )
         }
 
-        if (showSongOptionsSheet && selectedSongForOptions != null) {
-            val songObj = selectedSongForOptions!!
+        if (showSongOptionsSheet) {
+            selectedSongForOptions?.let { songObj ->
             val localSong = songObj as? Song
             val streamingSong = songObj as? StreamingSong
             val isLocal = localSong != null
             val targetSong = remember(songObj) {
-                localSong ?: streamingSong!!.toLocalSong()
+                localSong ?: streamingSong?.toLocalSong()
             }
+            if (targetSong != null) {
             val isFavorite = if (localSong != null) {
                 favoriteSongs.contains(localSong.id)
             } else {
@@ -1402,15 +1403,18 @@ fun UniversalSearchScreen(
                 } else null,
                 isStreaming = !isLocal
             )
+            }
+            }
         }
 
-        if (showAddToPlaylistSheet && selectedSongForPlaylist != null) {
+        if (showAddToPlaylistSheet) {
+            selectedSongForPlaylist?.let { targetSong ->
             AddToPlaylistBottomSheet(
-                song = selectedSongForPlaylist!!,
+                song = targetSong,
                 playlists = localPlaylists,
                 onDismissRequest = { showAddToPlaylistSheet = false },
                 onAddToPlaylist = { playlist ->
-                    localViewModel.addSongToPlaylist(selectedSongForPlaylist!!, playlist.id) { msg ->
+                    localViewModel.addSongToPlaylist(targetSong, playlist.id) { msg ->
                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                     }
                     showAddToPlaylistSheet = false
@@ -1420,6 +1424,7 @@ fun UniversalSearchScreen(
                     showCreatePlaylistDialog = true
                 }
             )
+            }
         }
 
         if (showSongInfoSheet && selectedSongForInfo != null) {
@@ -1435,8 +1440,9 @@ fun UniversalSearchScreen(
                 onEditSong = { title, artist, album, genre, year, trackNumber, artworkUri, removeArtwork, albumArtist, composer, discNumber, onComplete ->
                     pendingMetadataEditCompleteCallback = onComplete
                     try {
+                        val infoSong = selectedSongForInfo ?: return@let
                         localViewModel.saveMetadataChanges(
-                            song = selectedSongForInfo!!,
+                            song = infoSong,
                             title = title,
                             artist = artist,
                             album = album,
@@ -1476,7 +1482,7 @@ fun UniversalSearchScreen(
                         )
                     } catch (e: Exception) {
                         Toast.makeText(context, context.getString(R.string.unexpected_error, e.message ?: ""), Toast.LENGTH_LONG).show()
-                        android.util.Log.w("UniversalSearchScreen", "Metadata update failed for song: ${selectedSongForInfo!!.title}", e)
+                        android.util.Log.w("UniversalSearchScreen", "Metadata update failed for song: ${selectedSongForInfo?.title}", e)
                         pendingMetadataEditCompleteCallback?.invoke(false)
                         pendingMetadataEditCompleteCallback = null
                     }
@@ -1740,6 +1746,7 @@ private fun SearchGridCard(
                 M3ImageUtils.ArtistImage(
                     imageUrl = item.artworkUrl,
                     artistName = item.title,
+                    shape = CircleShape,
                     modifier = Modifier.fillMaxSize(),
                     applyExpressiveShape = false
                 )

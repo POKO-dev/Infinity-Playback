@@ -172,179 +172,31 @@ fun MiniPlayerCustomizationSettingsScreen(onBackClick: () -> Unit) {
     val appSettings = AppSettings.getInstance(context)
     val haptics = LocalHapticFeedback.current
 
-    // MiniPlayer settings
-    val miniPlayerThemeId by appSettings.miniPlayerThemeId.collectAsState()
-    val isExpressiveActive = miniPlayerThemeId == "EXPRESSIVE"
-    val miniPlayerProgressStyle by appSettings.miniPlayerProgressStyle.collectAsState()
-    val miniPlayerShowProgress by appSettings.miniPlayerShowProgress.collectAsState()
     val miniPlayerShowArtwork by appSettings.miniPlayerShowArtwork.collectAsState()
-    val miniPlayerArtworkSize by appSettings.miniPlayerArtworkSize.collectAsState()
-    val miniPlayerCornerRadius by appSettings.miniPlayerCornerRadius.collectAsState()
-    val miniPlayerShowTime by appSettings.miniPlayerShowTime.collectAsState()
     val miniPlayerAlwaysShowTablet by appSettings.miniPlayerAlwaysShowTablet.collectAsState()
-    val expressiveShapesEnabled by appSettings.expressiveShapesEnabled.collectAsState()
+    val miniPlayerSwipeGestures by appSettings.miniPlayerSwipeGestures.collectAsState()
+    val miniPlayerSwipeTracks by appSettings.miniPlayerSwipeTracks.collectAsState()
+    val miniPlayerSwipeDismiss by appSettings.miniPlayerSwipeDismiss.collectAsState()
 
-    var showMiniPlayerProgressStyleSheet by remember { mutableStateOf(false) }
-    var showMiniPlayerArtworkSizeSheet by remember { mutableStateOf(false) }
-    var showMiniPlayerCornerRadiusSheet by remember { mutableStateOf(false) }
+    val floatingNavigationBar by appSettings.floatingNavigationBar.collectAsState()
+    val bottomNavIconOnly by appSettings.bottomNavIconOnly.collectAsState()
+    val floatingNavSearchLeft by appSettings.floatingNavSearchLeft.collectAsState()
 
     CollapsibleHeaderScreen(
-        title = context.getString(R.string.settings_miniplayer),
+        title = "Mini-Player & Navigation",
         showBackButton = true,
         onBackClick = onBackClick
     ) { modifier ->
         LazyColumn(
-            contentPadding = PaddingValues(bottom = 24.dp + LocalMiniPlayerPadding.current.calculateBottomPadding()),
+            contentPadding = PaddingValues(bottom = 28.dp + LocalMiniPlayerPadding.current.calculateBottomPadding()),
             modifier = modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = 18.dp)
         ) {
-
-            // MiniPlayer Theme Selection Section
             item {
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = stringResource(R.string.miniplayercustomizationsettingsscreen_miniplayer_theme),
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 16.dp, bottom = 8.dp)
-                )
+                Spacer(modifier = Modifier.height(8.dp))
                 Material3SettingsGroup(
-                    items = listOf(
-                        Material3SettingsItem(
-                            icon = MaterialSymbolIcon("palette"),
-                            title = { Text(stringResource(R.string.miniplayercustomizationsettingsscreen_miniplayer_theme)) },
-                            description = {
-                                Column {
-                                    Text(stringResource(R.string.miniplayercustomizationsettingsscreen_choose_between_rhythm_default))
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    ExpressiveButtonGroup(
-                                        items = listOf(
-                                            "Infinity",
-                                            stringResource(R.string.theme_rhythm),
-                                            stringResource(R.string.theme_expressive)
-                                        ),
-                                        selectedIndex = when (miniPlayerThemeId) {
-                                            "INFINITY" -> 0
-                                            "MATERIAL" -> 1
-                                            else -> 2
-                                        },
-                                        onItemClick = { index ->
-                                            HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-                                            appSettings.setMiniPlayerThemeId(
-                                                when (index) {
-                                                    0 -> "INFINITY"
-                                                    1 -> "MATERIAL"
-                                                    else -> "EXPRESSIVE"
-                                                }
-                                            )
-                                        },
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
-                            }
-                        )
-                    ),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                )
-            }
-
-            // Progress Display Section
-            item {
-                Spacer(modifier = Modifier.height(24.dp))
-                Text(
-                    text = context.getString(R.string.settings_progress_display),
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 16.dp, bottom = 8.dp)
-                )
-                val previewStyle = try {
-                    ProgressStyle.valueOf(miniPlayerProgressStyle)
-                } catch (e: IllegalArgumentException) {
-                    ProgressStyle.NORMAL
-                }
-                if (isExpressiveActive) {
-                    Text(
-                        text = stringResource(R.string.miniplayercustomizationsettingsscreen_integrated_directly_into_the),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 12.dp),
-                        textAlign = TextAlign.Center
-                    )
-                } else if (miniPlayerShowProgress) {
-                    StyledProgressBar(
-                        progress = 0.45f,
-                        style = previewStyle,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 12.dp),
-                        progressColor = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
-                        height = 4.dp,
-                        isPlaying = true
-                    )
-                } else {
-                    Text(
-                        text = context.getString(R.string.settings_progress_hidden),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 12.dp),
-                        textAlign = TextAlign.Center
-                    )
-                }
-
-                val progressSettingsItems = buildList {
-                    add(
-                        toMaterial3SettingsItem(
-                            context = context,
-                            hapticFeedback = haptics,
-                            item = SettingItem(
-                                icon = RhythmIcons.Visibility,
-                                title = context.getString(R.string.settings_show_progress),
-                                description = if (isExpressiveActive) context.getString(R.string.lyrics_settings_not_supported_expressive) else context.getString(R.string.settings_show_progress_desc),
-                                toggleState = miniPlayerShowProgress,
-                                onToggleChange = { appSettings.setMiniPlayerShowProgress(it) },
-                                enabled = !isExpressiveActive
-                            )
-                        )
-                    )
-
-                    if (miniPlayerShowProgress && !isExpressiveActive) {
-                        add(
-                            toMaterial3SettingsItem(
-                                context = context,
-                                hapticFeedback = haptics,
-                                item = SettingItem(
-                                    icon = MaterialSymbolIcon("linear_scale"),
-                                    title = stringResource(R.string.settings_miniplayer_progress_style),
-                                    description = miniPlayerProgressStyle.lowercase().replaceFirstChar { it.uppercase() },
-                                    onClick = { showMiniPlayerProgressStyleSheet = true }
-                                )
-                            )
-                        )
-                    }
-                }
-
-                Material3SettingsGroup(
-                    items = progressSettingsItems,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                )
-            }
-
-            // Artwork Section
-            item {
-                Spacer(modifier = Modifier.height(24.dp))
-                Text(
-                    text = context.getString(R.string.settings_artwork),
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 16.dp, bottom = 8.dp)
-                )
-                Material3SettingsGroup(
+                    title = "Mini-Player",
                     items = listOf(
                         toMaterial3SettingsItem(
                             context = context,
@@ -352,67 +204,9 @@ fun MiniPlayerCustomizationSettingsScreen(onBackClick: () -> Unit) {
                             item = SettingItem(
                                 icon = RhythmIcons.Album,
                                 title = context.getString(R.string.settings_show_artwork),
-                                description = if (isExpressiveActive) context.getString(R.string.lyrics_settings_not_supported_expressive) else context.getString(R.string.settings_show_artwork_desc),
+                                description = "Show album cover thumbnail in the floating mini-player",
                                 toggleState = miniPlayerShowArtwork,
                                 onToggleChange = { appSettings.setMiniPlayerShowArtwork(it) },
-                                enabled = !isExpressiveActive
-                            )
-                        ),
-                        toMaterial3SettingsItem(
-                            context = context,
-                            hapticFeedback = haptics,
-                            item = SettingItem(
-                                icon = MaterialSymbolIcon("photo_size_select_large"),
-                                title = stringResource(R.string.settings_miniplayer_artwork_size),
-                                description = if (isExpressiveActive) context.getString(R.string.lyrics_settings_not_supported_expressive) else "${miniPlayerArtworkSize}dp",
-                                onClick = { showMiniPlayerArtworkSizeSheet = true },
-                                enabled = !isExpressiveActive
-                            )
-                        ),
-                        toMaterial3SettingsItem(
-                            context = context,
-                            hapticFeedback = haptics,
-                            item = if (expressiveShapesEnabled) {
-                                SettingItem(
-                                    icon = MaterialSymbolIcon("rounded_corner"),
-                                    title = stringResource(R.string.settings_miniplayer_corner_radius),
-                                    description = context.getString(R.string.settings_managed_by_expressive_shapes)
-                                )
-                            } else {
-                                SettingItem(
-                                    icon = MaterialSymbolIcon("rounded_corner"),
-                                    title = stringResource(R.string.settings_miniplayer_corner_radius),
-                                    description = context.getString(R.string.settings_value_dp, miniPlayerCornerRadius),
-                                    onClick = { showMiniPlayerCornerRadiusSheet = true }
-                                )
-                            }
-                        )
-                    ),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                )
-            }
-
-            // Display Options Section
-            item {
-                Spacer(modifier = Modifier.height(24.dp))
-                Text(
-                    text = context.getString(R.string.settings_display_options),
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 16.dp, bottom = 8.dp)
-                )
-                Material3SettingsGroup(
-                    items = listOf(
-                        toMaterial3SettingsItem(
-                            context = context,
-                            hapticFeedback = haptics,
-                            item = SettingItem(
-                                icon = MaterialSymbolIcon("timer"),
-                                title = context.getString(R.string.settings_show_time),
-                                description = if (isExpressiveActive) context.getString(R.string.lyrics_settings_not_supported_expressive) else context.getString(R.string.settings_show_time_desc),
-                                toggleState = miniPlayerShowTime,
-                                onToggleChange = { appSettings.setMiniPlayerShowTime(it) },
-                                enabled = !isExpressiveActive
                             )
                         ),
                         toMaterial3SettingsItem(
@@ -421,104 +215,107 @@ fun MiniPlayerCustomizationSettingsScreen(onBackClick: () -> Unit) {
                             item = SettingItem(
                                 icon = MaterialSymbolIcon("tablet"),
                                 title = context.getString(R.string.settings_tablet_layout),
-                                description = if (isExpressiveActive) context.getString(R.string.lyrics_settings_not_supported_expressive) else context.getString(R.string.settings_tablet_layout_desc),
+                                description = context.getString(R.string.settings_tablet_layout_desc),
                                 toggleState = miniPlayerAlwaysShowTablet,
                                 onToggleChange = { appSettings.setMiniPlayerAlwaysShowTablet(it) },
-                                enabled = !isExpressiveActive
                             )
-                        )
+                        ),
                     ),
                     containerColor = MaterialTheme.colorScheme.surfaceContainer
                 )
             }
 
-            item { Spacer(modifier = Modifier.height(16.dp)) }
-
-            // Description Card
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer
-                    )
-                ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = RhythmIcons.Info,
-                                contentDescription = null,
-                                modifier = Modifier.size(24.dp)
+                Spacer(modifier = Modifier.height(8.dp))
+                Material3SettingsGroup(
+                    title = "Mini-Player Gestures",
+                    items = listOf(
+                        toMaterial3SettingsItem(
+                            context = context,
+                            hapticFeedback = haptics,
+                            item = SettingItem(
+                                icon = MaterialSymbolIcon("swipe"),
+                                title = "Swipe gestures",
+                                description = "Enable horizontal and vertical swipes on the mini-player",
+                                toggleState = miniPlayerSwipeGestures,
+                                onToggleChange = { appSettings.setMiniPlayerSwipeGestures(it) },
                             )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = stringResource(R.string.settings_miniplayer_header),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                        ),
+                        toMaterial3SettingsItem(
+                            context = context,
+                            hapticFeedback = haptics,
+                            item = SettingItem(
+                                icon = MaterialSymbolIcon("skip_next"),
+                                title = "Swipe to skip tracks",
+                                description = "Swipe left or right to change songs",
+                                toggleState = miniPlayerSwipeTracks,
+                                onToggleChange = { appSettings.setMiniPlayerSwipeTracks(it) },
+                                enabled = miniPlayerSwipeGestures,
                             )
-                        }
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = context.getString(R.string.settings_customize_miniplayer),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
-                }
+                        ),
+                        toMaterial3SettingsItem(
+                            context = context,
+                            hapticFeedback = haptics,
+                            item = SettingItem(
+                                icon = MaterialSymbolIcon("keyboard_arrow_down"),
+                                title = "Swipe down to dismiss",
+                                description = "Swipe up to expand player, down to dismiss",
+                                toggleState = miniPlayerSwipeDismiss,
+                                onToggleChange = { appSettings.setMiniPlayerSwipeDismiss(it) },
+                                enabled = miniPlayerSwipeGestures,
+                            )
+                        ),
+                    ),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                )
+            }
+
+            item {
+                Spacer(modifier = Modifier.height(8.dp))
+                Material3SettingsGroup(
+                    title = context.getString(R.string.settings_floating_navigation),
+                    items = listOf(
+                        toMaterial3SettingsItem(
+                            context = context,
+                            hapticFeedback = haptics,
+                            item = SettingItem(
+                                icon = MaterialSymbolIcon("dock_to_left"),
+                                title = context.getString(R.string.settings_floating_navigation),
+                                description = context.getString(R.string.settings_floating_navigation_desc),
+                                toggleState = floatingNavigationBar,
+                                onToggleChange = { appSettings.setFloatingNavigationBar(it) },
+                            )
+                        ),
+                        toMaterial3SettingsItem(
+                            context = context,
+                            hapticFeedback = haptics,
+                            item = SettingItem(
+                                icon = MaterialSymbolIcon("label_off"),
+                                title = context.getString(R.string.settings_bottom_nav_icon_only),
+                                description = context.getString(R.string.settings_bottom_nav_icon_only_desc),
+                                toggleState = bottomNavIconOnly,
+                                onToggleChange = { appSettings.setBottomNavIconOnly(it) },
+                            )
+                        ),
+                        toMaterial3SettingsItem(
+                            context = context,
+                            hapticFeedback = haptics,
+                            item = SettingItem(
+                                icon = MaterialSymbolIcon("dock_to_right"),
+                                title = context.getString(R.string.settings_floating_nav_search_left),
+                                description = context.getString(R.string.settings_floating_nav_search_left_desc),
+                                toggleState = floatingNavSearchLeft,
+                                onToggleChange = { appSettings.setFloatingNavSearchLeft(it) },
+                                enabled = floatingNavigationBar,
+                            )
+                        ),
+                    ),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                )
             }
 
             item { Spacer(modifier = Modifier.height(24.dp)) }
         }
-    }
-
-    // MiniPlayer Progress Style Bottom Sheet
-    if (showMiniPlayerProgressStyleSheet) {
-        ProgressStyleBottomSheet(
-            title = stringResource(R.string.settings_miniplayer_progress_style),
-            currentStyle = miniPlayerProgressStyle,
-            onStyleSelected = { style ->
-                appSettings.setMiniPlayerProgressStyle(style)
-                showMiniPlayerProgressStyleSheet = false
-            },
-            onDismiss = { showMiniPlayerProgressStyleSheet = false },
-            context = context,
-            haptics = haptics
-        )
-    }
-
-    // MiniPlayer Artwork Size Bottom Sheet
-    if (showMiniPlayerArtworkSizeSheet) {
-        MiniPlayerArtworkSizeSheet(
-            currentSize = miniPlayerArtworkSize,
-            onSizeSelected = { size ->
-                HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-                appSettings.setMiniPlayerArtworkSize(size)
-                showMiniPlayerArtworkSizeSheet = false
-            },
-            onDismiss = { showMiniPlayerArtworkSizeSheet = false },
-            context = context,
-            haptics = haptics
-        )
-    }
-
-    // MiniPlayer Corner Radius Bottom Sheet
-    if (showMiniPlayerCornerRadiusSheet) {
-        MiniPlayerCornerRadiusSheet(
-            currentRadius = miniPlayerCornerRadius,
-            onRadiusSelected = { radius ->
-                HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-                appSettings.setMiniPlayerCornerRadius(radius)
-                showMiniPlayerCornerRadiusSheet = false
-            },
-            onDismiss = { showMiniPlayerCornerRadiusSheet = false },
-            context = context,
-            haptics = haptics
-        )
     }
 }
 /**

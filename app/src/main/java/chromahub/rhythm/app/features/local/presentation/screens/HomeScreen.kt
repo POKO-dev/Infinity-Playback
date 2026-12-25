@@ -462,8 +462,8 @@ fun HomeScreen(
     val homeDownloadedSongIds = remember(homeDownloadedSongs) { homeDownloadedSongs.map { it.id }.toSet() }
 
     // Song info bottom sheet
-    if (showSongInfoSheet && selectedSongForPlaylist != null) {
-        val songForInfo = selectedSongForPlaylist!!
+    if (showSongInfoSheet) {
+        selectedSongForPlaylist?.let { songForInfo ->
         val songIsStreaming = isStreamingMode || (unifiedLibraryEnabled && UnifiedLibraryMerger.isStreamingSong(songForInfo, streamingSongIds))
         SongInfoBottomSheet(
             song = songForInfo,
@@ -488,7 +488,7 @@ fun HomeScreen(
             onEditSong = { title, artist, album, genre, year, trackNumber, artworkUri, removeArtwork, albumArtist, composer, discNumber, onComplete ->
                 pendingMetadataEditCompleteCallback = onComplete
                 musicViewModel.saveMetadataChanges(
-                    song = selectedSongForPlaylist!!,
+                    song = songForInfo,
                     title = title,
                     artist = artist,
                     album = album,
@@ -532,17 +532,19 @@ fun HomeScreen(
                 )
             }
         )
+        }
     }
 
-    if (showAddToPlaylistSheet && selectedSongForPlaylist != null) {
+    if (showAddToPlaylistSheet) {
+        selectedSongForPlaylist?.let { targetSong ->
         val playlists by musicViewModel.playlists.collectAsState()
 
         AddToPlaylistBottomSheet(
-            song = selectedSongForPlaylist!!,
+            song = targetSong,
             playlists = playlists,
             onDismissRequest = { showAddToPlaylistSheet = false },
             onAddToPlaylist = { playlist ->
-                onAddSongToPlaylist(selectedSongForPlaylist!!, playlist.id)
+                onAddSongToPlaylist(targetSong, playlist.id)
                 coroutineScope.launch {
                     addToPlaylistSheetState.hide()
                 }.invokeOnCompletion {
@@ -563,6 +565,7 @@ fun HomeScreen(
             },
             sheetState = addToPlaylistSheetState
         )
+        }
     }
 
     if (showCreatePlaylistDialog) {
@@ -2222,8 +2225,9 @@ private fun ModernRecentSongCard(
             M3ImageUtils.TrackImage(
                 imageUrl = song.artworkUri,
                 trackName = song.title,
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.size(52.dp),
-                applyExpressiveShape = true
+                applyExpressiveShape = false
             )
 
             Spacer(modifier = Modifier.width(12.dp))
@@ -3298,8 +3302,9 @@ private fun ModernRecommendedSection(
                         M3ImageUtils.ArtistImage(
                             imageUrl = artistArtworkUri,
                             artistName = artistName,
+                            shape = CircleShape,
                             modifier = Modifier.fillMaxSize(),
-                            applyExpressiveShape = true
+                            applyExpressiveShape = false
                         )
                     }
 
@@ -3450,8 +3455,9 @@ private fun RecommendedSongItem(
         M3ImageUtils.TrackImage(
             imageUrl = song.artworkUri,
             trackName = song.title,
+            shape = RoundedCornerShape(12.dp),
             modifier = Modifier.size(52.dp),
-            applyExpressiveShape = true
+            applyExpressiveShape = false
         )
 
         Spacer(modifier = Modifier.width(16.dp))

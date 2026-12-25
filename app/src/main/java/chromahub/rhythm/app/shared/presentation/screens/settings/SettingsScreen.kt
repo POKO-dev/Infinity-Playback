@@ -302,187 +302,6 @@ fun SettingsScreen(
         }
     }
 
-    val settingGroups = listOf(
-        // 1. Look & Feel
-        SettingGroup(
-            title = context.getString(R.string.settings_section_appearance),
-            items = buildList {
-                add(SettingItem(RhythmIcons.Palette, context.getString(R.string.settings_theme_customization), context.getString(R.string.settings_theme_customization_desc), palette = SettingsPalettes.Purple, onClick = { onNavigateTo(SettingsRoutes.THEME_CUSTOMIZATION) }))
-                add(SettingItem(RhythmIcons.MusicNote, context.getString(R.string.settings_player_customization), context.getString(R.string.settings_player_customization_desc), palette = SettingsPalettes.SkyBlue, onClick = { onNavigateTo(SettingsRoutes.PLAYER_CUSTOMIZATION) }))
-                add(SettingItem(MaterialSymbolIcon("dock_to_bottom"), context.getString(R.string.settings_miniplayer_customization), context.getString(R.string.settings_miniplayer_customization_desc), palette = SettingsPalettes.Rose, onClick = { onNavigateTo(SettingsRoutes.MINIPLAYER_CUSTOMIZATION) }))
-                add(SettingItem(MaterialSymbolIcon("open_in_new"), context.getString(R.string.settings_external_player_customization), context.getString(R.string.settings_external_player_customization_desc), palette = SettingsPalettes.Amber, onClick = { onNavigateTo(SettingsRoutes.EXTERNAL_PLAYER_CUSTOMIZATION) }))
-                add(
-                    SettingItem(
-                        icon = MaterialSymbolIcon("pets", filled = cuteCatsEnabled),
-                        title = "Cute Cats",
-                        description = "Anime cat companion on pull-to-refresh & empty states",
-                        palette = SettingsPalettes.Rose,
-                        toggleState = cuteCatsEnabled,
-                        onToggleChange = { appSettings.setCuteCatsEnabled(it) },
-                        settingKey = "oxytocin_cute_cats_enabled"
-                    )
-                )
-            }
-        ),
-        // 2. Home & Widgets - only show in LOCAL mode
-        if (appMode == "LOCAL") SettingGroup(
-            title = context.getString(R.string.settings_section_home_widgets),
-            items = listOf(
-                SettingItem(RhythmIcons.Home, context.getString(R.string.settings_home_customization), context.getString(R.string.settings_home_customization_desc), palette = SettingsPalettes.Orange, onClick = { onNavigateTo(SettingsRoutes.HOME_SCREEN) }),
-                SettingItem(MaterialSymbolIcon("widgets"), context.getString(R.string.settings_widget), context.getString(R.string.settings_widget_desc), palette = SettingsPalettes.Cyan, onClick = { onNavigateTo(SettingsRoutes.WIDGET) })
-            )
-        ) else null,
-        // 3. Navigation & Controls
-        SettingGroup(
-            title = context.getString(R.string.settings_section_user_interface),
-            items = buildList {
-                if (appMode == "LOCAL") {
-                    add(SettingItem(
-                        RhythmIcons.Home,
-                        context.getString(R.string.settings_default_screen),
-                        if (defaultScreen == "library") context.getString(R.string.library) else context.getString(R.string.home),
-                        palette = SettingsPalettes.Amber,
-                        onClick = { showDefaultScreenDialog = true }
-                    ))
-                }
-                add(SettingItem(
-                    RhythmIcons.Public,
-                    context.getString(R.string.settings_language),
-                    context.getString(R.string.settings_language_desc),
-                    palette = SettingsPalettes.SkyBlue,
-                    onClick = { showLanguageSwitcher = true }
-                ))
-                add(SettingItem(
-                    MaterialSymbolIcon("touch_app"),
-                    context.getString(R.string.settings_haptic_feedback),
-                    context.getString(R.string.settings_haptic_feedback_desc),
-                    palette = SettingsPalettes.SkyBlue,
-                    toggleState = hapticFeedbackEnabled,
-                    onToggleChange = { appSettings.setHapticFeedbackEnabled(it) }
-                ))
-                add(SettingItem(
-                    MaterialSymbolIcon("gesture"),
-                    context.getString(R.string.settings_gestures),
-                    context.getString(R.string.settings_gestures_desc),
-                    palette = SettingsPalettes.Purple,
-                    onClick = { onNavigateTo(SettingsRoutes.GESTURES) }
-                ))
-                add(SettingItem(
-                    RhythmIcons.Search,
-                    context.getString(R.string.settings_show_keyboard_on_search_open),
-                    context.getString(R.string.settings_show_keyboard_on_search_open_desc),
-                    palette = SettingsPalettes.SkyBlue,
-                    toggleState = showKeyboardOnSearchOpen,
-                    onToggleChange = { appSettings.setShowKeyboardOnSearchOpen(it) }
-                ))
-                add(SettingItem(
-                    MaterialSymbolIcon("lightbulb"),
-                    context.getString(R.string.settings_suggestions),
-                    context.getString(R.string.settings_suggestions_desc),
-                    palette = SettingsPalettes.Amber,
-                    toggleState = showSettingsSuggestions,
-                    onToggleChange = { appSettings.setShowSettingsSuggestions(it) }
-                ))
-            }
-        ),
-        // 4. Queue & Playback
-        SettingGroup(
-            title = context.getString(R.string.settings_section_queue_playback),
-            items = buildList {
-                add(SettingItem(RhythmIcons.Queue, context.getString(R.string.settings_queue), context.getString(R.string.settings_queue_desc), palette = SettingsPalettes.SkyBlue, onClick = { onNavigateTo(SettingsRoutes.QUEUE) }))
-                add(SettingItem(RhythmIcons.Play, context.getString(R.string.settings_playback), context.getString(R.string.settings_playback_desc), palette = SettingsPalettes.Emerald, onClick = { onNavigateTo(SettingsRoutes.PLAYBACK) }))
-                add(SettingItem(RhythmIcons.AccessTime, context.getString(R.string.sleep_timer), context.getString(R.string.sleep_timer_set_control), palette = SettingsPalettes.Orange, onClick = { onNavigateTo(SettingsRoutes.SLEEP_TIMER) }))
-            }
-        ),
-        // 5. Audio & Lyrics
-        SettingGroup(
-            title = context.getString(R.string.settings_section_audio_lyrics),
-            items = buildList {
-                add(SettingItem(RhythmIcons.Equalizer, context.getString(R.string.settings_equalizer_title), context.getString(R.string.settings_equalizer_desc), palette = SettingsPalettes.Coral, onClick = { onNavigateTo(SettingsRoutes.EQUALIZER) }))
-                add(SettingItem(
-                    icon = MaterialSymbolIcon("subtitles"),
-                    title = context.getString(R.string.settings_lyrics_source),
-                    description = context.getString(R.string.playback_lyrics_priority_desc),
-                    palette = SettingsPalettes.Cyan,
-                    onClick = { onNavigateTo(SettingsRoutes.LYRICS) }
-                ))
-                add(SettingItem(
-                    icon = MaterialSymbolIcon("speed"),
-                    title = stringResource(R.string.performancesettingsscreen_performance),
-                    description = context.getString(R.string.settings_performance_desc_optimized),
-                    palette = SettingsPalettes.Lime,
-                    onClick = { onNavigateTo(SettingsRoutes.BATTERY_SAVER) }
-                ))
-            }
-        ),
-        // 6. Library & Media - only show in LOCAL mode
-        if (appMode == "LOCAL") SettingGroup(
-            title = context.getString(R.string.settings_section_library_content),
-            items = listOf(
-                SettingItem(RhythmIcons.Folder, context.getString(R.string.settings_media_scan_title), context.getString(R.string.settings_media_scan_desc), palette = SettingsPalettes.Amber, onClick = { onNavigateTo(SettingsRoutes.MEDIA_SCAN) }),
-                SettingItem(RhythmIcons.Artist, context.getString(R.string.settings_artist_parsing), context.getString(R.string.settings_artist_parsing_desc), palette = SettingsPalettes.Rose, onClick = { onNavigateTo(SettingsRoutes.ARTIST_SEPARATORS) }),
-                SettingItem(MaterialSymbolIcon("playlist_add_check_circle"), context.getString(R.string.settings_playlists_title), context.getString(R.string.settings_playlists_desc), palette = SettingsPalettes.Coral, onClick = { onNavigateTo(SettingsRoutes.PLAYLISTS) }),
-                SettingItem(RhythmIcons.Library, context.getString(R.string.settings_library_settings), context.getString(R.string.settings_library_settings_desc), palette = SettingsPalettes.Teal, onClick = { onNavigateTo(SettingsRoutes.LIBRARY_SETTINGS) })
-            )
-        ) else null,
-        // 7. Notifications & Services
-        SettingGroup(
-            title = context.getString(R.string.settings_section_notifications_services),
-            items = buildList {
-                add(SettingItem(RhythmIcons.Notifications, context.getString(R.string.settings_notifications), context.getString(R.string.settings_notifications_desc), palette = SettingsPalettes.Coral, onClick = { onNavigateTo(SettingsRoutes.NOTIFICATIONS) }))
-                add(SettingItem(MaterialSymbolIcon("hub"), context.getString(R.string.settings_api_management), context.getString(R.string.settings_api_management_desc), palette = SettingsPalettes.Slate, onClick = { onNavigateTo(SettingsRoutes.API_MANAGEMENT) }))
-            }
-        ),
-        // 8. Data & Storage
-        SettingGroup(
-            title = context.getString(R.string.settings_section_storage_data),
-            items = buildList {
-                add(SettingItem(MaterialSymbolIcon("auto_graph"), context.getString(R.string.settings_rhythm_stats), context.getString(R.string.settings_rhythm_stats_desc), palette = SettingsPalettes.Purple, onClick = { onNavigateTo(SettingsRoutes.RHYTHM_STATS) }))
-                add(SettingItem(RhythmIcons.Security, context.getString(R.string.settings_rhythm_guard), context.getString(R.string.settings_rhythm_guard_list_desc), palette = SettingsPalettes.Emerald, onClick = { onNavigateTo(SettingsRoutes.RHYTHM_GUARD) }))
-                if (appMode == "LOCAL") {
-                    add(SettingItem(MaterialSymbolIcon("download_for_offline", filled = true), "Offline & Downloads", "Cache Dynamic Covers, artwork, word-synced lyrics and metadata", palette = SettingsPalettes.Cyan, onClick = { onNavigateTo(SettingsRoutes.OFFLINE_DOWNLOADS) }))
-                    add(SettingItem(RhythmIcons.Storage, context.getString(R.string.settings_cache_management_title), context.getString(R.string.settings_cache_management_desc), palette = SettingsPalettes.Yellow, onClick = { onNavigateTo(SettingsRoutes.CACHE_MANAGEMENT) }))
-                    add(SettingItem(MaterialSymbolIcon("backup"), context.getString(R.string.settings_backup_restore_title), context.getString(R.string.settings_backup_restore_desc), palette = SettingsPalettes.Emerald, onClick = { onNavigateTo(SettingsRoutes.BACKUP_RESTORE) }))
-                }
-                add(SettingItem(MaterialSymbolIcon("smartphone", filled = true), "System & HyperOS", "Super Island focus lyrics, keep-alive, Autostart and 120Hz hint", palette = SettingsPalettes.Amber, onClick = { onNavigateTo(SettingsRoutes.HYPEROS_SYSTEM) }))
-            }
-        ),
-        // 9. Updates & Info
-        SettingGroup(
-            title = context.getString(R.string.settings_section_updates_info),
-            items = listOf(
-                SettingItem(
-                    RhythmIcons.Update,
-                    context.getString(R.string.settings_updates_title),
-                    context.getString(R.string.settings_updates_desc),
-                    palette = SettingsPalettes.SkyBlue,
-                    toggleState = updatesEnabled,
-                    onToggleChange = { enabled ->
-                        if (enabled) {
-                            if (BuildConfig.FLAVOR == "fdroid") {
-                                showFdroidWarningDialog = true
-                            } else {
-                                appSettings.setUpdatesEnabled(true)
-                            }
-                        } else {
-                            appSettings.setUpdatesEnabled(false)
-                        }
-                    },
-                    onClick = { onNavigateTo(SettingsRoutes.UPDATES) }
-                ),
-                SettingItem(RhythmIcons.Info, context.getString(R.string.settings_about_title), context.getString(R.string.settings_about_desc), palette = SettingsPalettes.Slate, onClick = { onNavigateTo(SettingsRoutes.ABOUT) })
-            )
-        ),
-        // 10. Advanced
-        SettingGroup(
-            title = context.getString(R.string.settings_section_advanced),
-            items = listOf(
-                SettingItem(RhythmIcons.BugReport, context.getString(R.string.settings_crash_log_history), context.getString(R.string.settings_crash_log_history_desc), palette = SettingsPalettes.Coral, onClick = { onNavigateTo(SettingsRoutes.CRASH_LOG_HISTORY) }),
-                SettingItem(MaterialSymbolIcon("science"), context.getString(R.string.settings_labs), context.getString(R.string.settings_labs_desc), palette = SettingsPalettes.Purple, onClick = { onNavigateTo(SettingsRoutes.LABS) })
-            )
-        )
-    ).filterNotNull()
-
     Box(modifier = Modifier.fillMaxSize().background(settingsPalette.background)) {
         InfinityAmbientHeaderGlow(
             modifier = Modifier.fillMaxWidth(),
@@ -729,142 +548,129 @@ fun SettingsScreen(
                             HapticUtils.performHapticFeedback(context, hapticFeedback, HapticType.LIGHT)
                             onNavigateTo(route)
                         }
-                        val quickToggles = listOf(
-                            OxytocinSettingsRowEntry(
-                                title = "Cute Cats",
-                                subtitle = "Cat companion on refresh & empty states",
-                                icon = MaterialSymbolIcon("pets", filled = cuteCatsEnabled),
-                                toggleState = cuteCatsEnabled,
-                                onToggleChange = { appSettings.setCuteCatsEnabled(it) },
-                            ),
-                            OxytocinSettingsRowEntry(
-                                title = context.getString(R.string.settings_haptic_feedback),
-                                subtitle = "Tactile ticks across controls",
-                                icon = MaterialSymbolIcon("touch_app"),
-                                toggleState = hapticFeedbackEnabled,
-                                onToggleChange = { appSettings.setHapticFeedbackEnabled(it) },
-                            ),
-                            OxytocinSettingsRowEntry(
-                                title = context.getString(R.string.settings_updates_title),
-                                subtitle = "Notify when new Oxytocin releases drop",
-                                icon = RhythmIcons.Update,
-                                toggleState = updatesEnabled,
-                                onToggleChange = { enabled ->
-                                    if (enabled && BuildConfig.FLAVOR == "fdroid") {
-                                        showFdroidWarningDialog = true
-                                    } else {
-                                        appSettings.setUpdatesEnabled(enabled)
-                                    }
-                                },
-                                onClick = { openRoute(SettingsRoutes.UPDATES) },
-                            ),
-                        )
                         val curatedSections = buildList {
+                            // 1. Look & Feel — everything visual in one place
                             add(
                                 OxytocinSettingsSection(
-                                    title = "Appearance & Personalization",
+                                    title = "Look & Feel",
                                     entries = buildList {
-                                        add(OxytocinSettingsRowEntry("Theme & Appearance", "Sakura Pink, Inter font & glass", RhythmIcons.Palette, onClick = { openRoute(SettingsRoutes.THEME_CUSTOMIZATION) }))
-                                        add(OxytocinSettingsRowEntry("Player Look", "Artwork, blur & controls", RhythmIcons.MusicNote, onClick = { openRoute(SettingsRoutes.PLAYER_CUSTOMIZATION) }))
-                                        add(OxytocinSettingsRowEntry("Mini-Player", "Floating bar & aura", MaterialSymbolIcon("dock_to_bottom"), onClick = { openRoute(SettingsRoutes.MINIPLAYER_CUSTOMIZATION) }))
-                                        add(OxytocinSettingsRowEntry("External Player", "Opened audio files", MaterialSymbolIcon("open_in_new"), onClick = { openRoute(SettingsRoutes.EXTERNAL_PLAYER_CUSTOMIZATION) }))
+                                        add(OxytocinSettingsRowEntry("Theme & Typography", "Dark mode, Sakura Pink, Inter font & glass", RhythmIcons.Palette, onClick = { openRoute(SettingsRoutes.THEME_CUSTOMIZATION) }))
+                                        add(OxytocinSettingsRowEntry("Now Playing", "Animated covers, blur, badges & controls", RhythmIcons.MusicNote, onClick = { openRoute(SettingsRoutes.PLAYER_CUSTOMIZATION) }))
+                                        add(OxytocinSettingsRowEntry("Mini-Player & Navigation", "Floating bar, bottom dock & artwork", MaterialSymbolIcon("dock_to_bottom"), onClick = { openRoute(SettingsRoutes.MINIPLAYER_CUSTOMIZATION) }))
                                         if (appMode == "LOCAL") {
                                             add(OxytocinSettingsRowEntry("Home Screen", "Hero & shelves", RhythmIcons.Home, onClick = { openRoute(SettingsRoutes.HOME_SCREEN) }))
-                                            add(OxytocinSettingsRowEntry("Widgets", "Home screen cards", MaterialSymbolIcon("widgets"), onClick = { openRoute(SettingsRoutes.WIDGET) }))
-                                        }
-                                    }
-                                )
-                            )
-                            add(
-                                OxytocinSettingsSection(
-                                    title = "Audio & Playback",
-                                    entries = listOf(
-                                        OxytocinSettingsRowEntry("Equalizer & Spatial Audio", "Tuning & 3D soundstage", RhythmIcons.Equalizer, onClick = { openRoute(SettingsRoutes.EQUALIZER) }),
-                                        OxytocinSettingsRowEntry("Playback & Speed", "Crossfade, pitch & reverb", RhythmIcons.Play, onClick = { openRoute(SettingsRoutes.PLAYBACK) }),
-                                        OxytocinSettingsRowEntry("Queue & Auto-Mix", "Smart ordering & history", RhythmIcons.Queue, onClick = { openRoute(SettingsRoutes.QUEUE) }),
-                                        OxytocinSettingsRowEntry("Lyrics", "Sources, sync & style", MaterialSymbolIcon("subtitles"), onClick = { openRoute(SettingsRoutes.LYRICS) }),
-                                        OxytocinSettingsRowEntry("Sleep Timer", "Auto-stop playback", RhythmIcons.AccessTime, onClick = { openRoute(SettingsRoutes.SLEEP_TIMER) }),
-                                    )
-                                )
-                            )
-                            if (appMode == "LOCAL") {
-                                add(
-                                    OxytocinSettingsSection(
-                                        title = "Library & Media",
-                                        entries = listOf(
-                                            OxytocinSettingsRowEntry("Library Settings", "Customize & reorder tabs, sorting", RhythmIcons.Library, onClick = { openRoute(SettingsRoutes.LIBRARY_SETTINGS) }),
-                                            OxytocinSettingsRowEntry("Media Scan & Folders", "Folders & non-music filters", RhythmIcons.Folder, onClick = { openRoute(SettingsRoutes.MEDIA_SCAN) }),
-                                            OxytocinSettingsRowEntry("Artist Parsing", "Collaborator separators", RhythmIcons.Artist, onClick = { openRoute(SettingsRoutes.ARTIST_SEPARATORS) }),
-                                            OxytocinSettingsRowEntry("Playlists", "Import, export & rules", MaterialSymbolIcon("playlist_add_check_circle"), onClick = { openRoute(SettingsRoutes.PLAYLISTS) }),
-                                        )
-                                    )
-                                )
-                            }
-                            add(
-                                OxytocinSettingsSection(
-                                    title = "Controls & Experience",
-                                    entries = buildList {
-                                        if (appMode == "LOCAL") {
+                                            add(OxytocinSettingsRowEntry("Widgets", "Android home screen widgets", MaterialSymbolIcon("widgets"), onClick = { openRoute(SettingsRoutes.WIDGET) }))
                                             add(
                                                 OxytocinSettingsRowEntry(
-                                                    title = "Default Screen",
+                                                    title = "Default Start Screen",
                                                     subtitle = if (defaultScreen == "library") context.getString(R.string.library) else context.getString(R.string.home),
-                                                    icon = RhythmIcons.Home,
+                                                    icon = MaterialSymbolIcon("start"),
                                                     onClick = { showDefaultScreenDialog = true },
                                                 )
                                             )
                                         }
-                                        add(OxytocinSettingsRowEntry("Gestures", "Swipes & shortcuts", MaterialSymbolIcon("gesture"), onClick = { openRoute(SettingsRoutes.GESTURES) }))
-                                        add(OxytocinSettingsRowEntry("Language", context.getString(R.string.settings_language_desc), RhythmIcons.Public, onClick = { showLanguageSwitcher = true }))
-                                        add(OxytocinSettingsRowEntry("Notifications", "Media card & alerts", RhythmIcons.Notifications, onClick = { openRoute(SettingsRoutes.NOTIFICATIONS) }))
                                         add(
                                             OxytocinSettingsRowEntry(
-                                                title = context.getString(R.string.settings_show_keyboard_on_search_open),
-                                                subtitle = "Open keyboard automatically in Search",
-                                                icon = RhythmIcons.Search,
-                                                toggleState = showKeyboardOnSearchOpen,
-                                                onToggleChange = { appSettings.setShowKeyboardOnSearchOpen(it) },
-                                            )
-                                        )
-                                        add(
-                                            OxytocinSettingsRowEntry(
-                                                title = context.getString(R.string.settings_suggestions),
-                                                subtitle = "Quick tips strip at top of Settings",
-                                                icon = MaterialSymbolIcon("lightbulb"),
-                                                toggleState = showSettingsSuggestions,
-                                                onToggleChange = { appSettings.setShowSettingsSuggestions(it) },
+                                                title = "Cute Cats",
+                                                subtitle = "Animated cat companion on refresh & empty states",
+                                                icon = MaterialSymbolIcon("pets", filled = cuteCatsEnabled),
+                                                toggleState = cuteCatsEnabled,
+                                                onToggleChange = { appSettings.setCuteCatsEnabled(it) },
                                             )
                                         )
                                     }
                                 )
                             )
+                            // 2. Audio & Lyrics — sound, playback & words
                             add(
                                 OxytocinSettingsSection(
-                                    title = "Storage, Offline & System",
-                                    entries = buildList {
-                                        if (appMode == "LOCAL") {
-                                            add(OxytocinSettingsRowEntry("Offline & Downloads", "Dynamic covers, art & lyrics", MaterialSymbolIcon("download_for_offline", filled = true), onClick = { openRoute(SettingsRoutes.OFFLINE_DOWNLOADS) }))
-                                        }
-                                        add(OxytocinSettingsRowEntry("Listening Stats", "Play counts & habits", MaterialSymbolIcon("auto_graph"), onClick = { openRoute(SettingsRoutes.RHYTHM_STATS) }))
-                                        add(OxytocinSettingsRowEntry("Audio Guard", "Privacy & diagnostics", RhythmIcons.Security, onClick = { openRoute(SettingsRoutes.RHYTHM_GUARD) }))
-                                        if (appMode == "LOCAL") {
-                                            add(OxytocinSettingsRowEntry("Cache Management", "Inspect & clear cached media", RhythmIcons.Storage, onClick = { openRoute(SettingsRoutes.CACHE_MANAGEMENT) }))
-                                            add(OxytocinSettingsRowEntry("Backup & Restore", "Export or restore settings", MaterialSymbolIcon("backup"), onClick = { openRoute(SettingsRoutes.BACKUP_RESTORE) }))
-                                        }
-                                        add(OxytocinSettingsRowEntry("API Services", "Metadata & cover integrations", MaterialSymbolIcon("hub"), onClick = { openRoute(SettingsRoutes.API_MANAGEMENT) }))
-                                        add(OxytocinSettingsRowEntry("Battery & Performance", "Smoothness & efficiency", MaterialSymbolIcon("speed"), onClick = { openRoute(SettingsRoutes.BATTERY_SAVER) }))
-                                        add(OxytocinSettingsRowEntry("System & HyperOS", "Super Island & 120Hz", MaterialSymbolIcon("smartphone", filled = true), onClick = { openRoute(SettingsRoutes.HYPEROS_SYSTEM) }))
-                                    }
+                                    title = "Audio & Lyrics",
+                                    entries = listOf(
+                                        OxytocinSettingsRowEntry("Audio & Equalizer", "Equalizer, tuning & spatial audio", RhythmIcons.Equalizer, onClick = { openRoute(SettingsRoutes.EQUALIZER) }),
+                                        OxytocinSettingsRowEntry("Playback & Engine", "Crossfade, ReplayGain & audio engine", RhythmIcons.Play, onClick = { openRoute(SettingsRoutes.PLAYBACK) }),
+                                        OxytocinSettingsRowEntry("Queue & Auto-Mix", "Smart queue ordering & history", RhythmIcons.Queue, onClick = { openRoute(SettingsRoutes.QUEUE) }),
+                                        OxytocinSettingsRowEntry("Lyrics", "Sources, sync, translation & style", MaterialSymbolIcon("subtitles"), onClick = { openRoute(SettingsRoutes.LYRICS) }),
+                                        OxytocinSettingsRowEntry("External File Player", "Audio opened from other apps", MaterialSymbolIcon("open_in_new"), onClick = { openRoute(SettingsRoutes.EXTERNAL_PLAYER_CUSTOMIZATION) }),
+                                        OxytocinSettingsRowEntry("Sleep Timer", "Auto-stop playback timer", RhythmIcons.AccessTime, onClick = { openRoute(SettingsRoutes.SLEEP_TIMER) }),
+                                    )
                                 )
                             )
+                            // 3. Library & Offline — files, tabs & offline cache
+                            if (appMode == "LOCAL") {
+                                add(
+                                    OxytocinSettingsSection(
+                                        title = "Library & Offline",
+                                        entries = listOf(
+                                            OxytocinSettingsRowEntry("Library & Tabs", "Customize & reorder tabs, sorting", RhythmIcons.Library, onClick = { openRoute(SettingsRoutes.LIBRARY_SETTINGS) }),
+                                            OxytocinSettingsRowEntry("Folders & Media Scan", "Music folders & non-music filters", RhythmIcons.Folder, onClick = { openRoute(SettingsRoutes.MEDIA_SCAN) }),
+                                            OxytocinSettingsRowEntry("Artist Parsing", "Collaborator name separators", RhythmIcons.Artist, onClick = { openRoute(SettingsRoutes.ARTIST_SEPARATORS) }),
+                                            OxytocinSettingsRowEntry("Playlists", "Import, export & defaults", MaterialSymbolIcon("playlist_add_check_circle"), onClick = { openRoute(SettingsRoutes.PLAYLISTS) }),
+                                            OxytocinSettingsRowEntry("Offline & Downloads", "Download animated covers, art & lyrics", MaterialSymbolIcon("download_for_offline", filled = true), onClick = { openRoute(SettingsRoutes.OFFLINE_DOWNLOADS) }),
+                                            OxytocinSettingsRowEntry("Cache & Storage", "Inspect & clear cached media", RhythmIcons.Storage, onClick = { openRoute(SettingsRoutes.CACHE_MANAGEMENT) }),
+                                            OxytocinSettingsRowEntry("Backup & Restore", "Export or restore your setup", MaterialSymbolIcon("backup"), onClick = { openRoute(SettingsRoutes.BACKUP_RESTORE) }),
+                                        )
+                                    )
+                                )
+                            }
+                            // 4. Controls & System — how Oxytocin behaves on your device
+                            add(
+                                OxytocinSettingsSection(
+                                    title = "Controls & System",
+                                    entries = listOf(
+                                        OxytocinSettingsRowEntry("Gestures", "Swipes & playback shortcuts", MaterialSymbolIcon("gesture"), onClick = { openRoute(SettingsRoutes.GESTURES) }),
+                                        OxytocinSettingsRowEntry(
+                                            title = context.getString(R.string.settings_haptic_feedback),
+                                            subtitle = "Tactile ticks across controls",
+                                            icon = MaterialSymbolIcon("touch_app"),
+                                            toggleState = hapticFeedbackEnabled,
+                                            onToggleChange = { appSettings.setHapticFeedbackEnabled(it) },
+                                        ),
+                                        OxytocinSettingsRowEntry("Notifications", "Media card & playback alerts", RhythmIcons.Notifications, onClick = { openRoute(SettingsRoutes.NOTIFICATIONS) }),
+                                        OxytocinSettingsRowEntry("System & HyperOS", "Super Island, Autostart & 120Hz", MaterialSymbolIcon("smartphone", filled = true), onClick = { openRoute(SettingsRoutes.HYPEROS_SYSTEM) }),
+                                        OxytocinSettingsRowEntry("Language", context.getString(R.string.settings_language_desc), RhythmIcons.Public, onClick = { showLanguageSwitcher = true }),
+                                        OxytocinSettingsRowEntry(
+                                            title = context.getString(R.string.settings_show_keyboard_on_search_open),
+                                            subtitle = "Raise keyboard automatically in Search",
+                                            icon = RhythmIcons.Search,
+                                            toggleState = showKeyboardOnSearchOpen,
+                                            onToggleChange = { appSettings.setShowKeyboardOnSearchOpen(it) },
+                                        ),
+                                        OxytocinSettingsRowEntry(
+                                            title = context.getString(R.string.settings_suggestions),
+                                            subtitle = "Contextual tips strip at top",
+                                            icon = MaterialSymbolIcon("lightbulb"),
+                                            toggleState = showSettingsSuggestions,
+                                            onToggleChange = { appSettings.setShowSettingsSuggestions(it) },
+                                        ),
+                                        OxytocinSettingsRowEntry("API Integrations", "Metadata, artwork & lyrics APIs", MaterialSymbolIcon("hub"), onClick = { openRoute(SettingsRoutes.API_MANAGEMENT) }),
+                                        OxytocinSettingsRowEntry("Performance & Battery", "Smoothness & power saving", MaterialSymbolIcon("speed"), onClick = { openRoute(SettingsRoutes.BATTERY_SAVER) }),
+                                        OxytocinSettingsRowEntry("Audio Guard", "Listening protection & limits", RhythmIcons.Security, onClick = { openRoute(SettingsRoutes.RHYTHM_GUARD) }),
+                                        OxytocinSettingsRowEntry("Listening Stats", "Play counts & listening habits", MaterialSymbolIcon("auto_graph"), onClick = { openRoute(SettingsRoutes.RHYTHM_STATS) }),
+                                    )
+                                )
+                            )
+                            // 5. Updates & About — single clean Software Update entry
                             add(
                                 OxytocinSettingsSection(
                                     title = "Updates & About",
                                     entries = listOf(
-                                        OxytocinSettingsRowEntry("Check for Updates", "Current version v${BuildConfig.VERSION_NAME}", RhythmIcons.Update, onClick = { openRoute(SettingsRoutes.UPDATES) }),
-                                        OxytocinSettingsRowEntry("About Oxytocin", "Credits & open-source license", RhythmIcons.Info, onClick = { openRoute(SettingsRoutes.ABOUT) }),
+                                        OxytocinSettingsRowEntry(
+                                            title = context.getString(R.string.settings_updates_title),
+                                            subtitle = "v${BuildConfig.VERSION_NAME} · Check for updates",
+                                            icon = RhythmIcons.Update,
+                                            toggleState = updatesEnabled,
+                                            onToggleChange = { enabled ->
+                                                if (enabled && BuildConfig.FLAVOR == "fdroid") {
+                                                    showFdroidWarningDialog = true
+                                                } else {
+                                                    appSettings.setUpdatesEnabled(enabled)
+                                                }
+                                            },
+                                            onClick = { openRoute(SettingsRoutes.UPDATES) },
+                                        ),
+                                        OxytocinSettingsRowEntry("Experimental Labs", "HDR display & early features", MaterialSymbolIcon("science"), onClick = { openRoute(SettingsRoutes.LABS) }),
                                         OxytocinSettingsRowEntry("Crash Logs", "Inspect recent error reports", RhythmIcons.BugReport, onClick = { openRoute(SettingsRoutes.CRASH_LOG_HISTORY) }),
-                                        OxytocinSettingsRowEntry("Experimental Labs", "HDR & early features", MaterialSymbolIcon("science"), onClick = { openRoute(SettingsRoutes.LABS) }),
+                                        OxytocinSettingsRowEntry("About Oxytocin", "Credits & GPL-3.0 license", RhythmIcons.Info, onClick = { openRoute(SettingsRoutes.ABOUT) }),
                                     )
                                 )
                             )
@@ -882,15 +688,7 @@ fun SettingsScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                // Clean top Quick Controls grouped surface (consistent in both modes)
-                                OxytocinSettingsSectionLabel("Quick Controls")
-                                OxytocinGroupedSettingsCard(
-                                    entries = quickToggles,
-                                    hapticFeedback = hapticFeedback,
-                                )
-
                                 if (!gridActive) {
-                                    // Default: Calm Mochy-inspired grouped sections (zero rainbow badges, zero fake rings)
                                     curatedSections.forEach { section ->
                                         OxytocinSettingsSectionLabel(section.title)
                                         OxytocinGroupedSettingsCard(
@@ -899,7 +697,6 @@ fun SettingsScreen(
                                         )
                                     }
                                 } else {
-                                    // Optional clean 2-column grid view (zero decorative corner circles)
                                     curatedSections.forEach { section ->
                                         OxytocinSettingsSectionLabel(section.title)
                                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1077,7 +874,26 @@ private fun OxytocinGroupedSettingsCard(
                         )
                     }
                     Spacer(modifier = Modifier.width(10.dp))
-                    if (entry.toggleState != null && entry.onToggleChange != null) {
+                    if (entry.toggleState != null && entry.onToggleChange != null && entry.onClick != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = MaterialSymbolIcon("chevron_right"),
+                                contentDescription = null,
+                                tint = palette.mutedForeground.copy(alpha = 0.55f),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            InfinitySwitch(
+                                checked = entry.toggleState,
+                                onCheckedChange = { next ->
+                                    HapticUtils.performHapticFeedback(context, hapticFeedback, HapticType.LIGHT)
+                                    entry.onToggleChange.invoke(next)
+                                }
+                            )
+                        }
+                    } else if (entry.toggleState != null && entry.onToggleChange != null) {
                         InfinitySwitch(
                             checked = entry.toggleState,
                             onCheckedChange = { next ->

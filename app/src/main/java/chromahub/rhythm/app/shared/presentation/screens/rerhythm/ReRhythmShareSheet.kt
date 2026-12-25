@@ -428,7 +428,7 @@ private suspend fun saveReRhythmBitmap(context: Context, bitmap: Bitmap, year: I
             } else {
                 val dir = File(
                     Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
-                    "Rhythm"
+                    "Oxytocin"
                 )
                 if (!dir.exists()) dir.mkdirs()
                 val file = File(dir, name)

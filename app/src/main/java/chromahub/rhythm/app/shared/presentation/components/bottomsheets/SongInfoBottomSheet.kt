@@ -1062,23 +1062,11 @@ private fun connectedGridItemShape(row: Int, col: Int, totalRows: Int): RoundedC
     val isLastRow = row == totalRows - 1
     return when {
         col == 2 -> when {
-            isFirstRow && isLastRow -> RoundedCornerShape(24.dp)
-            isFirstRow -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
-            isLastRow -> RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
-            else -> RoundedCornerShape(8.dp)
+            isFirstRow && isLastRow -> RoundedCornerShape(18.dp)
+            else -> RoundedCornerShape(18.dp)
         }
-        col == 0 -> when {
-            isFirstRow && isLastRow -> RoundedCornerShape(topStart = 24.dp, topEnd = 8.dp, bottomStart = 24.dp, bottomEnd = 8.dp)
-            isFirstRow -> RoundedCornerShape(topStart = 24.dp, topEnd = 8.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
-            isLastRow -> RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 24.dp, bottomEnd = 8.dp)
-            else -> RoundedCornerShape(8.dp)
-        }
-        else -> when {
-            isFirstRow && isLastRow -> RoundedCornerShape(topStart = 8.dp, topEnd = 24.dp, bottomStart = 8.dp, bottomEnd = 24.dp)
-            isFirstRow -> RoundedCornerShape(topStart = 8.dp, topEnd = 24.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
-            isLastRow -> RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 8.dp, bottomEnd = 24.dp)
-            else -> RoundedCornerShape(8.dp)
-        }
+        col == 0 -> RoundedCornerShape(18.dp)
+        else -> RoundedCornerShape(18.dp)
     }
 }
 

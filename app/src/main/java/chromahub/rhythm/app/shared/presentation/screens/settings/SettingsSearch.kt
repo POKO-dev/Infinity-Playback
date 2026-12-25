@@ -110,6 +110,71 @@ fun buildSettingsSearchIndex(context: Context): List<SearchableSettingItem> {
         
         // Look & Feel Section
         add(SearchableSettingItem(
+            id = "sakura_pink_theme",
+            title = "Sakura Pink Theme",
+            description = "Soft pastel pink and rose-plum glass across the app",
+            keywords = listOf("sakura", "pink", "cute", "pastel", "rose", "theme", "color"),
+            icon = MaterialSymbolIcon("favorite", filled = true),
+            route = SettingsRoutes.THEME_CUSTOMIZATION,
+            parentScreen = "Look & Feel",
+            settingKey = "sakura_pink_theme"
+        ))
+        add(SearchableSettingItem(
+            id = "inter_default_font",
+            title = "Inter Font & Typography",
+            description = "Switch between Inter, Geom, System, or import a custom TTF font",
+            keywords = listOf("inter", "font", "typography", "text", "geom", "custom font"),
+            icon = MaterialSymbolIcon("text_fields"),
+            route = SettingsRoutes.THEME_CUSTOMIZATION,
+            parentScreen = "Look & Feel"
+        ))
+        add(SearchableSettingItem(
+            id = "cute_cats_companion",
+            title = "Cute Cats",
+            description = "Animated cat companion on pull-to-refresh and empty states",
+            keywords = listOf("cute", "cat", "cats", "mascot", "refresh", "anime"),
+            icon = MaterialSymbolIcon("pets", filled = true),
+            route = null,
+            parentScreen = "Look & Feel",
+            settingKey = "oxytocin_cute_cats_enabled"
+        ))
+        add(SearchableSettingItem(
+            id = "offline_downloads_center",
+            title = "Offline & Downloads",
+            description = "Download animated covers, artwork, word-synced lyrics, and metadata",
+            keywords = listOf("offline", "download", "covers", "animated", "artwork", "lyrics", "cache", "metadata"),
+            icon = MaterialSymbolIcon("download_for_offline", filled = true),
+            route = SettingsRoutes.OFFLINE_DOWNLOADS,
+            parentScreen = "Library & Offline"
+        ))
+        add(SearchableSettingItem(
+            id = "hyperos_system_features",
+            title = "System & HyperOS",
+            description = "Super Island focus lyrics, Autostart, keep-alive, and 120Hz hint",
+            keywords = listOf("hyperos", "xiaomi", "island", "super island", "120hz", "autostart", "system"),
+            icon = MaterialSymbolIcon("smartphone", filled = true),
+            route = SettingsRoutes.HYPEROS_SYSTEM,
+            parentScreen = "Controls & System"
+        ))
+        add(SearchableSettingItem(
+            id = "experimental_hdr_display",
+            title = "Experimental HDR Display",
+            description = "Enable HDR / wide color gamut rendering in Experimental Labs",
+            keywords = listOf("hdr", "wide color", "display", "experimental", "labs"),
+            icon = MaterialSymbolIcon("science"),
+            route = SettingsRoutes.LABS,
+            parentScreen = "Updates & About"
+        ))
+        add(SearchableSettingItem(
+            id = "customize_library_tabs",
+            title = "Customize & Reorder Library Tabs",
+            description = "Choose visible library tabs and reorder them",
+            keywords = listOf("library", "tabs", "reorder", "order", "pen", "edit", "customize"),
+            icon = MaterialSymbolIcon("reorder"),
+            route = SettingsRoutes.LIBRARY_SETTINGS,
+            parentScreen = "Library & Offline"
+        ))
+        add(SearchableSettingItem(
             id = "theme_customization",
             title = context.getString(R.string.settings_theme_customization),
             description = context.getString(R.string.settings_theme_customization_desc),
@@ -189,7 +254,7 @@ fun buildSettingsSearchIndex(context: Context): List<SearchableSettingItem> {
             id = "music_haptics_enabled",
             title = context.getString(R.string.settings_rhythm_haptics),
             description = context.getString(R.string.settings_rhythm_haptics_desc),
-            keywords = listOf("rhythm haptics", "music haptics", "beat sync", "vibration", "tactile", "haptics", "labs"),
+            keywords = listOf("haptics", "music haptics", "beat sync", "vibration", "tactile", "haptics", "labs"),
             icon = MaterialSymbolIcon("vibration"),
             route = SettingsRoutes.RHYTHM_HAPTICS,
             parentScreen = context.getString(R.string.settings_labs),
@@ -199,7 +264,7 @@ fun buildSettingsSearchIndex(context: Context): List<SearchableSettingItem> {
             id = "rhythm_haptics_mode",
             title = context.getString(R.string.settings_rhythm_haptics_mode),
             description = context.getString(R.string.settings_rhythm_haptics_mode_desc),
-            keywords = listOf("rhythm haptics", "haptic style", "bass", "beats", "vocals", "mode"),
+            keywords = listOf("haptics", "haptic style", "bass", "beats", "vocals", "mode"),
             icon = MaterialSymbolIcon("tune"),
             route = SettingsRoutes.RHYTHM_HAPTICS,
             parentScreen = context.getString(R.string.settings_rhythm_haptics)
@@ -208,7 +273,7 @@ fun buildSettingsSearchIndex(context: Context): List<SearchableSettingItem> {
             id = "rhythm_haptics_strength",
             title = context.getString(R.string.settings_rhythm_haptics_strength),
             description = context.getString(R.string.settings_rhythm_haptics_strength_desc),
-            keywords = listOf("rhythm haptics", "vibration strength", "intensity", "haptics"),
+            keywords = listOf("haptics", "vibration strength", "intensity", "haptics"),
             icon = MaterialSymbolIcon("bolt"),
             route = SettingsRoutes.RHYTHM_HAPTICS,
             parentScreen = context.getString(R.string.settings_rhythm_haptics)
@@ -217,7 +282,7 @@ fun buildSettingsSearchIndex(context: Context): List<SearchableSettingItem> {
             id = "rhythm_haptics_mute_external",
             title = context.getString(R.string.settings_rhythm_haptics_mute_external),
             description = context.getString(R.string.settings_rhythm_haptics_mute_external_desc),
-            keywords = listOf("rhythm haptics", "bluetooth", "wired", "external audio", "mute"),
+            keywords = listOf("haptics", "bluetooth", "wired", "external audio", "mute"),
             icon = RhythmIcons.Devices.Usb,
             route = SettingsRoutes.RHYTHM_HAPTICS,
             parentScreen = context.getString(R.string.settings_rhythm_haptics)
@@ -227,7 +292,7 @@ fun buildSettingsSearchIndex(context: Context): List<SearchableSettingItem> {
                 id = "rhythm_haptics_system_generator",
                 title = context.getString(R.string.settings_rhythm_haptics_system_generator),
                 description = context.getString(R.string.settings_rhythm_haptics_system_generator_desc),
-                keywords = listOf("rhythm haptics", "system haptics", "audio coupled", "vibration"),
+                keywords = listOf("haptics", "system haptics", "audio coupled", "vibration"),
                 icon = MaterialSymbolIcon("graphic_eq"),
                 route = SettingsRoutes.RHYTHM_HAPTICS,
                 parentScreen = context.getString(R.string.settings_rhythm_haptics)
@@ -1819,7 +1884,7 @@ fun buildSettingsSearchIndex(context: Context): List<SearchableSettingItem> {
             id = "material_ambient_backdrop",
             title = context.getString(R.string.player_background_style_ambient_rhythm_title),
             description = context.getString(R.string.player_material_background_style_desc),
-            keywords = listOf("rhythm", "material", "background", "ambient", "default", "blur", "player background"),
+            keywords = listOf("oxytocin", "material", "background", "ambient", "default", "blur", "player background"),
             icon = MaterialSymbolIcon("blur_on"),
             route = SettingsRoutes.PLAYER_CUSTOMIZATION,
             parentScreen = context.getString(R.string.settings_player_customization),
@@ -2882,7 +2947,7 @@ fun buildSettingsSearchIndex(context: Context): List<SearchableSettingItem> {
             id = "notifications_rhythm_guard_alerts",
             title = context.getString(R.string.settings_notifications_rhythm_guard_alerts),
             description = context.getString(R.string.settings_notifications_rhythm_guard_alerts_desc),
-            keywords = listOf("rhythm guard", "safety alert", "hearing warning", "volume risk", "exposure alert"),
+            keywords = listOf("audio guard", "safety alert", "hearing warning", "volume risk", "exposure alert"),
             icon = RhythmIcons.Warning,
             route = SettingsRoutes.NOTIFICATIONS,
             parentScreen = context.getString(R.string.settings_notifications),
@@ -2892,7 +2957,7 @@ fun buildSettingsSearchIndex(context: Context): List<SearchableSettingItem> {
             id = "notifications_rhythm_guard_timers",
             title = context.getString(R.string.settings_notifications_rhythm_guard_timers),
             description = context.getString(R.string.settings_notifications_rhythm_guard_timers_desc),
-            keywords = listOf("rhythm guard timer", "break timer", "timeout", "resume countdown", "listening break"),
+            keywords = listOf("audio guard timer", "break timer", "timeout", "resume countdown", "listening break"),
             icon = MaterialSymbolIcon("timer"),
             route = SettingsRoutes.NOTIFICATIONS,
             parentScreen = context.getString(R.string.settings_notifications),
@@ -3089,18 +3154,27 @@ fun SettingsSearchResults(
     ) {
         if (results.isEmpty()) {
             item {
-                ExpressiveCookieEmptyState(
+                val emptyPalette = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette()
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 48.dp),
-                    title = context.getString(R.string.no_results_found),
-                    subtitle = context.getString(R.string.try_different_search),
-                    mainIcon = RhythmIcons.Search,
-                    accentIcon = RhythmIcons.Search,
-                    cornerIcon = RhythmIcons.Tune,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+                        .padding(vertical = 64.dp, horizontal = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = context.getString(R.string.no_results_found),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = emptyPalette.foreground,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = context.getString(R.string.try_different_search),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = emptyPalette.mutedForeground,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         } else {
             // Group results by parent screen
