@@ -89,10 +89,17 @@ fun InfinitySurfaceVariant.toShape(): RoundedCornerShape =
         else -> RoundedCornerShape(radiusDp)
     }
 
+enum class InfinityTextureTarget {
+    GENERAL,
+    BOTTOM_BAR,
+}
+
 val LocalInfinityHazeState = compositionLocalOf<HazeState?> { null }
 val LocalInfinityClarity = compositionLocalOf { 1f }
 val LocalInfinityBlurEnabled = compositionLocalOf { true }
 val LocalSakuraPinkTheme = compositionLocalOf { false }
+val LocalEnhancedTexturesEnabled = compositionLocalOf { false }
+val LocalEnhancedTexturesScope = compositionLocalOf { "ENTIRE_APP" }
 
 @Immutable
 data class InfinityMaterialPalette(

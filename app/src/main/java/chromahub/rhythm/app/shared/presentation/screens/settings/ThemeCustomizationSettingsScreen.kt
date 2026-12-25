@@ -253,6 +253,8 @@ fun ThemeCustomizationSettingsScreen(
     val floatingNavSearchLeft by appSettings.floatingNavSearchLeft.collectAsState()
     val infinityClarity by appSettings.infinityClarity.collectAsState()
     val infinityBlurEnabled by appSettings.infinityBlurEnabled.collectAsState()
+    val enhancedTexturesEnabled by appSettings.enhancedTexturesEnabled.collectAsState()
+    val enhancedTexturesScope by appSettings.enhancedTexturesScope.collectAsState()
 
     val uiPrefs = remember(appSettings) { appSettings.uiPrefs }
     val rhythmThemesMode by uiPrefs.rhythmThemesMode.collectAsState()
@@ -621,7 +623,7 @@ fun ThemeCustomizationSettingsScreen(
             ),
 
             SettingGroup(
-                title = "Infinity UI",
+                title = "Surfaces & Textures",
                 items = listOf(
                     SettingItem(
                         MaterialSymbolIcon("blur_on"),
@@ -629,6 +631,13 @@ fun ThemeCustomizationSettingsScreen(
                         "Real-time translucent frost behind floating bars, dock, and sheets",
                         toggleState = infinityBlurEnabled,
                         onToggleChange = { appSettings.setInfinityBlurEnabled(it) }
+                    ),
+                    SettingItem(
+                        MaterialSymbolIcon("auto_awesome"),
+                        "Enhanced Textures",
+                        "Refractive glass highlights, richer vibrancy & elastic rubber physics",
+                        toggleState = enhancedTexturesEnabled,
+                        onToggleChange = { appSettings.setEnhancedTexturesEnabled(it) }
                     )
                 )
             )
@@ -713,13 +722,40 @@ fun ThemeCustomizationSettingsScreen(
                         }
                     }
 
-                    "Infinity UI" -> {
+                    "Surfaces & Textures" -> {
                         buildList {
                             addAll(
                                 group.items.map { item ->
                                     toMaterial3SettingsItem(context = context, item = item, hapticFeedback = haptic)
                                 }
                             )
+                            if (enhancedTexturesEnabled) {
+                                add(
+                                    Material3SettingsItem(
+                                        icon = MaterialSymbolIcon("layers"),
+                                        title = { Text("Texture Scope") },
+                                        description = {
+                                            Column {
+                                                Text(
+                                                    text = "Choose where glass highlights & extra vibrancy apply",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                Spacer(modifier = Modifier.height(10.dp))
+                                                ExpressiveButtonGroup(
+                                                    items = listOf("Entire App", "Bottom Bar Only"),
+                                                    selectedIndex = if (enhancedTexturesScope == "BOTTOM_BAR") 1 else 0,
+                                                    onItemClick = { index ->
+                                                        HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                                        appSettings.setEnhancedTexturesScope(if (index == 1) "BOTTOM_BAR" else "ENTIRE_APP")
+                                                    },
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                            }
+                                        }
+                                    )
+                                )
+                            }
                             add(
                                 Material3SettingsItem(
                                     icon = MaterialSymbolIcon("opacity"),

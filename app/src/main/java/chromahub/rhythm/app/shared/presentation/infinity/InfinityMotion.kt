@@ -138,11 +138,22 @@ object InfinityMotion {
         stiffness = 620f,
     )
 
+    fun <T> rubberPressSpring(): SpringSpec<T> = spring(
+        dampingRatio = 0.52f,
+        stiffness = 420f,
+    )
+
+    fun <T> rubberReturnSpring(): SpringSpec<T> = spring(
+        dampingRatio = 0.48f,
+        stiffness = 340f,
+    )
+
     fun <T> springSpec(): SpringSpec<T> = tactileSpring()
 }
 
 /**
- * Applies Infinity UI's calibrated active press compression (`scale(0.972f)`).
+ * Applies calibrated active press compression. When Enhanced Textures is enabled,
+ * engages elastic rubber squish-and-rebound physics.
  */
 fun Modifier.infinityPress(
     interactionSource: MutableInteractionSource? = null,
@@ -152,76 +163,89 @@ fun Modifier.infinityPress(
     if (!enabled) return@composed this
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) pressedScale else 1f,
-        animationSpec = InfinityMotion.pressSpring(),
-        label = "infinity_press_scale",
+    val enhancedRubber = LocalEnhancedTexturesEnabled.current
+    val scaleX by animateFloatAsState(
+        targetValue = when {
+            !pressed -> 1f
+            enhancedRubber -> 1.022f
+            else -> pressedScale
+        },
+        animationSpec = if (enhancedRubber) InfinityMotion.rubberPressSpring() else InfinityMotion.pressSpring(),
+        label = "infinity_press_scale_x",
+    )
+    val scaleY by animateFloatAsState(
+        targetValue = when {
+            !pressed -> 1f
+            enhancedRubber -> 0.935f
+            else -> pressedScale
+        },
+        animationSpec = if (enhancedRubber) InfinityMotion.rubberPressSpring() else InfinityMotion.pressSpring(),
+        label = "infinity_press_scale_y",
     )
     this.graphicsLayer {
-        scaleX = scale
-        scaleY = scale
+        this.scaleX = scaleX
+        this.scaleY = scaleY
     }
 }
 
 /**
- * Unified app-wide physics-driven glide/scale/fade motion (replaces legacy full-width page pushes).
+ * Unified app-wide 120fps physics-driven glide/scale/fade motion (zero dead delay).
  */
 object OxytocinNavMotion {
+    private val SmoothCurve = CubicBezierEasing(0.20f, 0.92f, 0.24f, 1.0f)
     private const val ENTER_MS = 260
-    private const val EXIT_MS = 165
-    private const val DELAY_MS = 28
+    private const val EXIT_MS = 170
 
     fun screenEnter(): EnterTransition =
-        fadeIn(tween(ENTER_MS, delayMillis = DELAY_MS, easing = InfinityMotion.EasePhysical)) +
-            slideInVertically(tween(ENTER_MS + 25, delayMillis = DELAY_MS, easing = InfinityMotion.EasePhysical)) { h ->
-                (h * 0.04f).toInt()
+        fadeIn(tween(ENTER_MS, easing = SmoothCurve)) +
+            slideInVertically(tween(ENTER_MS, easing = SmoothCurve)) { h ->
+                (h * 0.03f).toInt()
             } +
             scaleIn(
-                initialScale = 0.978f,
-                animationSpec = tween(ENTER_MS + 25, delayMillis = DELAY_MS, easing = InfinityMotion.EasePhysical),
+                initialScale = 0.984f,
+                animationSpec = tween(ENTER_MS, easing = SmoothCurve),
             )
 
     fun screenExit(): ExitTransition =
         fadeOut(tween(EXIT_MS, easing = InfinityMotion.EaseExit)) +
-            scaleOut(targetScale = 0.982f, animationSpec = tween(EXIT_MS, easing = InfinityMotion.EaseExit))
+            scaleOut(targetScale = 0.986f, animationSpec = tween(EXIT_MS, easing = InfinityMotion.EaseExit))
 
     fun popEnter(): EnterTransition =
-        fadeIn(tween(220, easing = InfinityMotion.EasePhysical)) +
-            scaleIn(initialScale = 0.985f, animationSpec = tween(240, easing = InfinityMotion.EasePhysical))
+        fadeIn(tween(220, easing = SmoothCurve)) +
+            scaleIn(initialScale = 0.988f, animationSpec = tween(220, easing = SmoothCurve))
 
     fun popExit(): ExitTransition =
-        fadeOut(tween(155, easing = InfinityMotion.EaseExit)) +
+        fadeOut(tween(160, easing = InfinityMotion.EaseExit)) +
             slideOutVertically(tween(175, easing = InfinityMotion.EaseExit)) { h ->
-                (h * 0.035f).toInt()
+                (h * 0.03f).toInt()
             } +
-            scaleOut(targetScale = 0.978f, animationSpec = tween(175, easing = InfinityMotion.EaseExit))
+            scaleOut(targetScale = 0.984f, animationSpec = tween(175, easing = InfinityMotion.EaseExit))
 
     fun horizontalEnter(fromLeft: Boolean): EnterTransition {
         val sign = if (fromLeft) -1 else 1
-        return fadeIn(tween(ENTER_MS, delayMillis = DELAY_MS, easing = InfinityMotion.EasePhysical)) +
-            slideInHorizontally(tween(ENTER_MS + 30, delayMillis = DELAY_MS, easing = InfinityMotion.EasePhysical)) { w ->
-                (w * 0.07f * sign).toInt()
+        return fadeIn(tween(ENTER_MS, easing = SmoothCurve)) +
+            slideInHorizontally(tween(ENTER_MS, easing = SmoothCurve)) { w ->
+                (w * 0.045f * sign).toInt()
             } +
             scaleIn(
-                initialScale = 0.978f,
-                animationSpec = tween(ENTER_MS + 30, delayMillis = DELAY_MS, easing = InfinityMotion.EasePhysical),
+                initialScale = 0.986f,
+                animationSpec = tween(ENTER_MS, easing = SmoothCurve),
             )
     }
 
     fun horizontalExit(toRight: Boolean): ExitTransition {
         val sign = if (toRight) 1 else -1
         return fadeOut(tween(EXIT_MS, easing = InfinityMotion.EaseExit)) +
-            slideOutHorizontally(tween(EXIT_MS + 15, easing = InfinityMotion.EaseExit)) { w ->
-                (w * 0.055f * sign).toInt()
+            slideOutHorizontally(tween(EXIT_MS, easing = InfinityMotion.EaseExit)) { w ->
+                (w * 0.04f * sign).toInt()
             } +
-            scaleOut(targetScale = 0.985f, animationSpec = tween(EXIT_MS, easing = InfinityMotion.EaseExit))
+            scaleOut(targetScale = 0.988f, animationSpec = tween(EXIT_MS, easing = InfinityMotion.EaseExit))
     }
 }
 
 /**
- * GPU-accelerated optical blur-reveal wrapper (RenderEffect blur 10dp -> 0dp + subtle scale settle
- * on API 31+, crisp alpha settle on older APIs) so top-level tab switches (Home <-> Library <->
- * Search <-> Settings) feel cohesive with Oxytocin's blur-animated typography.
+ * Silky 120fps spring reveal for top-level screens — avoids expensive full-screen RenderEffect blur
+ * over scrolling lists so tab transitions stay razor-sharp and stutter-free.
  */
 @Composable
 fun OxytocinScreenBlurReveal(
@@ -234,7 +258,7 @@ fun OxytocinScreenBlurReveal(
         progress.snapTo(1f)
         progress.animateTo(
             targetValue = 0f,
-            animationSpec = tween(durationMillis = 240, easing = InfinityMotion.EasePhysical),
+            animationSpec = spring(dampingRatio = 0.88f, stiffness = 480f),
         )
     }
     val p = progress.value
@@ -242,14 +266,11 @@ fun OxytocinScreenBlurReveal(
         modifier = modifier
             .fillMaxSize()
             .graphicsLayer {
-                val s = 1f - p * 0.012f
+                alpha = (1f - p * 0.45f).coerceIn(0f, 1f)
+                val s = 1f - p * 0.014f
                 scaleX = s
                 scaleY = s
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && p > 0.015f) {
-                    val px = (p * 10.dp.toPx()).coerceAtLeast(0.5f)
-                    renderEffect = RenderEffect.createBlurEffect(px, px, Shader.TileMode.CLAMP)
-                        .asComposeRenderEffect()
-                }
+                translationY = p * 12.dp.toPx()
             },
     ) {
         content()

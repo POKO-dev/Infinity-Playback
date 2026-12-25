@@ -61,11 +61,8 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
@@ -197,6 +194,7 @@ fun MochyInfinityLyricsView(
     showRomanization: Boolean = true,
     textAlignment: TextAlign = TextAlign.Start,
     textSizeMultiplier: Float = 1f,
+    edgeFadeColor: Color = Color.Transparent,
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
@@ -389,12 +387,12 @@ fun MochyInfinityLyricsView(
         runCatching { listState.scrollToItem(0) }
     }
 
-    // Gentle auto-recenter onto active lyric line at ~30% from top when user isn't browsing
-    LaunchedEffect(activeIndex, userBrowsing, isSynced, viewportHeightPx) {
+    // Gentle auto-recenter onto active lyric line at ~26% from top when user isn't browsing
+    LaunchedEffect(activeIndex, isSynced, viewportHeightPx) {
         if (!isSynced || userBrowsing || activeIndex < 0 || activeIndex >= entries.size) return@LaunchedEffect
         if (viewportHeightPx <= 0) return@LaunchedEffect
         if (activeIndex == lastScrolledIndex) return@LaunchedEffect
-        val targetOffset = -(viewportHeightPx * 0.30f).roundToInt()
+        val targetOffset = -(viewportHeightPx * 0.26f).roundToInt()
         val jumpedFar = lastScrolledIndex >= 0 && abs(activeIndex - lastScrolledIndex) > 6
         lastScrolledIndex = activeIndex
         runCatching {
@@ -417,8 +415,8 @@ fun MochyInfinityLyricsView(
         else -> TransformOrigin(0f, 0.5f)
     }
 
-    val baseFontSize = (30f * textSizeMultiplier.coerceIn(0.82f, 1.3f)).sp
-    val baseLineHeight = (38f * textSizeMultiplier.coerceIn(0.82f, 1.3f)).sp
+    val baseFontSize = (26f * textSizeMultiplier.coerceIn(0.82f, 1.3f)).sp
+    val baseLineHeight = (34f * textSizeMultiplier.coerceIn(0.82f, 1.3f)).sp
 
     Box(modifier = modifier.fillMaxSize()) {
         when {
@@ -467,75 +465,64 @@ fun MochyInfinityLyricsView(
             }
 
             else -> {
-                LazyColumn(
-                    state = listState,
-                    contentPadding = PaddingValues(top = 84.dp, bottom = 164.dp, start = 18.dp, end = 18.dp),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                        .drawWithContent {
-                            drawContent()
-                            drawRect(
-                                brush = Brush.verticalGradient(
-                                    0f to Color.Transparent,
-                                    0.12f to Color.Black,
-                                    0.82f to Color.Black,
-                                    1f to Color.Transparent,
-                                ),
-                                blendMode = BlendMode.DstIn,
+                Box(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        state = listState,
+                        contentPadding = PaddingValues(top = 88.dp, bottom = 220.dp, start = 20.dp, end = 20.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        itemsIndexed(
+                            items = entries,
+                            key = { _, item -> item.key },
+                        ) { index, entry ->
+                            val distance = if (activeIndex >= 0) abs(index - activeIndex) else index
+                            val state = when {
+                                !isSynced -> MochyLineState.DEFAULT
+                                activeIndex < 0 -> if (index == 0) MochyLineState.UPCOMING else MochyLineState.UPCOMING
+                                index == activeIndex -> MochyLineState.ACTIVE
+                                index < activeIndex -> MochyLineState.PAST
+                                else -> MochyLineState.UPCOMING
+                            }
+                            val targetBlurDp = when {
+                                !isSynced || userBrowsing || state == MochyLineState.ACTIVE -> 0f
+                                activeIndex < 0 && index == 0 -> 0f
+                                distance == 1 -> 1.0f
+                                distance == 2 -> 1.8f
+                                else -> 2.6f
+                            }
+                            val blurDp by animateFloatAsState(
+                                targetValue = targetBlurDp,
+                                animationSpec = tween(durationMillis = if (userBrowsing) 120 else 300),
+                                label = "mochy_lyric_blur",
                             )
-                        },
-                ) {
-                    itemsIndexed(
-                        items = entries,
-                        key = { _, item -> item.key },
-                    ) { index, entry ->
-                        val distance = if (activeIndex >= 0) abs(index - activeIndex) else 0
-                        val state = when {
-                            !isSynced -> MochyLineState.DEFAULT
-                            activeIndex < 0 -> MochyLineState.UPCOMING
-                            index == activeIndex -> MochyLineState.ACTIVE
-                            index < activeIndex -> MochyLineState.PAST
-                            else -> MochyLineState.UPCOMING
-                        }
-                        val targetBlurDp = when {
-                            !isSynced || userBrowsing || state == MochyLineState.ACTIVE -> 0f
-                            distance == 1 -> 1.3f
-                            distance == 2 -> 2.8f
-                            else -> 4.2f
-                        }
-                        val blurDp by animateFloatAsState(
-                            targetValue = targetBlurDp,
-                            animationSpec = tween(durationMillis = if (userBrowsing) 120 else 360),
-                            label = "mochy_lyric_blur",
-                        )
-                        val blurPx = with(density) { blurDp.dp.toPx() }
-                        val renderEffect = remember(blurPx) { cachedDecalBlur(blurPx) }
+                            val blurPx = with(density) { blurDp.dp.toPx() }
+                            val renderEffect = remember(blurPx) { cachedDecalBlur(blurPx) }
 
-                        val targetScale = when (state) {
-                            MochyLineState.ACTIVE -> 1.06f
-                            MochyLineState.UPCOMING -> 0.98f
-                            MochyLineState.PAST -> 0.94f
-                            MochyLineState.DEFAULT -> 0.98f
-                        }
-                        val scale by animateFloatAsState(
-                            targetValue = targetScale,
-                            animationSpec = spring(dampingRatio = 0.78f, stiffness = 260f),
-                            label = "mochy_lyric_scale",
-                        )
-                        val targetDropDp = if (state == MochyLineState.UPCOMING) 3.dp else 0.dp
-                        val dropDp by animateDpAsState(
-                            targetValue = targetDropDp,
-                            animationSpec = spring(dampingRatio = 0.85f, stiffness = 260f),
-                            label = "mochy_lyric_drop",
-                        )
-                        val targetAlpha = when {
-                            userBrowsing -> if (state == MochyLineState.ACTIVE) 1f else 0.82f
-                            state == MochyLineState.ACTIVE -> 1f
-                            state == MochyLineState.UPCOMING -> 0.50f
-                            state == MochyLineState.PAST -> 0.28f
-                            else -> 0.82f
-                        }
+                            val targetScale = when (state) {
+                                MochyLineState.ACTIVE -> 1.035f
+                                MochyLineState.UPCOMING -> 0.99f
+                                MochyLineState.PAST -> 0.96f
+                                MochyLineState.DEFAULT -> 0.99f
+                            }
+                            val scale by animateFloatAsState(
+                                targetValue = targetScale,
+                                animationSpec = spring(dampingRatio = 0.80f, stiffness = 320f),
+                                label = "mochy_lyric_scale",
+                            )
+                            val targetDropDp = if (state == MochyLineState.UPCOMING) 2.dp else 0.dp
+                            val dropDp by animateDpAsState(
+                                targetValue = targetDropDp,
+                                animationSpec = spring(dampingRatio = 0.86f, stiffness = 320f),
+                                label = "mochy_lyric_drop",
+                            )
+                            val targetAlpha = when {
+                                userBrowsing -> if (state == MochyLineState.ACTIVE) 1f else 0.82f
+                                activeIndex < 0 && index == 0 -> 0.78f
+                                state == MochyLineState.ACTIVE -> 1f
+                                state == MochyLineState.UPCOMING -> 0.50f
+                                state == MochyLineState.PAST -> 0.28f
+                                else -> 0.84f
+                            }
                         val alpha by animateFloatAsState(
                             targetValue = targetAlpha,
                             animationSpec = tween(durationMillis = 280),
@@ -721,6 +708,33 @@ fun MochyInfinityLyricsView(
                             }
                         }
                     }
+                    }
+                    if (edgeFadeColor != Color.Transparent) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .align(Alignment.TopCenter)
+                                .background(
+                                    Brush.verticalGradient(
+                                        0f to edgeFadeColor,
+                                        1f to Color.Transparent,
+                                    )
+                                ),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(64.dp)
+                                .align(Alignment.BottomCenter)
+                                .background(
+                                    Brush.verticalGradient(
+                                        0f to Color.Transparent,
+                                        1f to edgeFadeColor,
+                                    )
+                                ),
+                        )
+                    }
                 }
             }
         }
@@ -739,14 +753,21 @@ private fun ActiveWordLineText(
     val annotated = remember(enhanced, posMs) {
         buildAnnotatedString {
             enhanced.words.forEachIndexed { wIdx, w ->
-                val spanLen = (w.endtime - w.timestamp).coerceAtLeast(1L).toFloat()
+                val nextWordStart = enhanced.words.getOrNull(wIdx + 1)?.timestamp
+                val effectiveEnd = when {
+                    w.endtime > w.timestamp -> w.endtime
+                    nextWordStart != null && nextWordStart > w.timestamp -> nextWordStart
+                    enhanced.lineEndtime > w.timestamp -> enhanced.lineEndtime
+                    else -> w.timestamp + 450L
+                }
+                val spanLen = (effectiveEnd - w.timestamp).coerceAtLeast(1L).toFloat()
                 val wordProgress = ((posMs - w.timestamp).toFloat() / spanLen).coerceIn(0f, 1f)
                 val wordAlpha = when {
-                    posMs >= w.endtime -> 1f
-                    posMs < w.timestamp -> 0.36f
-                    else -> 0.36f + 0.64f * smoothstep(wordProgress)
+                    posMs >= effectiveEnd -> 1f
+                    posMs < w.timestamp -> 0.38f
+                    else -> 0.38f + 0.62f * smoothstep(wordProgress)
                 }
-                val glowing = posMs in w.timestamp..w.endtime
+                val glowing = posMs in w.timestamp..effectiveEnd
                 withStyle(
                     SpanStyle(
                         color = Color.White.copy(alpha = wordAlpha),

@@ -71,6 +71,7 @@ import chromahub.rhythm.app.shared.presentation.infinity.InfinityIconPill
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityMotion
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
+import chromahub.rhythm.app.shared.presentation.infinity.InfinityTextureTarget
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinIcons
 import chromahub.rhythm.app.shared.presentation.infinity.infinityPress
@@ -474,6 +475,7 @@ fun InfinityMiniPlayer(
             variant = InfinitySurfaceVariant.BAR,
             shape = cardShape,
             borderWidth = 0.dp,
+            textureTarget = InfinityTextureTarget.BOTTOM_BAR,
         ) {
             Box(
                 modifier = Modifier

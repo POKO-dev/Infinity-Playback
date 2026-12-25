@@ -28,8 +28,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -77,6 +79,8 @@ import chromahub.rhythm.app.shared.presentation.infinity.InfinityPillButton
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySegmentItem
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySegmentedRail
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySlider
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurface
+import chromahub.rhythm.app.shared.presentation.infinity.InfinitySurfaceVariant
 import chromahub.rhythm.app.shared.presentation.infinity.InfinitySwitch
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinAudioQualityBadge
@@ -109,103 +113,33 @@ fun OxytocinSpatialStageSheet(
     val pov by OxytocinAudioTelemetry.listenerPov.collectAsState()
     val isSpatialTrack = qualityInfo?.isDolbyAtmosOrSpatial() == true || telemetry.isMultichannel
 
+    // 0 = Signal (default technical chain), 1 = 3D Stage, 2 = Drums, 3 = Piano
     var modeIndex by rememberSaveable { mutableIntStateOf(0) }
     var camYaw by rememberSaveable { mutableFloatStateOf(-0.34f) }
     var camPitch by rememberSaveable { mutableFloatStateOf(0.46f) }
     var draggingListener by remember { mutableStateOf(false) }
     var hudProjection by remember { mutableStateOf(StageHudProjection()) }
-
-    val renderer = remember {
-        OxytocinGlStageRenderer { proj ->
-            // Post cleanly from GL thread onto UI state
-            view.post { hudProjection = proj }
-        }
-    }
-
-    // Sync live parameters straight into the GL renderer every frame update
-    renderer.mode = modeIndex
-    renderer.camYaw = camYaw
-    renderer.camPitch = camPitch
-    renderer.isSpatialTrack = isSpatialTrack
-    renderer.listenerPov = pov
-    renderer.telemetry = telemetry
-    renderer.draggingListener = draggingListener
-    renderer.accentRgb = floatArrayOf(palette.accent.red, palette.accent.green, palette.accent.blue)
-
-    val cornerPx = with(density) { 24.dp.toPx() }
-    val glView = remember(context) {
-        OxytocinGlStageView(context, renderer, cornerPx)
-    }
-
-    DisposableEffect(lifecycleOwner, glView) {
-        OxytocinAudioTelemetry.acquireObserver()
-        val obs = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> glView.onResume()
-                Lifecycle.Event.ON_PAUSE -> glView.onPause()
-                else -> Unit
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(obs)
-        glView.onResume()
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(obs)
-            glView.onPause()
-            OxytocinAudioTelemetry.releaseObserver()
-        }
-    }
-
-    val currentMode by rememberUpdatedState(modeIndex)
-    val currentPov by rememberUpdatedState(pov)
-    val currentHud by rememberUpdatedState(hudProjection)
-    val currentYaw by rememberUpdatedState(camYaw)
+    val glMode = (modeIndex - 1).coerceIn(0, 2)
 
     val modeTitle = when (modeIndex) {
-        1 -> "Live Drum Kit"
-        2 -> "Live Piano"
-        else -> if (isSpatialTrack) "3D Spatial Room" else "3D Soundstage"
+        0 -> "Signal Path"
+        1 -> if (isSpatialTrack) "3D Spatial Room" else "3D Soundstage"
+        2 -> "Live Drum Kit"
+        else -> "Live Piano"
     }
     val modeSubtitle = when (modeIndex) {
-        1 -> "3D acoustic kit · Drag to orbit"
-        2 -> if (telemetry.detectedChord.isNotEmpty()) {
-            "C3–B5 grand keybed · Chord ${telemetry.detectedChord}"
-        } else {
-            "C3–B5 grand keybed · Constant-Q live tracking"
-        }
-        else -> if (isSpatialTrack) {
+        0 -> qualityInfo?.outputDeviceName?.takeIf { it.isNotBlank() } ?: "End-to-end audio pipeline & output"
+        1 -> if (isSpatialTrack) {
             "Drag studio to orbit · Drag head to move POV"
         } else {
             "Drag studio to orbit · Top active instruments only"
         }
-    }
-
-    // Active drum hits summary (for quiet minimal readout in Drum mode)
-    val activeDrumSummary = remember(telemetry.drumHits) {
-        val d = telemetry.drumHits
-        buildList {
-            if (d.kick > 0.30f) add("Kick")
-            if (d.snare > 0.30f) add("Snare")
-            if (d.hiHat > 0.28f) add("Hi-Hat")
-            if (d.highTom > 0.32f) add("Hi Tom")
-            if (d.midTom > 0.32f) add("Mid Tom")
-            if (d.floorTom > 0.32f) add("Floor Tom")
-            if (d.crash > 0.30f) add("Crash")
-            if (d.ride > 0.30f) add("Ride")
-        }.take(3).joinToString(" · ")
-    }
-
-    // Active piano notes readout (e.g. "A3 · C4 · E4")
-    val activeNotesText = remember(telemetry.pianoKeys) {
-        val keys = telemetry.pianoKeys
-        keys.indices
-            .filter { keys[it] > 0.24f }
-            .sortedByDescending { keys[it] }
-            .take(4)
-            .sorted()
-            .joinToString(" · ") { idx ->
-                val oct = 3 + idx / 12
-                "${NOTE_NAMES_UI[idx % 12]}$oct"
-            }
+        2 -> "3D acoustic kit · Drag to orbit"
+        else -> if (telemetry.detectedChord.isNotEmpty()) {
+            "C3–B5 grand keybed · Chord ${telemetry.detectedChord}"
+        } else {
+            "C3–B5 grand keybed · Constant-Q live tracking"
+        }
     }
 
     ModalBottomSheet(
@@ -266,19 +200,18 @@ fun OxytocinSpatialStageSheet(
 
             InfinitySegmentedRail(
                 items = listOf(
-                    InfinitySegmentItem(0, "3D Stage"),
-                    InfinitySegmentItem(1, "Live Drums"),
-                    InfinitySegmentItem(2, "Live Piano"),
+                    InfinitySegmentItem(0, "Signal"),
+                    InfinitySegmentItem(1, "3D Stage"),
+                    InfinitySegmentItem(2, "Drums"),
+                    InfinitySegmentItem(3, "Piano"),
                 ),
                 selected = modeIndex,
                 onSelect = {
                     modeIndex = it
-                    if (it == 1) {
-                        camYaw = -0.34f; camPitch = 0.48f
-                    } else if (it == 2) {
-                        camYaw = 0f; camPitch = 0.56f
-                    } else {
-                        camYaw = -0.34f; camPitch = 0.46f
+                    when (it) {
+                        2 -> { camYaw = -0.34f; camPitch = 0.48f }
+                        3 -> { camYaw = 0f; camPitch = 0.56f }
+                        else -> { camYaw = -0.34f; camPitch = 0.46f }
                     }
                     performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
                 },
@@ -287,6 +220,82 @@ fun OxytocinSpatialStageSheet(
             )
 
             Spacer(modifier = Modifier.height(14.dp))
+
+            if (modeIndex == 0) {
+                OxytocinSignalPathTab(
+                    qualityInfo = qualityInfo,
+                    palette = palette,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                val renderer = remember {
+                    OxytocinGlStageRenderer { proj ->
+                        view.post { hudProjection = proj }
+                    }
+                }
+                renderer.mode = glMode
+                renderer.camYaw = camYaw
+                renderer.camPitch = camPitch
+                renderer.isSpatialTrack = isSpatialTrack
+                renderer.listenerPov = pov
+                renderer.telemetry = telemetry
+                renderer.draggingListener = draggingListener
+                renderer.accentRgb = floatArrayOf(palette.accent.red, palette.accent.green, palette.accent.blue)
+
+                val cornerPx = with(density) { 24.dp.toPx() }
+                val glView = remember(context) {
+                    OxytocinGlStageView(context, renderer, cornerPx)
+                }
+
+                DisposableEffect(lifecycleOwner, glView) {
+                    OxytocinAudioTelemetry.acquireObserver()
+                    val obs = LifecycleEventObserver { _, event ->
+                        when (event) {
+                            Lifecycle.Event.ON_RESUME -> glView.onResume()
+                            Lifecycle.Event.ON_PAUSE -> glView.onPause()
+                            else -> Unit
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(obs)
+                    glView.onResume()
+                    onDispose {
+                        lifecycleOwner.lifecycle.removeObserver(obs)
+                        glView.onPause()
+                        OxytocinAudioTelemetry.releaseObserver()
+                    }
+                }
+
+                val currentMode by rememberUpdatedState(glMode)
+                val currentPov by rememberUpdatedState(pov)
+                val currentHud by rememberUpdatedState(hudProjection)
+                val currentYaw by rememberUpdatedState(camYaw)
+
+                val activeDrumSummary = remember(telemetry.drumHits) {
+                    val d = telemetry.drumHits
+                    buildList {
+                        if (d.kick > 0.30f) add("Kick")
+                        if (d.snare > 0.30f) add("Snare")
+                        if (d.hiHat > 0.28f) add("Hi-Hat")
+                        if (d.highTom > 0.32f) add("Hi Tom")
+                        if (d.midTom > 0.32f) add("Mid Tom")
+                        if (d.floorTom > 0.32f) add("Floor Tom")
+                        if (d.crash > 0.30f) add("Crash")
+                        if (d.ride > 0.30f) add("Ride")
+                    }.take(3).joinToString(" · ")
+                }
+
+                val activeNotesText = remember(telemetry.pianoKeys) {
+                    val keys = telemetry.pianoKeys
+                    keys.indices
+                        .filter { keys[it] > 0.24f }
+                        .sortedByDescending { keys[it] }
+                        .take(4)
+                        .sorted()
+                        .joinToString(" · ") { idx ->
+                            val oct = 3 + idx / 12
+                            "${NOTE_NAMES_UI[idx % 12]}$oct"
+                        }
+                }
 
             // Hardware-accelerated OpenGL ES 3.0 viewport (matte obsidian studio, zero wireframe cage!)
             Box(
@@ -361,7 +370,7 @@ fun OxytocinSpatialStageSheet(
 
                 // Collision-avoided minimal overlay HUD per mode
                 AnimatedContent(
-                    targetState = modeIndex,
+                    targetState = glMode,
                     transitionSpec = { fadeIn(InfinityMotion.fastTween()) togetherWith fadeOut(InfinityMotion.fastTween()) },
                     label = "stage_hud_mode",
                     modifier = Modifier.fillMaxSize(),
@@ -519,8 +528,8 @@ fun OxytocinSpatialStageSheet(
                             .clip(CircleShape)
                             .background(Color(0x9912131B), CircleShape)
                             .clickable {
-                                camYaw = if (modeIndex == 2) 0f else -0.34f
-                                camPitch = if (modeIndex == 2) 0.56f else 0.46f
+                                camYaw = if (glMode == 2) 0f else -0.34f
+                                camPitch = if (glMode == 2) 0.56f else 0.46f
                                 performInfinityHaptic(view, InfinityHapticKind.SEGMENT)
                             },
                         contentAlignment = Alignment.Center,
@@ -604,8 +613,8 @@ fun OxytocinSpatialStageSheet(
 
             InfinityPillButton(
                 onClick = {
-                    camYaw = if (modeIndex == 2) 0f else -0.34f
-                    camPitch = if (modeIndex == 2) 0.56f else 0.46f
+                    camYaw = if (glMode == 2) 0f else -0.34f
+                    camPitch = if (glMode == 2) 0.56f else 0.46f
                     OxytocinAudioTelemetry.setListenerPov(ListenerPovConfig(enabled = false))
                     performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
                 },
@@ -619,6 +628,289 @@ fun OxytocinSpatialStageSheet(
                     fontWeight = FontWeight.SemiBold,
                     color = palette.foreground,
                 )
+            }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OxytocinSignalPathTab(
+    qualityInfo: PlaybackQualityInfo?,
+    palette: chromahub.rhythm.app.shared.presentation.infinity.InfinityMaterialPalette,
+    modifier: Modifier = Modifier,
+) {
+    if (qualityInfo == null) {
+        InfinitySurface(
+            variant = InfinitySurfaceVariant.CARD,
+            shape = RoundedCornerShape(22.dp),
+            modifier = modifier.padding(vertical = 12.dp),
+        ) {
+            Text(
+                text = "Start playing a track to inspect its live signal path and output specs.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.mutedForeground,
+                modifier = Modifier.padding(20.dp),
+                textAlign = TextAlign.Center,
+            )
+        }
+        return
+    }
+
+    val srcBitrate = when {
+        qualityInfo.sourceBitrateKbps >= 1000 -> String.format(java.util.Locale.US, "%.2f Mb/s", qualityInfo.sourceBitrateKbps / 1000.0)
+        qualityInfo.sourceBitrateKbps > 0 -> "${qualityInfo.sourceBitrateKbps} kb/s"
+        else -> "Variable"
+    }
+    val hwOutRate = PlaybackQualityInfo.formatSampleRate(
+        qualityInfo.hardwareSampleRateHz.takeIf { it > 0 } ?: qualityInfo.decodedSampleRateHz,
+    )
+    val hwOutBits = "${(qualityInfo.hardwareBitDepth.takeIf { it > 0 } ?: qualityInfo.decodedBitDepth).coerceAtLeast(16)}-bit"
+    val hwChannels = PlaybackQualityInfo.formatChannels(
+        qualityInfo.hardwareChannelCount.takeIf { it > 0 } ?: qualityInfo.decodedChannels,
+    )
+    val linkTitle = when {
+        qualityInfo.isBluetoothLeAudio -> "Bluetooth LE Audio"
+        qualityInfo.isBluetooth -> "Bluetooth A2DP"
+        qualityInfo.isBitPerfect -> "USB Direct (Bit-Perfect)"
+        qualityInfo.outputDeviceType.contains("USB", ignoreCase = true) -> "USB Audio"
+        qualityInfo.outputDeviceType.contains("Wired", ignoreCase = true) -> "Analog 3.5mm"
+        else -> "Internal Audio Bus"
+    }
+    val linkCodec = when {
+        qualityInfo.isBluetooth -> qualityInfo.bluetoothCodec?.takeIf { it.isNotBlank() } ?: if (qualityInfo.isBluetoothLeAudio) "LC3" else "A2DP"
+        else -> "Uncompressed PCM"
+    }
+    val transferRate = qualityInfo.transferRateLabel.ifBlank {
+        if (qualityInfo.isBluetooth) "Adaptive" else "Direct PCM"
+    }
+    val statusAccent = when {
+        qualityInfo.isBitPerfect -> Color(0xFF4ADE80)
+        qualityInfo.isResampled -> Color(0xFFFBBF24)
+        qualityInfo.isBluetoothLeAudio -> palette.accent
+        else -> Color(0xFF60A5FA)
+    }
+
+    Column(
+        modifier = modifier
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        // 1. Source File Card
+        SignalStageCard(
+            stage = "Source File",
+            icon = "audio_file",
+            palette = palette,
+            badgeText = qualityInfo.sourceCodec.ifBlank { "PCM" },
+            badgeTint = palette.accent,
+        ) {
+            SignalMetricGrid(
+                palette = palette,
+                items = listOf(
+                    "Bitrate" to srcBitrate,
+                    "Depth" to PlaybackQualityInfo.formatBitDepth(qualityInfo.sourceBitDepth),
+                    "Rate" to PlaybackQualityInfo.formatSampleRate(qualityInfo.sourceSampleRateHz),
+                    "Channels" to PlaybackQualityInfo.formatChannels(qualityInfo.sourceChannels),
+                ),
+            )
+        }
+
+        // 2. Processing & Engine Card
+        SignalStageCard(
+            stage = "Processing & Engine",
+            icon = "tune",
+            palette = palette,
+            badgeText = if (qualityInfo.isResampled) "Resampled" else "Native",
+            badgeTint = if (qualityInfo.isResampled) Color(0xFFFBBF24) else Color(0xFF4ADE80),
+        ) {
+            Text(
+                text = qualityInfo.activeDspSummary.ifBlank { "Direct 32-bit Float Pipeline" },
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = palette.foreground,
+            )
+            val detail = qualityInfo.resamplingDescription
+                ?: qualityInfo.decoderName.substringAfterLast('.').takeIf { it.isNotBlank() }?.let { "Decoder · $it" }
+                ?: "Matching source sample rate cleanly"
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.mutedForeground,
+            )
+        }
+
+        // 3. Transport Link & Transfer Rate Card (Classic BT / BT LE Audio LC3 / USB / Wired / Speaker)
+        SignalStageCard(
+            stage = "Link & Transfer",
+            icon = if (qualityInfo.isBluetooth) "bluetooth" else "cable",
+            palette = palette,
+            badgeText = linkCodec,
+            badgeTint = statusAccent,
+        ) {
+            SignalMetricGrid(
+                palette = palette,
+                items = listOf(
+                    "Transport" to linkTitle,
+                    "Rate" to transferRate,
+                    "Output" to "$hwOutBits · $hwOutRate",
+                    "Layout" to hwChannels,
+                ),
+            )
+            if (qualityInfo.isBluetoothLeAudio) {
+                Text(
+                    text = "Bluetooth LE Audio (LC3) compatible — lower power consumption and tighter sync latency.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.mutedForeground,
+                )
+            }
+        }
+
+        // 4. Output Device & Speaker / Driver Card
+        SignalStageCard(
+            stage = "Output & Driver",
+            icon = if (qualityInfo.isBluetooth) "headphones" else "speaker",
+            palette = palette,
+            badgeText = if (qualityInfo.isBitPerfect) "Bit-Perfect" else "Active",
+            badgeTint = statusAccent,
+        ) {
+            Text(
+                text = qualityInfo.outputDeviceName.ifBlank { "Device Speaker" },
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = palette.foreground,
+            )
+            Text(
+                text = qualityInfo.deviceRoleDescription.ifBlank {
+                    "Receives decoded PCM audio and drives the transducer directly."
+                },
+                style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.sp),
+                color = palette.mutedForeground,
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(palette.fillControl)
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "At Speaker / Driver",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = palette.mutedForeground,
+                )
+                Text(
+                    text = "$hwOutBits · $hwOutRate · $transferRate",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = statusAccent,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SignalStageCard(
+    stage: String,
+    icon: String,
+    palette: chromahub.rhythm.app.shared.presentation.infinity.InfinityMaterialPalette,
+    badgeText: String,
+    badgeTint: Color,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    InfinitySurface(
+        variant = InfinitySurfaceVariant.CARD,
+        shape = RoundedCornerShape(22.dp),
+        borderWidth = 0.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = MaterialSymbolIcon(icon, filled = true),
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = stage,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = palette.foreground,
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(badgeTint.copy(alpha = 0.16f))
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = badgeText,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = badgeTint,
+                        maxLines = 1,
+                    )
+                }
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SignalMetricGrid(
+    palette: chromahub.rhythm.app.shared.presentation.infinity.InfinityMaterialPalette,
+    items: List<Pair<String, String>>,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.chunked(2).forEach { pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                pair.forEach { (label, value) ->
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(palette.fillControl)
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.mutedForeground,
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = value,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            color = palette.foreground,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
         }
     }

@@ -271,6 +271,9 @@ class MediaPlaybackService : MediaLibraryService(), Player.Listener {
         override fun onReceive(context: Context?, intent: Intent?) {
             val action = intent?.action ?: return
             when (action) {
+                "android.bluetooth.action.LE_AUDIO_CODEC_CONFIG_CHANGED" -> {
+                    updatePlaybackQuality()
+                }
                 "android.bluetooth.a2dp.profile.action.CODEC_CONFIG_CHANGED" -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         val codecStatus = intent.getParcelableExtra("android.bluetooth.extra.CODEC_STATUS", android.bluetooth.BluetoothCodecStatus::class.java)
@@ -695,6 +698,7 @@ class MediaPlaybackService : MediaLibraryService(), Player.Listener {
         try {
             val btFilter = IntentFilter().apply {
                 addAction("android.bluetooth.a2dp.profile.action.CODEC_CONFIG_CHANGED")
+                addAction("android.bluetooth.action.LE_AUDIO_CODEC_CONFIG_CHANGED")
                 addAction(android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
                 addAction(android.bluetooth.BluetoothA2dp.ACTION_PLAYING_STATE_CHANGED)
                 addAction(android.media.AudioManager.ACTION_HEADSET_PLUG)
@@ -3537,7 +3541,13 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
 
             val isSpeakerForced = mediaRouterSelectedRoute?.isDefault == true && usbDevice == null && wiredDevice == null
 
+            val isBleAudioDevice = bluetoothDevice != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && (
+                bluetoothDevice.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                bluetoothDevice.type == AudioDeviceInfo.TYPE_BLE_SPEAKER ||
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && bluetoothDevice.type == AudioDeviceInfo.TYPE_BLE_BROADCAST)
+            )
             val isBt = (bluetoothDevice != null || btInfo != null) && isA2dpOn && !isSpeakerForced
+            val isBtLeAudio = isBt && (isBleAudioDevice || btInfo?.isLeAudio == true)
             val isUsb = usbDevice != null
             val isWired = wiredDevice != null && !isBt && !isUsb
 
@@ -3570,10 +3580,10 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
                     outputDeviceName = devName ?: "External USB DAC"
                 }
                 isBt -> {
-                    outputDeviceType = "Bluetooth (A2DP)"
+                    outputDeviceType = if (isBtLeAudio) "Bluetooth LE Audio" else "Bluetooth (A2DP)"
                     val devName = mediaRouterSelectedRoute?.name?.takeIf { !mediaRouterSelectedRoute.isDefault && it.isNotBlank() }
                         ?: bluetoothDevice?.productName?.toString()?.takeIf { it.isNotBlank() }
-                    outputDeviceName = devName ?: "Bluetooth Audio Device"
+                    outputDeviceName = devName ?: if (isBtLeAudio) "LE Audio Headset" else "Bluetooth Audio Device"
                 }
                 isWired -> {
                     outputDeviceType = "Wired Headphones (3.5mm)"
@@ -3622,10 +3632,79 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
             } catch (_: Exception) { 48000 }
 
             val currentBtInfo = btInfo
-            val btCodec = if (isBt) currentBtInfo?.codec ?: "A2DP" else null
-            val btBitrate = if (isBt) currentBtInfo?.quality else null
-            val btSampleRate = if (isBt) currentBtInfo?.sampleRateHz else null
-            val btBitsPerSample = if (isBt) currentBtInfo?.bitsPerSample else null
+            val btCodec = if (isBt) {
+                if (isBtLeAudio) {
+                    currentBtInfo?.takeIf { it.isLeAudio }?.codec ?: "LC3"
+                } else {
+                    currentBtInfo?.codec ?: "A2DP"
+                }
+            } else null
+            val btBitrate = if (isBt) {
+                if (isBtLeAudio) currentBtInfo?.takeIf { it.isLeAudio }?.quality ?: "160–320 kb/s"
+                else currentBtInfo?.quality
+            } else null
+            val btSampleRate = if (isBt) {
+                if (isBtLeAudio) currentBtInfo?.takeIf { it.isLeAudio }?.sampleRateHz ?: 48000
+                else currentBtInfo?.sampleRateHz
+            } else null
+            val btBitsPerSample = if (isBt) {
+                if (isBtLeAudio) currentBtInfo?.takeIf { it.isLeAudio }?.bitsPerSample ?: 16
+                else currentBtInfo?.bitsPerSample
+            } else null
+
+            val hwSampleRateHz = when {
+                isBitPerfect && (usbBitPerfectStatus?.sampleRateHz ?: 0) > 0 -> usbBitPerfectStatus!!.sampleRateHz
+                isBt && btSampleRate != null && btSampleRate > 0 -> btSampleRate
+                nativeHalSampleRate > 0 -> nativeHalSampleRate
+                else -> decodedSampleRate.coerceAtLeast(48000)
+            }
+            val hwBitDepth = when {
+                isBitPerfect -> decodedBitDepth
+                isBt && btBitsPerSample != null && btBitsPerSample > 0 -> btBitsPerSample
+                decodedBitDepth > 16 && !HiFiCapabilityChecker.isSupported() -> 16
+                else -> decodedBitDepth.coerceAtLeast(16)
+            }
+            val hwChannelCount = when {
+                isBt -> 2
+                else -> decodedChannels.coerceAtLeast(1)
+            }
+            val transferRateLabel = if (isBt) {
+                chromahub.rhythm.app.util.BtCodecInfo.estimateTransferRate(
+                    codec = btCodec,
+                    sampleRateHz = btSampleRate ?: hwSampleRateHz,
+                    quality = btBitrate,
+                    bitrateKbps = if (isBtLeAudio) currentBtInfo?.takeIf { it.isLeAudio }?.bitrateKbps else currentBtInfo?.bitrateKbps,
+                    isLeAudio = isBtLeAudio,
+                )
+            } else {
+                val pcmBps = hwSampleRateHz.toLong() * hwBitDepth.toLong() * hwChannelCount.toLong()
+                if (pcmBps >= 1_000_000L) {
+                    String.format(Locale.US, "%.2f Mb/s", pcmBps / 1_000_000.0)
+                } else {
+                    "${pcmBps / 1_000L} kb/s"
+                }
+            }
+            val activeDspSummary = buildList {
+                if (isBitPerfect) add("Bit-Perfect Direct")
+                else if (HiFiCapabilityChecker.isSupported()) add("32-bit Float Pipeline")
+                else add("System Audio Mixer")
+                if (appSettings.infinityReverbConfig.value.enabled) add("Space Reverb")
+                if (kotlin.math.abs(appSettings.playbackSpeed.value - 1f) > 0.01f) {
+                    add(String.format(Locale.US, "%.2fx Speed", appSettings.playbackSpeed.value))
+                }
+                if (kotlin.math.abs(appSettings.playbackPitch.value - 1f) > 0.01f) {
+                    add(String.format(Locale.US, "%.2fx Pitch", appSettings.playbackPitch.value))
+                }
+                if (appSettings.equalizerEnabled.value) add("EQ")
+            }.joinToString(" · ")
+            val deviceRoleDescription = when {
+                isBitPerfect -> "Bypasses the Android audio mixer and streams raw samples straight into the external USB DAC chip for clock-locked analog conversion."
+                isUsb -> "External USB audio interface converting digital PCM through its dedicated DAC and headphone amplifier stage."
+                isBtLeAudio -> "Bluetooth LE Audio link using low-latency isochronous LC3 framing to stream efficiently with lower power draw to compatible earbuds or speakers."
+                isBt -> "Wireless Classic A2DP link encoding PCM into ${btCodec ?: "Bluetooth"} packets for transmission to the receiver's onboard DAC and drivers."
+                isWired -> "Phone's internal DAC and amplifier driving the wired 3.5mm headphone transducer directly over an analog path."
+                else -> "Internal SoC audio DSP and smart amplifier driving the built-in phone speaker transducer."
+            }
 
             val isResampled: Boolean
             val resamplingDesc: String?
@@ -3723,10 +3802,17 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
                 outputDeviceName = outputDeviceName,
                 outputDeviceType = outputDeviceType,
                 isBluetooth = isBt,
+                isBluetoothLeAudio = isBtLeAudio,
                 bluetoothCodec = btCodec,
                 bluetoothBitrate = btBitrate,
                 bluetoothSampleRateHz = btSampleRate,
                 bluetoothBitDepth = btBitsPerSample,
+                hardwareSampleRateHz = hwSampleRateHz,
+                hardwareBitDepth = hwBitDepth,
+                hardwareChannelCount = hwChannelCount,
+                transferRateLabel = transferRateLabel,
+                activeDspSummary = activeDspSummary,
+                deviceRoleDescription = deviceRoleDescription,
                 isResampled = isResampled,
                 resamplingDescription = resamplingDesc,
                 isBitPerfect = isBitPerfect,

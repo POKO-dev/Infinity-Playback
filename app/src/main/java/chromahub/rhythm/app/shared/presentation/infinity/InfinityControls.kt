@@ -176,6 +176,7 @@ fun InfinityPillButton(
                 Modifier
                     .clip(shape)
                     .background(bgColor, shape)
+                    .oxytocinGlassSheen(shape = shape, subtle = true)
             } else {
                 Modifier.infinitySurfaceModifier(
                     variant = if (pill) InfinitySurfaceVariant.PILL else InfinitySurfaceVariant.CONTROL,
@@ -287,7 +288,10 @@ private fun InfinityIconPillAny(
             .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
             .then(
                 if (accentBg != null) {
-                    Modifier.clip(CircleShape).background(accentBg, CircleShape)
+                    Modifier
+                        .clip(CircleShape)
+                        .background(accentBg, CircleShape)
+                        .oxytocinGlassSheen(shape = CircleShape, subtle = true)
                 } else {
                     Modifier.infinitySurfaceModifier(
                         variant = InfinitySurfaceVariant.PILL,
@@ -385,10 +389,13 @@ fun <K> InfinityFloatingDock(
                 iconSize = if (compact) 19.dp else 22.dp,
             )
         }
-        InfinitySurface(
+    val enhancedEnabled = LocalEnhancedTexturesEnabled.current
+    val dockReturnSpec = if (enhancedEnabled) InfinityMotion.rubberReturnSpring<Float>() else InfinityMotion.elasticReturnSpring<Float>()
+    InfinitySurface(
             variant = InfinitySurfaceVariant.BAR,
             shape = CircleShape,
             borderWidth = 0.dp,
+            textureTarget = InfinityTextureTarget.BOTTOM_BAR,
             modifier = Modifier
                 .weight(1f, fill = false)
                 .widthIn(max = if (compact) 184.dp else InfinityTokens.BottomDockMaxWidth)
@@ -474,7 +481,7 @@ fun <K> InfinityFloatingDock(
                                     performInfinityHaptic(view, InfinityHapticKind.CONFIRM)
                                 }
                                 scope.launch {
-                                    elasticPullX.animateTo(0f, animationSpec = InfinityMotion.elasticReturnSpring())
+                                    elasticPullX.animateTo(0f, animationSpec = dockReturnSpec)
                                 }
                             }
                         }
@@ -505,11 +512,16 @@ fun <K> InfinityFloatingDock(
                             .width(slotWidth)
                             .fillMaxHeight()
                             .graphicsLayer {
-                                scaleX = 1f + stretchRatio * 0.06f
-                                scaleY = 1f - stretchRatio * 0.04f
+                                scaleX = 1f + stretchRatio * (if (enhancedEnabled) 0.11f else 0.06f)
+                                scaleY = 1f - stretchRatio * (if (enhancedEnabled) 0.06f else 0.04f)
                             }
                             .clip(CircleShape)
-                            .background(palette.dockPuckFill, CircleShape),
+                            .background(palette.dockPuckFill, CircleShape)
+                            .oxytocinGlassSheen(
+                                shape = CircleShape,
+                                textureTarget = InfinityTextureTarget.BOTTOM_BAR,
+                                subtle = true,
+                            ),
                     )
                 }
 
@@ -640,6 +652,7 @@ private fun InfinityDockActionPill(
         variant = InfinitySurfaceVariant.BAR,
         shape = CircleShape,
         customTint = palette.fillBar,
+        textureTarget = InfinityTextureTarget.BOTTOM_BAR,
         borderWidth = 0.dp,
         modifier = Modifier
             .size(size)
@@ -746,6 +759,8 @@ fun <K> InfinitySegmentedRail(
         return bestItem
     }
 
+    val segEnhanced = LocalEnhancedTexturesEnabled.current
+    val segReturnSpec = if (segEnhanced) InfinityMotion.rubberReturnSpring<Float>() else InfinityMotion.elasticReturnSpring<Float>()
     InfinitySurface(
         variant = InfinitySurfaceVariant.BAR,
         shape = CircleShape,
@@ -816,7 +831,7 @@ fun <K> InfinitySegmentedRail(
                         if (scrubActive) {
                             isScrubbing = false
                             scope.launch {
-                                elasticPullX.animateTo(0f, animationSpec = InfinityMotion.elasticReturnSpring())
+                                elasticPullX.animateTo(0f, animationSpec = segReturnSpec)
                             }
                         }
                     }
@@ -861,14 +876,15 @@ fun <K> InfinitySegmentedRail(
                 ),
         ) {
             if (activeBounds != null) {
+                val segLensSpec = if (segEnhanced) InfinityMotion.rubberPressSpring<Float>() else InfinityMotion.lensSpring<Float>()
                 val targetX by animateFloatAsState(
                     targetValue = activeBounds.first,
-                    animationSpec = InfinityMotion.lensSpring(),
+                    animationSpec = segLensSpec,
                     label = "inf_seg_lens_x",
                 )
                 val targetW by animateFloatAsState(
                     targetValue = activeBounds.second,
-                    animationSpec = InfinityMotion.lensSpring(),
+                    animationSpec = segLensSpec,
                     label = "inf_seg_lens_w",
                 )
                 Box(
@@ -880,7 +896,8 @@ fun <K> InfinitySegmentedRail(
                         .background(
                             if (palette.isDark) Color.White.copy(alpha = 0.16f) else Color.White,
                             CircleShape,
-                        ),
+                        )
+                        .oxytocinGlassSheen(shape = CircleShape, subtle = true),
                 )
             }
 
@@ -989,16 +1006,16 @@ fun <K> InfinitySubSegmentedRail(
         }
     }
 
-    Box(
+    val subEnhanced = LocalEnhancedTexturesEnabled.current
+    InfinitySurface(
+        variant = InfinitySurfaceVariant.PILL,
+        shape = CircleShape,
+        borderWidth = 0.dp,
+        customTint = if (palette.isDark) Color.White.copy(alpha = 0.06f)
+        else Color(0xFF101218).copy(alpha = 0.055f),
         modifier = modifier
             .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)
             .height(trackHeight)
-            .clip(CircleShape)
-            .background(
-                if (palette.isDark) Color.White.copy(alpha = 0.06f)
-                else Color(0xFF101218).copy(alpha = 0.055f),
-                CircleShape,
-            )
             .onSizeChanged { viewportWidthPx = it.width },
     ) {
         Box(
@@ -1007,14 +1024,15 @@ fun <K> InfinitySubSegmentedRail(
                 .padding(start = 3.dp, top = 3.dp, bottom = 3.dp, end = if (fullWidth) 3.dp else 12.dp),
         ) {
             if (activeBounds != null) {
+                val subLensSpec = if (subEnhanced) InfinityMotion.rubberPressSpring<Float>() else InfinityMotion.lensSpring<Float>()
                 val lensX by animateFloatAsState(
                     targetValue = activeBounds.first,
-                    animationSpec = InfinityMotion.lensSpring(),
+                    animationSpec = subLensSpec,
                     label = "inf_subseg_x",
                 )
                 val lensW by animateFloatAsState(
                     targetValue = activeBounds.second,
-                    animationSpec = InfinityMotion.lensSpring(),
+                    animationSpec = subLensSpec,
                     label = "inf_subseg_w",
                 )
                 Box(
@@ -1027,7 +1045,8 @@ fun <K> InfinitySubSegmentedRail(
                             if (palette.isDark) Color.White.copy(alpha = 0.16f)
                             else Color.White,
                             CircleShape,
-                        ),
+                        )
+                        .oxytocinGlassSheen(shape = CircleShape, subtle = true),
                 )
             }
             Row(
@@ -1171,9 +1190,10 @@ fun InfinitySwitch(
     val trackH = 30.dp
     val thumbSize = 24.dp
     val pad = 3.dp
+    val enhancedSwitch = LocalEnhancedTexturesEnabled.current
     val thumbOffset by animateDpAsState(
         targetValue = if (checked) trackW - thumbSize - pad else pad,
-        animationSpec = InfinityMotion.switchSpring(),
+        animationSpec = if (enhancedSwitch) InfinityMotion.rubberPressSpring() else InfinityMotion.switchSpring(),
         label = "inf_switch_x",
     )
     val trackColor by animateColorAsState(
@@ -1198,6 +1218,7 @@ fun InfinitySwitch(
             .graphicsLayer { alpha = if (enabled) 1f else 0.42f }
             .clip(CircleShape)
             .background(trackColor, CircleShape)
+            .oxytocinGlassSheen(shape = CircleShape, subtle = true)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,

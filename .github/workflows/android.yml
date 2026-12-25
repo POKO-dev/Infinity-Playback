@@ -101,11 +101,11 @@ jobs:
         - **Universal installer:** `Oxytocin-*-githubRelease.apk`
 
         ### What's New in {tag}
-        - **New Editorial Typography (Plus Jakarta Sans):** Replaced the default font across the entire app with multi-weight static Plus Jakarta Sans (Regular, Medium, SemiBold, Bold, and ExtraBold) calibrated with tighter display tracking, balanced line heights, and tabular numerals so playback timers never shift horizontally. Inter and other fonts remain selectable in Settings
-        - **Refined Surface Sheen & Glass Polish:** Added a subtle architectural top light catch across cards, pills, bars, and sheets without outlines or heavy borders, keeping dark obsidian and light frost surfaces crisp and dimensional
-        - **Unified Bottom Sheets & Dialogs:** Polished every modal sheet header, scroll blend seam, close button, action button, and grouped card radius across Font Picker, Color Source, Motion Network, Queue, and Playlist sheets for seamless visual consistency
-        - **Player, Mini-Player & Search Polish:** Refined centered track title and artist proportions inside the Now Playing screen, concentric artwork rounding in the Mini-Player, tabular timestamps, and a taller rounded Search input wired cleanly to the new typeface
-        - **Cleaner Home & Settings:** Removed remaining legacy container cards and button styles inside Home recommendations, empty states, and Settings icon wells so every screen feels cohesive and thoughtfully crafted
+        - **Enhanced Textures (Optional, Off by Default):** Restored clean borderless surfaces as the default look and added a new Enhanced Textures toggle in Theme & Typography with refractive contour-following glass highlights, richer tint vibrancy, elastic rubber press/pull physics, and a scope selector for either Bottom Bar Only or Entire App
+        - **Technical Signal Path & Bluetooth LE Audio Inspector:** Tapping the quality badge in Now Playing now opens a default Signal tab showing your full audio chain — source bitrate, bit depth, sample rate, active processing/DSP, transport codec (including Bluetooth LE Audio LC3 and Classic A2DP codecs), live transfer rate in kb/s or Mb/s, and what physically reaches your speaker or headphone driver — right alongside the 3D Stage, Drums, and Piano tabs
+        - **Lyrics & Inline Peek Fixes:** Removed the nested offscreen mask that caused clipping and lag on full-screen synced lyrics, inferred missing word-by-word durations so karaoke sweeps smoothly, fixed first-line focus before lyrics start, added live frame-accurate sync for the bottom ticker, and rebuilt the pull-up inline lyrics peek as a clean floating frosted card
+        - **Live Frosted Library Header Buttons:** Wired real-time artwork blur behind the top View, Sort, and Settings pills inside the Library header instead of flat translucent circles
+        - **Cleaner Settings & Smoother 120fps Motion:** Removed harsh row divider lines inside Settings, upgraded icon wells, simplified Updates to a single clean entry, eliminated the awkward double action, and replaced heavy full-screen tab-switch blur with a silky spring settle and crisper animated text transitions
         """
         open("release_notes.md", "w").write("\n".join(line[8:] if line.startswith("        ") else line for line in notes.splitlines()) + "\n")
         PY

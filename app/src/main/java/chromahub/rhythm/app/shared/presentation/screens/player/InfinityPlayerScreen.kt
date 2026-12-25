@@ -314,8 +314,20 @@ fun InfinityPlayerScreen(
     val progressValue = progress().coerceIn(0f, 1f)
     val resolvedDurationMs = musicViewModel?.duration?.collectAsState()?.value ?: 0L
     val totalTimeMs = song?.duration?.takeIf { it > 0 } ?: resolvedDurationMs.takeIf { it > 0 } ?: 0L
-    val currentTimeMs = musicViewModel?.currentPositionMs?.collectAsState()?.value
+    val baseTimeMs = musicViewModel?.currentPositionMs?.collectAsState()?.value
         ?: (progressValue * totalTimeMs).toLong()
+    var liveLyricTimeMs by remember(song?.id) { mutableStateOf(baseTimeMs) }
+    LaunchedEffect(isPlaying, showInlineLyricsPeek, lyrics, song?.id) {
+        if (!isPlaying) {
+            liveLyricTimeMs = musicViewModel?.currentPositionSnapshot() ?: baseTimeMs
+            return@LaunchedEffect
+        }
+        while (true) {
+            liveLyricTimeMs = musicViewModel?.currentPositionSnapshot() ?: baseTimeMs
+            kotlinx.coroutines.delay(if (showInlineLyricsPeek) 60L else 120L)
+        }
+    }
+    val currentTimeMs = liveLyricTimeMs
 
     val parsedSyncedLines by produceState(
         initialValue = emptyList<Pair<Long, String>>(),
@@ -383,13 +395,32 @@ fun InfinityPlayerScreen(
             emptyList()
         }
     }
+    val plainFallbackLines = remember(lyrics?.plainLyrics) {
+        lyrics?.plainLyrics.orEmpty()
+            .lines()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .take(3)
+    }
     val activeLineIndex = remember(parsedSyncedLines, currentTimeMs) {
         if (parsedSyncedLines.isEmpty()) -1
         else parsedSyncedLines.indexOfLast { currentTimeMs >= it.first }
     }
-    val prevPeekLyric = if (activeLineIndex > 0) parsedSyncedLines[activeLineIndex - 1].second else ""
-    val activePeekLyric = if (activeLineIndex >= 0) parsedSyncedLines[activeLineIndex].second.takeIf { it.isNotBlank() } else null
-    val nextPeekLyric = if (activeLineIndex + 1 in parsedSyncedLines.indices) parsedSyncedLines[activeLineIndex + 1].second else ""
+    val prevPeekLyric = when {
+        activeLineIndex > 0 -> parsedSyncedLines[activeLineIndex - 1].second
+        else -> ""
+    }
+    val activePeekLyric = when {
+        activeLineIndex >= 0 -> parsedSyncedLines[activeLineIndex].second.takeIf { it.isNotBlank() }
+        parsedSyncedLines.isNotEmpty() -> parsedSyncedLines.first().second.takeIf { it.isNotBlank() }
+        plainFallbackLines.isNotEmpty() -> plainFallbackLines.first()
+        else -> null
+    }
+    val nextPeekLyric = when {
+        activeLineIndex + 1 in parsedSyncedLines.indices -> parsedSyncedLines[activeLineIndex + 1].second
+        parsedSyncedLines.isEmpty() && plainFallbackLines.size > 1 -> plainFallbackLines[1]
+        else -> ""
+    }
 
     val lyricsVisible = showLyricsView && showLyrics
     val lyricsAlign = when (playerLyricsAlignment) {
@@ -777,6 +808,7 @@ fun InfinityPlayerScreen(
                         showRomanization = showLyricsRomanization,
                         textAlignment = lyricsAlign,
                         textSizeMultiplier = playerLyricsTextSize,
+                        edgeFadeColor = animatedDeep,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
@@ -824,27 +856,22 @@ fun InfinityPlayerScreen(
 
                     Spacer(modifier = Modifier.weight(1f))
 
-                    // Frameless inline 3-line lyrics dissolve in the lower ambient band (never blocks cover art!)
+                    // Sleek floating frosted glass inline 3-line lyrics peek card (tap for full lyrics)
                     AnimatedVisibility(
                         visible = showInlineLyricsPeek,
                         enter = expandVertically(InfinityMotion.tactileSpring()) + fadeIn(InfinityMotion.fastTween()),
                         exit = shrinkVertically(InfinityMotion.fastTween()) + fadeOut(InfinityMotion.fastTween()),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 24.dp)
-                            .padding(bottom = 12.dp),
+                            .padding(horizontal = 24.dp, vertical = 10.dp),
                     ) {
-                        Box(
+                        InfinitySurface(
+                            variant = InfinitySurfaceVariant.CARD,
+                            shape = RoundedCornerShape(24.dp),
+                            customTint = animatedChromeTint.copy(alpha = 0.50f),
+                            borderWidth = 0.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(
-                                    Brush.verticalGradient(
-                                        0.0f to Color.Transparent,
-                                        0.28f to animatedDeep.copy(alpha = 0.34f),
-                                        0.72f to animatedDeep.copy(alpha = 0.34f),
-                                        1.0f to Color.Transparent,
-                                    )
-                                )
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
@@ -864,15 +891,17 @@ fun InfinityPlayerScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                                    .padding(horizontal = 18.dp, vertical = 14.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
                                 if (prevPeekLyric.isNotBlank()) {
                                     Text(
                                         text = prevPeekLyric,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color.White.copy(alpha = 0.44f),
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            fontSize = 12.5.sp,
+                                        ),
+                                        color = Color.White.copy(alpha = 0.45f),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         textAlign = TextAlign.Center,
@@ -882,20 +911,44 @@ fun InfinityPlayerScreen(
                                     text = activePeekLyric
                                         ?: if (lyrics?.hasLyrics() == true) "Listening for synced line…" else "Tap to add or load lyrics",
                                     style = MaterialTheme.typography.titleMedium.copy(
-                                        fontSize = 17.sp,
+                                        fontSize = 16.5.sp,
                                         fontWeight = FontWeight.Bold,
+                                        letterSpacing = (-0.2).sp,
                                     ),
                                     color = Color.White,
                                     textAlign = TextAlign.Center,
+                                    durationMs = 200,
                                 )
                                 if (nextPeekLyric.isNotBlank()) {
                                     Text(
                                         text = nextPeekLyric,
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            fontSize = 12.5.sp,
+                                        ),
                                         color = Color.White.copy(alpha = 0.50f),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         textAlign = TextAlign.Center,
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.padding(top = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = "Full lyrics",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
+                                        color = Color.White.copy(alpha = 0.62f),
+                                    )
+                                    Icon(
+                                        imageVector = MaterialSymbolIcon("chevron_right"),
+                                        contentDescription = null,
+                                        tint = Color.White.copy(alpha = 0.62f),
+                                        modifier = Modifier.size(13.dp),
                                     )
                                 }
                             }

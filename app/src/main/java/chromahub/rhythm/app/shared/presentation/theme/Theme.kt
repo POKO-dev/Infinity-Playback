@@ -38,6 +38,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import chromahub.rhythm.app.R
 import chromahub.rhythm.app.shared.data.model.AppSettings
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityColors
+import chromahub.rhythm.app.shared.presentation.infinity.LocalEnhancedTexturesEnabled
+import chromahub.rhythm.app.shared.presentation.infinity.LocalEnhancedTexturesScope
 import chromahub.rhythm.app.shared.presentation.infinity.LocalInfinityBlurEnabled
 import chromahub.rhythm.app.shared.presentation.infinity.LocalInfinityClarity
 import chromahub.rhythm.app.shared.presentation.infinity.LocalSakuraPinkTheme
@@ -585,6 +587,8 @@ fun RhythmTheme(
     val infinityClarity by appSettings.infinityClarity.collectAsState()
     val infinityBlurEnabled by appSettings.infinityBlurEnabled.collectAsState()
     val batterySaverEnabled by appSettings.batterySaverEnabled.collectAsState()
+    val enhancedTexturesEnabled by appSettings.enhancedTexturesEnabled.collectAsState()
+    val enhancedTexturesScope by appSettings.enhancedTexturesScope.collectAsState()
 
     @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     CompositionLocalProvider(
@@ -592,6 +596,8 @@ fun RhythmTheme(
         LocalInfinityClarity provides infinityClarity,
         LocalInfinityBlurEnabled provides (infinityBlurEnabled && !batterySaverEnabled),
         LocalSakuraPinkTheme provides isSakuraActive,
+        LocalEnhancedTexturesEnabled provides enhancedTexturesEnabled,
+        LocalEnhancedTexturesScope provides enhancedTexturesScope,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

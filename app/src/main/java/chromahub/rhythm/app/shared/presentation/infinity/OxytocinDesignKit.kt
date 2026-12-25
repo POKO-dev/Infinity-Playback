@@ -675,11 +675,11 @@ fun OxytocinBlurAnimatedText(
         },
         modifier = modifier.graphicsLayer {
             val bp = blurProgress.value
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && bp > 0.06f) {
-                val radiusPx = (bp * 3.5f * density).coerceAtLeast(0.1f)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && bp > 0.08f) {
+                val radiusPx = (bp * 2.8f * density).coerceAtLeast(0.1f)
                 renderEffect = RenderEffect.createBlurEffect(
                     radiusPx,
-                    radiusPx * 0.45f,
+                    radiusPx * 0.4f,
                     Shader.TileMode.DECAL,
                 ).asComposeRenderEffect()
             } else {
@@ -885,6 +885,7 @@ fun OxytocinAudioQualityBadge(
         modifier = modifier
             .clip(shape)
             .background(resolvedBg, shape)
+            .oxytocinGlassSheen(shape = shape, subtle = true)
             .then(
                 if (resolvedBorder != null && resolvedBorder.alpha > 0f) {
                     Modifier.border(BorderStroke(0.5.dp, resolvedBorder), shape)

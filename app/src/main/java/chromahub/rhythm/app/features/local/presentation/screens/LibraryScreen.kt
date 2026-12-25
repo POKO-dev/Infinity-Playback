@@ -20,6 +20,8 @@ import chromahub.rhythm.app.shared.presentation.infinity.InfinitySubSegmentedRai
 import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinBlurAnimatedText
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinIcons
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.core.domain.library.LibraryTabPolicy
@@ -1221,6 +1223,7 @@ fun LibraryScreen(
                 label = "oxytocin_lib_header_collapse",
             )
             val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+            val headerHazeState = rememberHazeState()
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1228,6 +1231,11 @@ fun LibraryScreen(
                     .clipToBounds()
                     .graphicsLayer { clip = true }
             ) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .hazeSource(state = headerHazeState),
+                ) {
                 // Only animates when canonical album/canvas key actually changes — ZERO flicker for same-album tracks!
                 AnimatedContent(
                     targetState = Triple(activeHeaderKey, headerCanvas?.preferredAnimationUrl, heroArtUri),
@@ -1303,6 +1311,7 @@ fun LibraryScreen(
                                 )
                             ),
                     )
+                }
                 }
                 Column(
                     modifier = Modifier
@@ -1400,27 +1409,40 @@ fun LibraryScreen(
                                 "PLAYLISTS" -> LibraryGridScale.fromViewTypeAndColumns(playlistViewType == PlaylistViewType.GRID, playlistGridColumns)
                                 else -> null
                             }
-                            val pillFill = if (hasHeaderArtwork || libPalette.isDark) Color.White.copy(alpha = 0.16f) else libPalette.fillCard
+                            val pillFill = if (hasHeaderArtwork) {
+                                Color.Black.copy(alpha = 0.36f)
+                            } else {
+                                libPalette.fillControl
+                            }
 
                             if (headerGridScale != null) {
                                 Box {
-                                    Box(
+                                    val viewPillSrc = remember { MutableInteractionSource() }
+                                    InfinitySurface(
+                                        variant = InfinitySurfaceVariant.PILL,
+                                        shape = CircleShape,
+                                        hazeState = headerHazeState,
+                                        customTint = pillFill,
+                                        borderWidth = 0.dp,
                                         modifier = Modifier
                                             .size(40.dp)
-                                            .clip(CircleShape)
-                                            .background(pillFill, CircleShape)
-                                            .clickable {
+                                            .infinityPress(interactionSource = viewPillSrc, pressedScale = 0.90f)
+                                            .clickable(
+                                                interactionSource = viewPillSrc,
+                                                indication = null,
+                                            ) {
                                                 HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
                                                 showHeaderViewMenu = true
                                             },
-                                        contentAlignment = Alignment.Center,
                                     ) {
-                                        Icon(
-                                            imageVector = MaterialSymbolIcon(LibraryGridScale.symbolName(headerGridScale), filled = true),
-                                            contentDescription = stringResource(R.string.cd_toggle_view_type),
-                                            tint = headerTitleColor,
-                                            modifier = Modifier.size(19.dp),
-                                        )
+                                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = MaterialSymbolIcon(LibraryGridScale.symbolName(headerGridScale), filled = true),
+                                                contentDescription = stringResource(R.string.cd_toggle_view_type),
+                                                tint = headerTitleColor,
+                                                modifier = Modifier.size(19.dp),
+                                            )
+                                        }
                                     }
                                     DropdownMenu(
                                         expanded = showHeaderViewMenu,
@@ -1476,23 +1498,32 @@ fun LibraryScreen(
 
                             if (utilTabId == "SONGS" || utilTabId == "ALBUMS" || utilTabId == "DATES" || utilTabId == "PLAYLISTS" || utilTabId == "EXPLORER") {
                                 Box {
-                                    Box(
+                                    val sortPillSrc = remember { MutableInteractionSource() }
+                                    InfinitySurface(
+                                        variant = InfinitySurfaceVariant.PILL,
+                                        shape = CircleShape,
+                                        hazeState = headerHazeState,
+                                        customTint = pillFill,
+                                        borderWidth = 0.dp,
                                         modifier = Modifier
                                             .size(40.dp)
-                                            .clip(CircleShape)
-                                            .background(pillFill, CircleShape)
-                                            .clickable {
+                                            .infinityPress(interactionSource = sortPillSrc, pressedScale = 0.90f)
+                                            .clickable(
+                                                interactionSource = sortPillSrc,
+                                                indication = null,
+                                            ) {
                                                 HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
                                                 showHeaderSortMenu = true
                                             },
-                                        contentAlignment = Alignment.Center,
                                     ) {
-                                        Icon(
-                                            imageVector = RhythmIcons.Sort,
-                                            contentDescription = "Sort",
-                                            tint = headerTitleColor,
-                                            modifier = Modifier.size(19.dp),
-                                        )
+                                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = RhythmIcons.Sort,
+                                                contentDescription = "Sort",
+                                                tint = headerTitleColor,
+                                                modifier = Modifier.size(19.dp),
+                                            )
+                                        }
                                     }
                                     DropdownMenu(
                                         expanded = showHeaderSortMenu,
@@ -1607,23 +1638,32 @@ fun LibraryScreen(
                                 }
                             }
 
-                            Box(
+                            val settingsPillSrc = remember { MutableInteractionSource() }
+                            InfinitySurface(
+                                variant = InfinitySurfaceVariant.PILL,
+                                shape = CircleShape,
+                                hazeState = headerHazeState,
+                                customTint = pillFill,
+                                borderWidth = 0.dp,
                                 modifier = Modifier
                                     .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(pillFill, CircleShape)
-                                    .clickable {
+                                    .infinityPress(interactionSource = settingsPillSrc, pressedScale = 0.90f)
+                                    .clickable(
+                                        interactionSource = settingsPillSrc,
+                                        indication = null,
+                                    ) {
                                         HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
                                         onSettingsClick()
                                     },
-                                contentAlignment = Alignment.Center,
                             ) {
-                                Icon(
-                                    imageVector = RhythmIcons.Settings,
-                                    contentDescription = context.getString(R.string.home_settings_cd),
-                                    tint = headerTitleColor,
-                                    modifier = Modifier.size(19.dp),
-                                )
+                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = RhythmIcons.Settings,
+                                        contentDescription = context.getString(R.string.home_settings_cd),
+                                        tint = headerTitleColor,
+                                        modifier = Modifier.size(19.dp),
+                                    )
+                                }
                             }
                         }
                     }
