@@ -82,6 +82,7 @@ import chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinAudioQualityBadge
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinBlurAnimatedText
 import chromahub.rhythm.app.shared.presentation.infinity.OxytocinIcons
+import chromahub.rhythm.app.shared.presentation.infinity.isDolbyAtmosOrSpatial
 import chromahub.rhythm.app.shared.presentation.infinity.performInfinityHaptic
 import kotlin.math.abs
 import kotlin.math.cos
