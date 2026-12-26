@@ -822,7 +822,8 @@ class MusicRepository(context: Context) {
         forceRefresh: Boolean = false,
         allowedFormats: Set<String>? = null,
         minimumBitrate: Int = 0,
-        minimumDuration: Long = 0L
+        minimumDuration: Long = 0L,
+        allowRoomOnlyStartup: Boolean = true,
     ): List<Song> = withContext(Dispatchers.IO) {
         // Check MediaStore permissions before scanning
         val hasPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -859,19 +860,17 @@ class MusicRepository(context: Context) {
             return@withContext cachedSongs!!
         }
         
-        // On cold start (no in-memory cache), try loading from Room cache
-        if (!shouldForceRefresh && cachedSongs == null) {
+        // On cold start (no in-memory cache), try loading from Room cache when allowed.
+        // Never short-circuit refreshes or empty Room caches — run a real MediaScanEngine pass!
+        if (!shouldForceRefresh && allowRoomOnlyStartup && cachedSongs == null) {
             val diskCached = loadSongsFromRoom()
-            if (diskCached != null) {
+            if (!diskCached.isNullOrEmpty()) {
                 cachedSongs = diskCached
                 cacheTimestamp = System.currentTimeMillis()
                 Log.d(TAG, "Restored ${diskCached.size} songs from Room cache")
                 return@withContext diskCached
             }
-            cachedSongs = emptyList()
-            cacheTimestamp = System.currentTimeMillis()
-            Log.d(TAG, "No Room cache found on startup, returning empty list for non-blocking startup")
-            return@withContext emptyList()
+            Log.d(TAG, "Room cache empty on startup; falling through to live MediaScanEngine scan")
         }
         
         val startTime = System.currentTimeMillis()
@@ -2394,7 +2393,8 @@ class MusicRepository(context: Context) {
             forceRefresh = forceFullRescan,
             allowedFormats = allowedFormats,
             minimumBitrate = minimumBitrate,
-            minimumDuration = minimumDuration
+            minimumDuration = minimumDuration,
+            allowRoomOnlyStartup = false,
         )
         val albums = loadAlbums()
         val artists = loadArtists()
