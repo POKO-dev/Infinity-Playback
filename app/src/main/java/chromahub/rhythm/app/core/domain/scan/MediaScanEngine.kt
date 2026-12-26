@@ -85,11 +85,15 @@ class MediaScanEngine(
             "mp3", "aac", "ogg", "oga", "opus", "opa", "wma", "amr", "3gp", "webm"
         )
 
-        fun isNonMusicAudio(normPath: String?, durationMs: Long): Boolean {
+        fun isNonMusicAudio(
+            normPath: String?,
+            durationMs: Long,
+            skipFolderTokenFilter: Boolean = false,
+        ): Boolean {
             if (durationMs in 1L..14_999L) return true
             if (normPath.isNullOrBlank()) return false
             val lower = normPath.lowercase(Locale.ROOT)
-            if (NON_MUSIC_PATH_TOKENS.any { lower.contains(it) }) return true
+            if (!skipFolderTokenFilter && NON_MUSIC_PATH_TOKENS.any { lower.contains(it) }) return true
             val fileName = lower.substringAfterLast('/')
             return fileName.startsWith("ptt-") || fileName.startsWith("aud-")
         }
@@ -264,7 +268,11 @@ class MediaScanEngine(
                     if (minimumDuration > 0 && duration < minimumDuration) continue
 
                     val sizeBytes = if (colSize >= 0) cursor.getLong(colSize) else 0L
-                    if (appSettings.filterNonMusicAudio.value && isNonMusicAudio(normPath, duration)) continue
+                    val isExplicitlyWhitelisted = mediaScanMode == MediaScanMode.WHITELIST && (
+                        (!normPath.isNullOrBlank() && whitelistedFolders.isNotEmpty() && StoragePathUtils.isPathInFolders(normPath, whitelistedFolders)) ||
+                            whitelistedSongs.contains(id)
+                        )
+                    if (appSettings.filterNonMusicAudio.value && isNonMusicAudio(normPath, duration, skipFolderTokenFilter = isExplicitlyWhitelisted)) continue
                     if (appSettings.filterLossyAudio.value && !normPath.isNullOrBlank()) {
                         val ext = normPath.substringAfterLast('.', "").lowercase(Locale.ROOT)
                         if (isLossyAudio(ext, sizeBytes, duration)) continue
@@ -663,14 +671,14 @@ class MediaScanEngine(
                         val absolutePath = file.absolutePath
                         val normPath = StoragePathUtils.sanitizeAndNormalizePath(absolutePath)
                         if (seenPaths.contains(normPath)) return@forEach
-                        if (appSettings.filterNonMusicAudio.value && isNonMusicAudio(normPath, 0L)) return@forEach
+                        if (appSettings.filterNonMusicAudio.value && isNonMusicAudio(normPath, 0L, skipFolderTokenFilter = true)) return@forEach
                         if (appSettings.filterLossyAudio.value && isLossyAudio(ext, file.length(), 0L)) return@forEach
 
                         val existing = dateAddedResolver.findExistingByPath(normPath)
                         val fileId = "file_${normPath.hashCode()}"
 
                         if (existing != null && file.lastModified() == existing.dateModified && existing.duration >= minimumDuration) {
-                            if (appSettings.filterNonMusicAudio.value && isNonMusicAudio(normPath, existing.duration)) return@forEach
+                            if (appSettings.filterNonMusicAudio.value && isNonMusicAudio(normPath, existing.duration, skipFolderTokenFilter = true)) return@forEach
                             if (appSettings.filterLossyAudio.value && isLossyAudio(ext, file.length(), existing.duration)) return@forEach
                             val resolvedId = existing.id.ifEmpty { fileId }
                             discovered.add(existing.copy(id = resolvedId))
@@ -681,7 +689,7 @@ class MediaScanEngine(
 
                         val entity = createSongEntityFromFile(file, fileId, preferSongArtwork, losslessArtwork, minimumDuration)
                         if (entity != null) {
-                            if (appSettings.filterNonMusicAudio.value && isNonMusicAudio(normPath, entity.duration)) return@forEach
+                            if (appSettings.filterNonMusicAudio.value && isNonMusicAudio(normPath, entity.duration, skipFolderTokenFilter = true)) return@forEach
                             if (appSettings.filterLossyAudio.value && isLossyAudio(ext, file.length(), entity.duration)) return@forEach
                             discovered.add(entity)
                             seenPaths.add(normPath)
