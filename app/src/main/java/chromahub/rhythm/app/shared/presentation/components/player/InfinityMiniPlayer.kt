@@ -54,6 +54,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -498,7 +499,7 @@ fun InfinityMiniPlayer(
                                 t to glowSeam.copy(alpha = (glowIntensity * 0.56f * falloff).coerceIn(0f, 1f))
                             }
                             val shift = w * 0.14f
-                            androidx.compose.ui.graphics.drawscope.scale(
+                            scale(
                                 scaleX = (scaleX * 0.78f).coerceAtLeast(1f),
                                 scaleY = 1f,
                                 pivot = androidx.compose.ui.geometry.Offset(cx - shift, cy),
@@ -513,7 +514,7 @@ fun InfinityMiniPlayer(
                                     center = androidx.compose.ui.geometry.Offset(cx - shift, cy),
                                 )
                             }
-                            androidx.compose.ui.graphics.drawscope.scale(
+                            scale(
                                 scaleX = (scaleX * 0.78f).coerceAtLeast(1f),
                                 scaleY = 1f,
                                 pivot = androidx.compose.ui.geometry.Offset(cx + shift, cy),

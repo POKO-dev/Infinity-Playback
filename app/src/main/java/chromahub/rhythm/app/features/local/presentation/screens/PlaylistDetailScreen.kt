@@ -1343,9 +1343,9 @@ fun PlaylistDetailScreen(
                                         showCustomizeImageDialog = true
                                     },
                                 shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                border = BorderStroke(2.dp, MaterialTheme.colorScheme.surface),
-                                shadowElevation = 4.dp
+                                color = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().accent.copy(alpha = 0.22f),
+                                border = null,
+                                shadowElevation = 0.dp
                             ) {
                                 Box(
                                     contentAlignment = Alignment.Center,
@@ -2955,8 +2955,8 @@ fun PlaylistSongItem(
                         ExpressiveShapeTarget.SONG_ART,
                         fallbackShape = RoundedCornerShape(12.dp)
                     ),
-                    tonalElevation = 4.dp,
-                    border = if (isCurrentSong && !isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.onPrimary) else if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.tertiary) else null
+                    tonalElevation = 0.dp,
+                    border = null
                 ) {
                     M3ImageUtils.TrackImage(
                         imageUrl = song.artworkUri,

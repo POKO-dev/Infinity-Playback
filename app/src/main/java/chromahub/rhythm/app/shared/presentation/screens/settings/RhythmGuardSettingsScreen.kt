@@ -503,7 +503,7 @@ fun RhythmGuardSettingsScreen(onBackClick: () -> Unit) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 24.dp, bottomEnd = 24.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                        colors = CardDefaults.cardColors(containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Row(
@@ -590,7 +590,7 @@ fun RhythmGuardSettingsScreen(onBackClick: () -> Unit) {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(24.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                            colors = CardDefaults.cardColors(containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard)
                         ) {
                             Column(
                                 modifier = Modifier.padding(16.dp),
@@ -1033,7 +1033,7 @@ fun RhythmGuardSettingsScreen(onBackClick: () -> Unit) {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(24.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                                colors = CardDefaults.cardColors(containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard)
                             ) {
                                 Column(modifier = Modifier.padding(16.dp)) {
                                     Text(
@@ -1511,9 +1511,7 @@ fun BackupRestoreSectionPickerBottomSheet(
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp),
                         shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                        )
+                        colors = CardDefaults.cardColors(containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard)
                     ) {
                         Row(
                             modifier = Modifier
@@ -1945,7 +1943,7 @@ private fun RhythmGuardTrendCard(
     Card(
         modifier = modifier,
         shape = shape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        colors = CardDefaults.cardColors(containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(

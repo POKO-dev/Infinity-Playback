@@ -486,7 +486,7 @@ fun MediaScanSettingsScreen(onBackClick: () -> Unit) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                        colors = CardDefaults.cardColors(containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         Column(modifier = Modifier.padding(20.dp)) {
@@ -706,9 +706,7 @@ fun MediaScanSettingsScreen(onBackClick: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                            ),
+                            colors = CardDefaults.cardColors(containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard),
                             shape = RoundedCornerShape(20.dp),
                             modifier = Modifier.weight(1f)
                         ) {
@@ -741,9 +739,7 @@ fun MediaScanSettingsScreen(onBackClick: () -> Unit) {
                         }
 
                         Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                            ),
+                            colors = CardDefaults.cardColors(containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard),
                             shape = RoundedCornerShape(20.dp),
                             modifier = Modifier.weight(1f)
                         ) {
@@ -782,9 +778,7 @@ fun MediaScanSettingsScreen(onBackClick: () -> Unit) {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 4.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                            ),
+                            colors = CardDefaults.cardColors(containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard),
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Row(
@@ -1178,9 +1172,7 @@ fun MediaScanSettingsScreen(onBackClick: () -> Unit) {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 8.dp, bottomEnd = 8.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                                )
+                                colors = CardDefaults.cardColors(containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard)
                             ) {
                                 Column(
                                     modifier = Modifier
@@ -1232,9 +1224,7 @@ fun MediaScanSettingsScreen(onBackClick: () -> Unit) {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 24.dp, bottomEnd = 24.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                                )
+                                colors = CardDefaults.cardColors(containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard)
                             ) {
                                 Column(
                                     modifier = Modifier

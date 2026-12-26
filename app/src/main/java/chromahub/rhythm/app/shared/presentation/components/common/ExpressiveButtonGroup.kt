@@ -149,7 +149,7 @@ fun ExpressiveButtonGroup(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier.padding(horizontal = 8.dp),
+                            modifier = Modifier.padding(horizontal = 6.dp),
                         ) {
                             if (showCheckIcon && isSelected) {
                                 Icon(

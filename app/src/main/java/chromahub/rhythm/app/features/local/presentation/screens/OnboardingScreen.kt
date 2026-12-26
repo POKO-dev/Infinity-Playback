@@ -4719,7 +4719,9 @@ fun OnboardingDropdownOption(
             DropdownMenu(
                 expanded = showDropdown,
                 onDismissRequest = { showDropdown = false },
-                shape = RoundedCornerShape(12.dp)
+                containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fallbackSheet,
+                shadowElevation = 0.dp,
+                shape = RoundedCornerShape(24.dp)
             ) {
                 options.forEach { option ->
                     DropdownMenuItem(
@@ -6242,7 +6244,9 @@ fun SettingsDropdownItem(
         DropdownMenu(
             expanded = showDropdown,
             onDismissRequest = { showDropdown = false },
-            shape = RoundedCornerShape(16.dp),
+            containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fallbackSheet,
+            shadowElevation = 0.dp,
+            shape = RoundedCornerShape(24.dp),
             modifier = Modifier.padding(4.dp)
         ) {
             options.forEach { option ->

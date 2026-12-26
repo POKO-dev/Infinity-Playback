@@ -1155,56 +1155,6 @@ fun AlbumDetailScreen(
                 }
             ) { paddingValues ->
                 val density = LocalDensity.current
-,
-                    hazeState = detailHaze,
-                    topPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 58.dp,
-                    endPadding = 16.dp,
-                    minWidth = 240.dp,
-                ) {
-                    val albKey = when (sortOrder) {
-                        AlbumSortOrder.TRACK_NUMBER -> "TRACK_NUMBER"
-                        AlbumSortOrder.TITLE_ASC, AlbumSortOrder.TITLE_DESC -> "TITLE"
-                        AlbumSortOrder.DURATION_ASC, AlbumSortOrder.DURATION_DESC -> "DURATION"
-                    }
-                    val albAsc = when (sortOrder) {
-                        AlbumSortOrder.TITLE_DESC, AlbumSortOrder.DURATION_DESC -> false
-                        else -> true
-                    }
-                    val albSortOpts = remember(context) {
-                        listOf(
-                            RhythmSortOption("TRACK_NUMBER", context.getString(R.string.sort_track_number), MaterialSymbolIcon("format_list_numbered")),
-                            RhythmSortOption("TITLE", context.getString(R.string.library_sort_title), RhythmIcons.SortByAlpha),
-                            RhythmSortOption("DURATION", context.getString(R.string.sort_duration), RhythmIcons.AccessTime),
-                        )
-                    }
-                    RhythmSortMenuContent(
-                        selectedKey = albKey,
-                        isAscending = albAsc,
-                        options = albSortOpts,
-                        onKeySelected = { key ->
-                            HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-                            val newOrder = when (key) {
-                                "TRACK_NUMBER" -> AlbumSortOrder.TRACK_NUMBER
-                                "TITLE" -> if (albAsc) AlbumSortOrder.TITLE_ASC else AlbumSortOrder.TITLE_DESC
-                                "DURATION" -> if (albAsc) AlbumSortOrder.DURATION_ASC else AlbumSortOrder.DURATION_DESC
-                                else -> AlbumSortOrder.TRACK_NUMBER
-                            }
-                            appSettings.setAlbumSortOrder(newOrder.name)
-                            showSortMenu = false
-                        },
-                        onDirectionToggled = { asc ->
-                            HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-                            val newOrder = when (albKey) {
-                                "TRACK_NUMBER" -> AlbumSortOrder.TRACK_NUMBER
-                                "TITLE" -> if (asc) AlbumSortOrder.TITLE_ASC else AlbumSortOrder.TITLE_DESC
-                                "DURATION" -> if (asc) AlbumSortOrder.DURATION_ASC else AlbumSortOrder.DURATION_DESC
-                                else -> AlbumSortOrder.TRACK_NUMBER
-                            }
-                            appSettings.setAlbumSortOrder(newOrder.name)
-                            showSortMenu = false
-                        }
-                    )
-                }
                 Box(modifier = Modifier.fillMaxSize().hazeSource(state = detailHaze)) {
                     LazyColumn(
                         state = albumListState,
@@ -1440,12 +1390,60 @@ fun AlbumDetailScreen(
                     )
                 }
             }
+            OxytocinFrostedPopover(
+                expanded = showSortMenu,
+                onDismissRequest = { showSortMenu = false },
+                hazeState = detailHaze,
+                topPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 58.dp,
+                endPadding = 16.dp,
+                minWidth = 240.dp,
+            ) {
+                val albKey = when (sortOrder) {
+                    AlbumSortOrder.TRACK_NUMBER -> "TRACK_NUMBER"
+                    AlbumSortOrder.TITLE_ASC, AlbumSortOrder.TITLE_DESC -> "TITLE"
+                    AlbumSortOrder.DURATION_ASC, AlbumSortOrder.DURATION_DESC -> "DURATION"
+                }
+                val albAsc = when (sortOrder) {
+                    AlbumSortOrder.TITLE_DESC, AlbumSortOrder.DURATION_DESC -> false
+                    else -> true
+                }
+                val albSortOpts = remember(context) {
+                    listOf(
+                        RhythmSortOption("TRACK_NUMBER", context.getString(R.string.sort_track_number), MaterialSymbolIcon("format_list_numbered")),
+                        RhythmSortOption("TITLE", context.getString(R.string.library_sort_title), RhythmIcons.SortByAlpha),
+                        RhythmSortOption("DURATION", context.getString(R.string.sort_duration), RhythmIcons.AccessTime),
+                    )
+                }
+                RhythmSortMenuContent(
+                    selectedKey = albKey,
+                    isAscending = albAsc,
+                    options = albSortOpts,
+                    onKeySelected = { key ->
+                        HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
+                        val newOrder = when (key) {
+                            "TRACK_NUMBER" -> AlbumSortOrder.TRACK_NUMBER
+                            "TITLE" -> if (albAsc) AlbumSortOrder.TITLE_ASC else AlbumSortOrder.TITLE_DESC
+                            "DURATION" -> if (albAsc) AlbumSortOrder.DURATION_ASC else AlbumSortOrder.DURATION_DESC
+                            else -> AlbumSortOrder.TRACK_NUMBER
+                        }
+                        appSettings.setAlbumSortOrder(newOrder.name)
+                        showSortMenu = false
+                    },
+                    onDirectionToggled = { asc ->
+                        HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
+                        val newOrder = when (albKey) {
+                            "TRACK_NUMBER" -> AlbumSortOrder.TRACK_NUMBER
+                            "TITLE" -> if (asc) AlbumSortOrder.TITLE_ASC else AlbumSortOrder.TITLE_DESC
+                            "DURATION" -> if (asc) AlbumSortOrder.DURATION_ASC else AlbumSortOrder.DURATION_DESC
+                            else -> AlbumSortOrder.TRACK_NUMBER
+                        }
+                        appSettings.setAlbumSortOrder(newOrder.name)
+                        showSortMenu = false
+                    }
+                )
+            }
         }
     }
-
-                OxytocinFrostedPopover(
-                    expanded = showSortMenu,
-                    onDismissRequest = { showSortMenu = false }
 
     // Multi-artist picker
     if (showArtistPicker && artistPickerCandidates.isNotEmpty()) {

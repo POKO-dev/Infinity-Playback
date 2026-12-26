@@ -999,54 +999,6 @@ fun ArtistDetailScreen(
                     }
                 }
             ) { paddingValues ->
-,
-                    hazeState = detailHaze,
-                    topPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 58.dp,
-                    endPadding = 16.dp,
-                    minWidth = 240.dp,
-                ) {
-                    val artKey = when (sortOrder) {
-                        ArtistSortOrder.DEFAULT -> "DEFAULT"
-                        ArtistSortOrder.TITLE_ASC, ArtistSortOrder.TITLE_DESC -> "TITLE"
-                        ArtistSortOrder.DURATION_ASC, ArtistSortOrder.DURATION_DESC -> "DURATION"
-                    }
-                    val artAsc = when (sortOrder) {
-                        ArtistSortOrder.TITLE_DESC, ArtistSortOrder.DURATION_DESC -> false
-                        else -> true
-                    }
-                    val artSortOpts = remember(context) {
-                        listOf(
-                            RhythmSortOption("DEFAULT", "Default", RhythmIcons.Sort),
-                            RhythmSortOption("TITLE", context.getString(R.string.library_sort_title), RhythmIcons.SortByAlpha),
-                            RhythmSortOption("DURATION", context.getString(R.string.sort_duration), RhythmIcons.AccessTime),
-                        )
-                    }
-                    RhythmSortMenuContent(
-                        selectedKey = artKey,
-                        isAscending = artAsc,
-                        options = artSortOpts,
-                        onKeySelected = { key ->
-                            HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-                            sortOrder = when (key) {
-                                "DEFAULT" -> ArtistSortOrder.DEFAULT
-                                "TITLE" -> if (artAsc) ArtistSortOrder.TITLE_ASC else ArtistSortOrder.TITLE_DESC
-                                "DURATION" -> if (artAsc) ArtistSortOrder.DURATION_ASC else ArtistSortOrder.DURATION_DESC
-                                else -> ArtistSortOrder.DEFAULT
-                            }
-                            showSortMenu = false
-                        },
-                        onDirectionToggled = { asc ->
-                            HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-                            sortOrder = when (artKey) {
-                                "DEFAULT" -> ArtistSortOrder.DEFAULT
-                                "TITLE" -> if (asc) ArtistSortOrder.TITLE_ASC else ArtistSortOrder.TITLE_DESC
-                                "DURATION" -> if (asc) ArtistSortOrder.DURATION_ASC else ArtistSortOrder.DURATION_DESC
-                                else -> ArtistSortOrder.DEFAULT
-                            }
-                            showSortMenu = false
-                        }
-                    )
-                }
                 Box(modifier = Modifier.fillMaxSize().hazeSource(state = detailHaze)) {
                     LazyColumn(
                         state = artistListState,
@@ -1202,9 +1154,56 @@ fun ArtistDetailScreen(
                     )
                 }
             }
-                OxytocinFrostedPopover(
-                    expanded = showSortMenu,
-                    onDismissRequest = { showSortMenu = false }
+            OxytocinFrostedPopover(
+                expanded = showSortMenu,
+                onDismissRequest = { showSortMenu = false },
+                hazeState = detailHaze,
+                topPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 58.dp,
+                endPadding = 16.dp,
+                minWidth = 240.dp,
+            ) {
+                val artKey = when (sortOrder) {
+                    ArtistSortOrder.DEFAULT -> "DEFAULT"
+                    ArtistSortOrder.TITLE_ASC, ArtistSortOrder.TITLE_DESC -> "TITLE"
+                    ArtistSortOrder.DURATION_ASC, ArtistSortOrder.DURATION_DESC -> "DURATION"
+                }
+                val artAsc = when (sortOrder) {
+                    ArtistSortOrder.TITLE_DESC, ArtistSortOrder.DURATION_DESC -> false
+                    else -> true
+                }
+                val artSortOpts = remember(context) {
+                    listOf(
+                        RhythmSortOption("DEFAULT", "Default", RhythmIcons.Sort),
+                        RhythmSortOption("TITLE", context.getString(R.string.library_sort_title), RhythmIcons.SortByAlpha),
+                        RhythmSortOption("DURATION", context.getString(R.string.sort_duration), RhythmIcons.AccessTime),
+                    )
+                }
+                RhythmSortMenuContent(
+                    selectedKey = artKey,
+                    isAscending = artAsc,
+                    options = artSortOpts,
+                    onKeySelected = { key ->
+                        HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
+                        sortOrder = when (key) {
+                            "DEFAULT" -> ArtistSortOrder.DEFAULT
+                            "TITLE" -> if (artAsc) ArtistSortOrder.TITLE_ASC else ArtistSortOrder.TITLE_DESC
+                            "DURATION" -> if (artAsc) ArtistSortOrder.DURATION_ASC else ArtistSortOrder.DURATION_DESC
+                            else -> ArtistSortOrder.DEFAULT
+                        }
+                        showSortMenu = false
+                    },
+                    onDirectionToggled = { asc ->
+                        HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
+                        sortOrder = when (artKey) {
+                            "DEFAULT" -> ArtistSortOrder.DEFAULT
+                            "TITLE" -> if (asc) ArtistSortOrder.TITLE_ASC else ArtistSortOrder.TITLE_DESC
+                            "DURATION" -> if (asc) ArtistSortOrder.DURATION_ASC else ArtistSortOrder.DURATION_DESC
+                            else -> ArtistSortOrder.DEFAULT
+                        }
+                        showSortMenu = false
+                    }
+                )
+            }
 
         }
     }

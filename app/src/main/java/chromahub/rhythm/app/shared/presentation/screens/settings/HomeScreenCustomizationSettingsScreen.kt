@@ -828,7 +828,7 @@ fun CarouselStyleSelector(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        colors = CardDefaults.cardColors(containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -946,7 +946,7 @@ fun HomeSettingsSliderCard(
             .fillMaxWidth()
             .padding(top = 8.dp),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        colors = CardDefaults.cardColors(containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(

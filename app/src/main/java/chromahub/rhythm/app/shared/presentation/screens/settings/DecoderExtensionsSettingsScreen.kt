@@ -493,7 +493,7 @@ private fun DecoderConnectedCard(
     Card(
         modifier = modifier,
         shape = shape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        colors = CardDefaults.cardColors(containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard)
     ) {
         Column(
             modifier = Modifier

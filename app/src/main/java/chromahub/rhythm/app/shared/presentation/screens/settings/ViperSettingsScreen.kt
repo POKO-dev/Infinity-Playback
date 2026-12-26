@@ -1322,9 +1322,10 @@ fun ViperSettingsScreen(
                 onDismissRequest = { showMenu = false },
                 modifier = Modifier
                     .widthIn(min = 200.dp)
-                    .background(MaterialTheme.colorScheme.surface)
                     .padding(4.dp),
-                shape = RoundedCornerShape(20.dp)
+                containerColor = InfinityTokens.palette().fallbackSheet,
+                shadowElevation = 0.dp,
+                shape = RoundedCornerShape(24.dp)
             ) {
                 RhythmGroupedMenuContent(
                     items = listOf(

@@ -175,9 +175,7 @@ fun PlaceholderSettingsScreen() {
                 .widthIn(max = 440.dp)
                 .fillMaxWidth(),
             shape = RoundedCornerShape(28.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer
-            ),
+            colors = CardDefaults.cardColors(containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Column(

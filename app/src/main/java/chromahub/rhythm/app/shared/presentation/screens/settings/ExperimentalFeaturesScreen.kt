@@ -612,7 +612,7 @@ fun LabsSettingsScreen(
                                     )
                                     Spacer(modifier = Modifier.height(10.dp))
                                     ExpressiveButtonGroup(
-                                        items = listOf("Best Settings", "I Want to Choose"),
+                                        items = listOf("Best (Auto)", "Custom"),
                                         selectedIndex = if (hdrPresetMode == "CUSTOM") 1 else 0,
                                         onItemClick = { index ->
                                             HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
@@ -1072,7 +1072,7 @@ private fun SampleRateCapBottomSheet(
                             onSelect(hz)
                         },
                         colors = CardDefaults.cardColors(
-                            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+                            containerColor = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard
                         ),
                         shape = groupedBottomSheetItemShape(index, options.size),
                         modifier = Modifier.fillMaxWidth()
@@ -1154,7 +1154,7 @@ private fun M3uSyncOptionsBottomSheet(
                     HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
                     onSelectFolder()
                 },
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                colors = CardDefaults.cardColors(containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard),
                 shape = groupedBottomSheetItemShape(0, optionCount),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -1560,7 +1560,7 @@ private fun DiscordRpcLabsBottomSheet(
                             HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
                             localEnabled = !localEnabled
                         },
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                        colors = CardDefaults.cardColors(containerColor = chromahub.rhythm.app.shared.presentation.infinity.InfinityTokens.palette().fillCard),
                         shape = groupedBottomSheetItemShape(0, 2),
                         modifier = Modifier.fillMaxWidth()
                     ) {
